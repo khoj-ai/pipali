@@ -70,7 +70,7 @@
     "katex": "^0.16.27",
     "lucide-react": "^0.560.0",
     "mammoth": "^1.11.0",
-    "minimatch": "^10.0.0",
+    "minimatch": "^11.0.9",
     "officeparser": "^5.2.2",
     "openai": "^6.46.0",
     "pdf-parse": "^1.1.4",
