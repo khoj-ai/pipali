@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp, X, Bot, Clock, Send, MessageCircleQuestion } fr
 import type { PendingConfirmation } from '../../types/confirmation';
 import { DiffView } from '../tool-views/DiffView';
 import { shortenHomePath, parseMcpToolName, cleanOperationType } from '../../utils/formatting';
-import { getButtonClass, formatTimeRemaining, hasExpandableContent, getMessagePreview, getOperationTypePillClass, getOptionLabelKey, HIDDEN_MCP_ARGS, formatArgValue } from './utils';
+import { getButtonClass, formatTimeRemaining, hasExpandableContent, getMessagePreview, getOperationTypePillClass, getOptionLabelKey, McpArgsList } from './utils';
 import { useTranslation } from 'react-i18next';
 
 interface ConfirmationToastProps {
@@ -112,7 +112,7 @@ export function ConfirmationToast({
                         )}
                     </div>
 
-                    {/* Command reason or message preview (not for MCP — args shown in body) */}
+                    {/* Command reason, script justification or message preview */}
                     {messagePreview && (
                         <span className="toast-preview">{messagePreview}</span>
                     )}
@@ -175,22 +175,7 @@ export function ConfirmationToast({
                     )}
 
                     {/* MCP tool args */}
-                    {isMcpToolCall && request.context?.toolArgs && (() => {
-                        const args = Object.entries(request.context!.toolArgs!)
-                            .filter(([k]) => !HIDDEN_MCP_ARGS.has(k));
-                        if (args.length === 0) return null;
-                        return (
-                            <div className="mcp-args-list">
-                                {args.map(([key, value]) => (
-                                    <div key={key} className="mcp-arg-row">
-                                        <span className="mcp-arg-key">{key}</span>
-                                        <span className="mcp-arg-separator">:</span>
-                                        {formatArgValue(value)}
-                                    </div>
-                                ))}
-                            </div>
-                        );
-                    })()}
+                    {isMcpToolCall && <McpArgsList request={request} />}
 
                     {/* Diff view */}
                     {request.diff && <DiffView diff={request.diff} />}

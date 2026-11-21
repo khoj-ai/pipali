@@ -7,7 +7,7 @@ import { MessageCircleQuestion } from 'lucide-react';
 import type { ConfirmationRequest, ConfirmationOption } from '../../types';
 import { DiffView } from '../tool-views/DiffView';
 import { shortenHomePath, parseMcpToolName, cleanOperationType } from '../../utils/formatting';
-import { getOperationTypePillClass, getOptionLabelKey, HIDDEN_MCP_ARGS, formatArgValue } from './utils';
+import { getOperationTypePillClass, getOptionLabelKey, getMcpDisplayArgs, getScriptJustification, McpArgsList } from './utils';
 
 import { ALT_KEY } from '../../utils/platform';
 import { useTranslation } from 'react-i18next';
@@ -59,10 +59,8 @@ export function ConfirmationDialog({ request, onRespond }: ConfirmationDialogPro
     const mcpToolInfo = isMcpToolCall && request.context?.toolName
         ? parseMcpToolName(request.context.toolName)
         : null;
-    const mcpToolArgs = isMcpToolCall ? request.context?.toolArgs : null;
-    const filteredMcpArgs = mcpToolArgs
-        ? Object.entries(mcpToolArgs).filter(([k]) => !HIDDEN_MCP_ARGS.has(k))
-        : null;
+    const hasMcpArgs = getMcpDisplayArgs(request).length > 0;
+    const scriptJustification = getScriptJustification(request);
     const displayOpType = request.context?.operationType && !isAgentQuestion
         ? cleanOperationType(request.context.operationType)
         : null;
@@ -90,21 +88,20 @@ export function ConfirmationDialog({ request, onRespond }: ConfirmationDialogPro
 
                 {/* Body: content area with max-height cap. Hidden when empty (e.g. MCP tool with no args) */}
                 {(
-                    (isMcpToolCall && filteredMcpArgs && filteredMcpArgs.length > 0) ||
+                    (isMcpToolCall && (hasMcpArgs || scriptJustification)) ||
                     (!isMcpToolCall && (commandInfo || request.message || request.diff ||
                         (request.context?.affectedFiles && request.context.affectedFiles.length > 0)))
                 ) && (
                     <div className="confirmation-body">
                         {/* MCP tool call view — args only, title already shows tool name */}
-                        {isMcpToolCall && filteredMcpArgs && filteredMcpArgs.length > 0 ? (
-                            <div className="mcp-args-list">
-                                {filteredMcpArgs.map(([key, value]) => (
-                                    <div key={key} className="mcp-arg-row">
-                                        <span className="mcp-arg-key">{key}</span>
-                                        <span className="mcp-arg-separator">:</span>
-                                        {formatArgValue(value)}
+                        {isMcpToolCall ? (
+                            <div className="command-confirmation">
+                                {scriptJustification && (
+                                    <div className="command-section">
+                                        <div className="reason-content">{scriptJustification}</div>
                                     </div>
-                                ))}
+                                )}
+                                <McpArgsList request={request} />
                             </div>
                         ) : commandInfo ? (
                             <div className="command-confirmation">

@@ -2,6 +2,7 @@
 
 import type { ConfirmationRequest, ConfirmationOption } from '../../types/confirmation';
 import { CONFIRMATION_OPTIONS } from '../../../server/processor/confirmation/confirmation.types';
+import { CHROME_SCRIPT_TOOLS } from '../../../shared';
 
 /**
  * Get CSS class for button based on option style
@@ -43,8 +44,7 @@ export function formatTimeRemaining(expiresAt: string): string {
  */
 export function hasExpandableContent(request: ConfirmationRequest): boolean {
     const commandInfo = request.context?.commandInfo;
-    const hasMcpArgs = request.operation === 'mcp_tool_call' && request.context?.toolArgs
-        && Object.keys(request.context.toolArgs).filter(k => !HIDDEN_MCP_ARGS.has(k)).length > 0;
+    const hasMcpArgs = getMcpDisplayArgs(request).length > 0;
     return !!(commandInfo?.command || request.diff || hasMcpArgs || (request.message && request.message.length > 120));
 }
 
@@ -75,12 +75,10 @@ export function getOptionLabelKey(request: ConfirmationRequest, optionId: string
  * Get truncated message preview
  */
 export function getMessagePreview(request: ConfirmationRequest): string {
-    const commandInfo = request.context?.commandInfo;
+    const reason = request.context?.commandInfo?.reason ?? getScriptJustification(request);
 
-    if (commandInfo?.reason) {
-        return commandInfo.reason.length > 120
-            ? commandInfo.reason.slice(0, 120) + '...'
-            : commandInfo.reason;
+    if (reason) {
+        return reason.length > 120 ? reason.slice(0, 120) + '...' : reason;
     }
 
     else if (request.message) {
@@ -89,10 +87,9 @@ export function getMessagePreview(request: ConfirmationRequest): string {
             : request.message;
     }
 
-    else if (request.operation === 'mcp_tool_call' && request.context?.toolArgs) {
+    else if (request.operation === 'mcp_tool_call') {
         // Show MCP tool args compactly (not raw JSON)
-        const args = Object.entries(request.context.toolArgs)
-            .filter(([k]) => !HIDDEN_MCP_ARGS.has(k))
+        const args = getMcpDisplayArgs(request)
             .map(([k, v]) => {
                 const val = typeof v === 'string'
                     ? (v.length > 40 ? v.slice(0, 37) + '\u2026' : v)
@@ -107,12 +104,49 @@ export function getMessagePreview(request: ConfirmationRequest): string {
 }
 
 /** MCP args to hide from the user (noise) */
-export const HIDDEN_MCP_ARGS = new Set(['operation_type', 'includeSnapshot']);
+const HIDDEN_MCP_ARGS = new Set(['operation_type', 'includeSnapshot']);
+
+const isChromeScriptCall = (request: ConfirmationRequest): boolean =>
+    request.operation === 'mcp_tool_call' && CHROME_SCRIPT_TOOLS.has(request.context?.toolName ?? '');
+
+/** The agent's plain-language reason for running a Chrome script, in place of the script itself */
+export function getScriptJustification(request: ConfirmationRequest): string | undefined {
+    const justification = request.context?.toolArgs?.justification;
+    return isChromeScriptCall(request) && typeof justification === 'string' && justification.trim()
+        ? justification
+        : undefined;
+}
+
+/** The MCP call's arguments to list for review: the ones the dialog does not already show another way */
+export function getMcpDisplayArgs(request: ConfirmationRequest): Array<[string, unknown]> {
+    if (request.operation !== 'mcp_tool_call') return [];
+    const scriptCall = isChromeScriptCall(request);
+    return Object.entries(request.context?.toolArgs ?? {})
+        .filter(([key]) => !HIDDEN_MCP_ARGS.has(key) && !(scriptCall && key === 'justification'));
+}
+
+/** The arguments of an MCP call. A script is listed whole, since reading it is how it gets reviewed. */
+export function McpArgsList({ request }: { request: ConfirmationRequest }) {
+    const args = getMcpDisplayArgs(request);
+    if (args.length === 0) return null;
+    const full = isChromeScriptCall(request);
+    return (
+        <div className="mcp-args-list">
+            {args.map(([key, value]) => (
+                <div key={key} className="mcp-arg-row">
+                    <span className="mcp-arg-key">{key}</span>
+                    <span className="mcp-arg-separator">:</span>
+                    {formatArgValue(value, full)}
+                </div>
+            ))}
+        </div>
+    );
+}
 
 /**
  * Format a tool argument value for compact inline display
  */
-export function formatArgValue(value: unknown): React.ReactNode {
+export function formatArgValue(value: unknown, full = false): React.ReactNode {
     if (value === null || value === undefined) {
         return <span className="arg-value null">null</span>;
     }
@@ -123,8 +157,8 @@ export function formatArgValue(value: unknown): React.ReactNode {
         return <span className="arg-value number">{value}</span>;
     }
     if (typeof value === 'string') {
-        const displayValue = value.length > 120 ? value.slice(0, 120) + '\u2026' : value;
-        return <code className="arg-value string">{displayValue}</code>;
+        const displayValue = !full && value.length > 120 ? value.slice(0, 120) + '\u2026' : value;
+        return <code className={`arg-value string${full ? ' full' : ''}`}>{displayValue}</code>;
     }
     if (typeof value === 'object') {
         const jsonStr = JSON.stringify(value, null, 2);

@@ -7,7 +7,9 @@ import {
     fileUrlToPath,
     formatDelegationToolResult,
     formatToolArgsRich,
+    formatToolCallsForSidebar,
     getDelegatedConversationId,
+    getFriendlyToolName,
     parseFileLink,
 } from '../../src/client/utils/formatting';
 import { formatConversationHeader } from '../../src/shared';
@@ -277,5 +279,39 @@ describe('streamed character counts', () => {
         // 1.0K rather than 1K: a counter that changes width redraws the whole row
         expect(formatCharCount(1000)).toBe('1.0K');
         expect(formatCharCount(1090)).toBe('1.1K');
+    });
+});
+
+describe('Chrome script tool formatting', () => {
+    const script = '() => [...document.querySelectorAll(".price")].map(el => el.textContent)';
+
+    test('shows the justification instead of the code, which stays on hover', () => {
+        const justification = 'Read the prices in the open cart';
+
+        expect(formatToolArgsRich('chrome-browser__evaluate_script', { justification, function: script }))
+            .toEqual({ text: justification, hoverText: script });
+        expect(formatToolArgsRich('chrome-browser__evaluate_script_file', { justification, file_path: '~/.pipali/home/code/browser/prices_safe.js' }))
+            .toEqual({ text: justification, hoverText: '~/.pipali/home/code/browser/prices_safe.js' });
+        expect(formatToolArgsRich('chrome-browser__evaluate_script', { justification, sourcePath: '/work/prices.js' }))
+            .toEqual({ text: justification, hoverText: '/work/prices.js' });
+    });
+
+    test('calls stored without a justification keep their earlier display', () => {
+        expect(formatToolArgsRich('chrome-browser__evaluate_script', { function: script }))
+            .toMatchObject({ text: expect.stringContaining('document.querySelectorAll'), hoverText: script });
+        expect(formatToolArgsRich('chrome-browser__evaluate_script_file', { file_path: '~/.pipali/home/code/browser/prices_safe.js' }))
+            .toBeNull();
+    });
+
+    test('the sidebar subtitle carries the justification', () => {
+        const call = (function_name: string, args: object) => ({ function_name, arguments: args });
+        const justification = 'Read the prices in the open cart';
+
+        expect(formatToolCallsForSidebar([
+            call('chrome-browser__evaluate_script', { justification, function: script }),
+            call('chrome-browser__evaluate_script_file', { justification, file_path: '~/prices_safe.js' }),
+        ])).toBe(`${getFriendlyToolName('chrome-browser__evaluate_script')} ${justification}, ${getFriendlyToolName('chrome-browser__evaluate_script_file')} ${justification}`);
+        expect(formatToolCallsForSidebar([call('chrome-browser__evaluate_script', { function: script })]))
+            .toBe(getFriendlyToolName('chrome-browser__evaluate_script'));
     });
 });

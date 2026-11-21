@@ -1,9 +1,15 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import fs from 'fs/promises';
+import os from 'os';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import {
     augmentSchemaWithOperationType,
     createMcpToolDefinition,
     getMcpConfirmationSubType,
     closeMcpClients,
+    executeMcpTool,
+    getMcpToolDefinitions,
     handleFailedMcpToolResult,
     isMcpTool,
     isWakeGap,
@@ -11,6 +17,7 @@ import {
     mcpRetryDelay,
     parseNamespacedToolName,
     reconnectFailedMcpServers,
+    reconnectMcpServer,
     resetMcpRetryBackoff,
     shouldRequireConfirmation,
 } from '../../../src/server/processor/mcp/manager';
@@ -66,6 +73,91 @@ describe('MCP Manager', () => {
             expect(properties).toHaveProperty('title');
             expect(operationType.enum).toEqual(['safe', 'unsafe']);
             expect(definition.schema.required).toEqual(['title', 'operation_type']);
+        });
+    });
+
+    describe('Chrome script tools', () => {
+        const fixture = fileURLToPath(new URL('../../fixtures/mcp-echo-server.ts', import.meta.url));
+        const serverConfig = (name: string) => ({
+            id: 1,
+            name,
+            description: null,
+            transportType: 'stdio' as const,
+            path: `"${process.execPath}" "${fixture}"`,
+            apiKey: null,
+            authType: 'none' as const,
+            oauthStatus: 'not_connected' as const,
+            oauthClientId: null,
+            oauthClientSecret: null,
+            oauthScopes: null,
+            env: null,
+            confirmationMode: 'never' as const,
+            enabled: true,
+            lastConnectedAt: null,
+            lastError: null,
+            enabledTools: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+        const connect = async (name: string) => {
+            globalThis.__pipaliUnitDb = { select: () => [serverConfig(name)], update: () => {} };
+            await reconnectMcpServer(name);
+        };
+        // The fixture echoes the arguments it receives
+        const sentToServer = async (tool: string, args: Record<string, unknown>) =>
+            JSON.parse(await executeMcpTool(tool, args) as string);
+
+        let scriptDir: string;
+
+        beforeAll(async () => {
+            scriptDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pipali-script-tools-'));
+            await connect('chrome-browser');
+            await connect('other-browser');
+        });
+
+        afterAll(async () => {
+            await closeMcpClients();
+            globalThis.__pipaliUnitDb = undefined;
+            await fs.rm(scriptDir, { recursive: true, force: true });
+        });
+
+        test('the agent must state a justification before writing either script tool', async () => {
+            const definitions = await getMcpToolDefinitions();
+
+            for (const name of ['chrome-browser__evaluate_script', 'chrome-browser__evaluate_script_file']) {
+                const { schema } = definitions.find(definition => definition.name === name)!;
+                expect(Object.keys(schema.properties as object)[0]).toBe('justification');
+                expect((schema.required as string[])[0]).toBe('justification');
+            }
+
+            const otherServer = definitions.find(definition => definition.name === 'other-browser__evaluate_script')!;
+            expect(otherServer.schema.properties).not.toHaveProperty('justification');
+        });
+
+        test('Chrome receives the script and nothing the agent added', async () => {
+            const args = { justification: 'Read the cart total', function: '() => document.title', operation_type: 'safe' };
+
+            expect(await sentToServer('chrome-browser__evaluate_script', args)).toEqual({ function: '() => document.title' });
+        });
+
+        test('a script file reaches Chrome as the function it holds', async () => {
+            const file = path.join(scriptDir, 'read-title_safe.js');
+            await fs.writeFile(file, 'return document.title;');
+
+            const sent = await sentToServer('chrome-browser__evaluate_script_file', {
+                justification: 'Read the page title',
+                file_path: file,
+                operation_type: 'safe',
+            });
+
+            expect(Object.keys(sent)).toEqual(['function']);
+            expect(sent.function).toContain('return document.title;');
+        });
+
+        test('another server keeps a justification argument of its own', async () => {
+            const args = { justification: 'its own meaning', function: '() => 1' };
+
+            expect(await sentToServer('other-browser__evaluate_script', args)).toEqual(args);
         });
     });
 

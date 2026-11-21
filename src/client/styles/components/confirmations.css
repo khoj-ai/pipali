@@ -308,6 +308,10 @@
     font-size: 11px;
 }
 
+.arg-value.string.full {
+    white-space: pre-wrap;
+}
+
 .arg-value.object {
     margin: 2px 0 0 0;
     padding: 6px;

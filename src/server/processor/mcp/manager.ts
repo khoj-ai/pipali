@@ -13,6 +13,7 @@ import { McpClient, isMcpOAuthUnauthorizedError } from './client';
 import type { McpServerConfig, McpContentType, McpToolCallResult, McpToolInfo } from './types';
 import { getMcpOAuthState } from './oauth-provider';
 import { createChildLogger } from '../../logger';
+import { CHROME_SCRIPT_TOOLS } from '../../../shared';
 
 const log = createChildLogger({ component: 'mcp' });
 
@@ -57,10 +58,31 @@ export async function handleFailedMcpToolResult(
 }
 
 export function createMcpToolDefinition(tool: McpToolInfo): ToolDefinition {
+    const schema = augmentSchemaWithOperationType(tool.inputSchema);
     return {
         name: tool.namespacedName,
         description: `[MCP: ${tool.serverName}] ${tool.description}`,
-        schema: augmentSchemaWithOperationType(tool.inputSchema),
+        schema: CHROME_SCRIPT_TOOLS.has(tool.namespacedName) ? augmentSchemaWithJustification(schema) : schema,
+    };
+}
+
+/**
+ * Add the required `justification` property, listed first so the agent states
+ * its intent before it writes the script. It is shown to the user in place of
+ * the code and is not an argument of the Chrome tool.
+ */
+function augmentSchemaWithJustification(schema: Record<string, unknown>): Record<string, unknown> {
+    const required = Array.isArray(schema.required) ? schema.required : [];
+    return {
+        ...schema,
+        properties: {
+            justification: {
+                type: 'string',
+                description: 'A clear explanation of why this script needs to be run and what it will accomplish. This is shown to the user in the trajectory.',
+            },
+            ...(schema.properties as Record<string, unknown> | undefined),
+        },
+        required: ['justification', ...required],
     };
 }
 
@@ -624,6 +646,7 @@ export async function executeMcpTool(
 
     // Remove operation_type from args before passing to MCP server (it's not part of the actual tool schema)
     const { operation_type: _, ...toolArgs } = args;
+    if (CHROME_SCRIPT_TOOLS.has(namespacedName)) delete toolArgs.justification;
 
     // Translate synthetic tools to their real MCP counterparts before execution
     let realToolName = toolName;

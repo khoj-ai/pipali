@@ -316,6 +316,10 @@ export function formatToolCallsForSidebar(toolCalls: any[]): string {
             case 'chrome-browser__wait_for':
                 detail = args.text ? ` "${args.text}"` : '';
                 break;
+            case 'chrome-browser__evaluate_script':
+            case 'chrome-browser__evaluate_script_file':
+                detail = args.justification ? ` ${args.justification}` : '';
+                break;
         }
 
         return `${friendly}${detail}`;
@@ -599,7 +603,9 @@ export function formatToolArgsRich(
         case 'chrome-browser__press_key': {
             return args.key ? { text: args.key } : null;
         }
-        case 'chrome-browser__evaluate_script': {
+        case 'chrome-browser__evaluate_script':
+        case 'chrome-browser__evaluate_script_file': {
+            if (args.justification) return { text: args.justification, hoverText: args.function ?? args.file_path ?? args.sourcePath };
             if (!args.function) return null;
             const firstLine = args.function.split('\n')[0] || '';
             const text = firstLine.length > 50 ? firstLine.slice(0, 47) + '\u2026' : firstLine;

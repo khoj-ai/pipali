@@ -72,3 +72,12 @@ export const MAX_ROUTINE_HISTORY_RUNS = 20;
 
 /** Lines view_file reads from a text file when the call sets no limit */
 export const DEFAULT_VIEW_FILE_LINES = 50;
+
+/**
+ * Chrome tools that run JavaScript in the user's browser. Each takes a `justification`
+ * that the server withholds from Chrome and the client shows in place of the script.
+ */
+export const CHROME_SCRIPT_TOOLS: ReadonlySet<string> = new Set([
+    'chrome-browser__evaluate_script',
+    'chrome-browser__evaluate_script_file',
+]);
