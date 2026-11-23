@@ -25,6 +25,8 @@ export interface ResponseWithThought {
     thought?: string;
     /** Raw LLM response. Store in trajectory for multi-turn passthrough */
     raw?: Responses.ResponseOutputItem[];
+    /** The model `raw` came from. Store with it, see RAW_OUTPUT_MODEL_KEY */
+    rawModel?: string;
     /** Token usage metrics from the API call */
     usage?: UsageMetrics;
     /** Compaction summary if context was compacted by platform */

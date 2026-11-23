@@ -29,7 +29,7 @@ import { conversationStartedAt, resolveClockContext } from './clock';
 import { getMcpToolDefinitions } from './mcp';
 import type { ResearchIteration } from './director/types';
 import type { ATIFStep } from './conversation/atif/atif.types';
-import { COMPACTION_SOURCE_STEPS_KEY } from './conversation/utils';
+import { COMPACTION_SOURCE_STEPS_KEY, RAW_OUTPUT_MODEL_KEY } from './conversation/utils';
 import type { ConfirmationContext } from './confirmation';
 import { createChildLogger } from '../logger';
 import { routineHistoryPolicy, routineHistoryView } from '../automation/history';
@@ -282,6 +282,7 @@ export async function* runResearchWithConversation(
     let finalThought: ResearchIteration['thought'];
     let finalMetrics: ResearchIteration['metrics'];
     let finalRaw: ResearchIteration['raw'];
+    let finalRawModel: ResearchIteration['rawModel'];
     let iterationCount = 0;
     let systemPromptPersisted = false;
 
@@ -397,6 +398,7 @@ export async function* runResearchWithConversation(
             finalThought = iteration.thought;
             finalMetrics = iteration.metrics;
             finalRaw = iteration.raw;
+            finalRawModel = iteration.rawModel;
 
             // If there's a thought with the final response, yield it for display
             if (iteration.thought || iteration.message) {
@@ -426,8 +428,11 @@ export async function* runResearchWithConversation(
                 { results: iteration.toolResults },
                 iteration.thought,
                 iteration.raw,
-                // A memory the model opened or wrote is in context, so recall skips it
-                memoryPathsExtra(iteration.toolCalls),
+                {
+                    [RAW_OUTPUT_MODEL_KEY]: iteration.rawModel,
+                    // A memory the model opened or wrote is in context, so recall skips it
+                    ...memoryPathsExtra(iteration.toolCalls),
+                },
             );
             trajectory.steps.push(agentStep);
 
@@ -460,6 +465,7 @@ export async function* runResearchWithConversation(
         undefined,
         finalThought,
         finalRaw,
+        { [RAW_OUTPUT_MODEL_KEY]: finalRawModel },
     );
 
     return {

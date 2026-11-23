@@ -16,6 +16,19 @@ function sanitizeOutputItemForInput(item: Responses.ResponseOutputItem): Respons
     return item as unknown as Responses.ResponseInputItem;
 }
 
+/** Set on an agent step to the model its raw_output came from, as `<model api id>/<model name>` */
+export const RAW_OUTPUT_MODEL_KEY = 'raw_output_model';
+
+/**
+ * Encrypted reasoning can only be decrypted by the provider account that issued it,
+ * so it is replayed only to the model that produced it. Steps saved before steps
+ * recorded their model could be from any model.
+ */
+function isReplayableTo(item: Responses.ResponseOutputItem, step: ATIFStep, rawModel?: string): boolean {
+    if (item.type !== 'reasoning' || !item.encrypted_content) return true;
+    return rawModel !== undefined && step.extra?.[RAW_OUTPUT_MODEL_KEY] === rawModel;
+}
+
 /**
  * Convert provider-agnostic image format to OpenAI's input_image format.
  * An image the request has no room for is replaced by a note.
@@ -69,7 +82,8 @@ export function generateChatmlMessagesWithContext(
     query: string | string[],
     history?: ATIFStep[],
     systemMessage?: string,
-    chatModel?: { name: string; visionEnabled: boolean },
+    /** The model the messages are for, as recorded under RAW_OUTPUT_MODEL_KEY */
+    rawModel?: string,
     deepThought?: boolean,
     fastMode?: boolean,
 ): ChatMessage[] {
@@ -121,6 +135,7 @@ export function generateChatmlMessagesWithContext(
                 // Pass through raw output items (includes reasoning, messages, tool calls)
                 // Sanitize to remove fields not accepted by API (like parsed_arguments)
                 for (const item of rawOutput) {
+                    if (!isReplayableTo(item, msg, rawModel)) continue;
                     messages.push(sanitizeOutputItemForInput(item));
                 }
             } else {

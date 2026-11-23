@@ -15,6 +15,8 @@ type UnitDbAdapter = {
     insert?: (table: unknown, values: unknown) => unknown;
     update?: (table: unknown, values: unknown, condition?: unknown) => unknown;
     delete?: (table: unknown, condition?: unknown) => unknown;
+    /** Chat models by id, so a test can send to a real (local) provider */
+    chatModels?: Map<number, unknown>;
 };
 
 declare global {
@@ -241,8 +243,8 @@ mock.module(dbModule, () => {
         async getDefaultChatModel() {
             return undefined;
         },
-        async getChatModelById() {
-            return undefined;
+        async getChatModelById(id: number) {
+            return getUnitDb()?.chatModels?.get(id);
         },
     };
 });

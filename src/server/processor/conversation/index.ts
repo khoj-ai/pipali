@@ -75,13 +75,14 @@ export async function sendMessageToModel(
     const modelName = chatModelAlias ?? chatModelWithApi.chatModel.friendlyName ?? chatModelWithApi.chatModel.name;
     const aiModelApiName = chatModelWithApi.aiModelApi?.name || 'Device';
     const aiModelType = chatModelWithApi.chatModel.modelType;
+    const rawModel = `${chatModelWithApi.chatModel.aiModelApiId}/${requestedModelName}`;
     log.info({ model: modelName, provider: aiModelApiName }, 'Using model');
 
     const messages: ChatMessage[] = generateChatmlMessagesWithContext(
         query,
         history?.steps,
         systemMessage,
-        chatModelWithApi.chatModel,
+        rawModel,
         deepThought,
         fastMode,
     );
@@ -118,7 +119,7 @@ export async function sendMessageToModel(
                 );
             });
             log.info({ model: modelName, durationMs: Date.now() - startTime }, 'Response received');
-            return response;
+            return { ...response, rawModel };
         } catch (error) {
             if (abortSignal?.aborted) throw error;
             if (error instanceof PlatformAuthError) {
@@ -146,7 +147,7 @@ export async function sendMessageToModel(
                 abortSignal,
             );
             log.info({ model: modelName, durationMs: Date.now() - startTime }, 'Response received');
-            return response;
+            return { ...response, rawModel };
         } catch (error) {
             if (abortSignal?.aborted) throw error;
             log.error({ err: error, model: modelName, provider: aiModelApiName }, 'LLM request failed');

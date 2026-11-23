@@ -873,6 +873,7 @@ async function pickNextTool(
                 message: response.message,
                 metrics,
                 raw: response.raw,
+                rawModel: response.rawModel,
                 systemPrompt: isFirstIteration ? systemPrompt : undefined,
                 compactionSummary: response.compactionSummary,
             };
@@ -912,6 +913,7 @@ async function pickNextTool(
                 thought: response.thought,
                 metrics,
                 raw: sanitizedRaw,
+                rawModel: response.rawModel,
                 systemPrompt: isFirstIteration ? systemPrompt : undefined,
                 compactionSummary: response.compactionSummary,
             };
@@ -928,6 +930,7 @@ async function pickNextTool(
             message: response.message,
             metrics,
             raw: sanitizedRaw,
+            rawModel: response.rawModel,
             systemPrompt: isFirstIteration ? systemPrompt : undefined,
             compactionSummary: response.compactionSummary,
         };

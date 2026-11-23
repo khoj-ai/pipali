@@ -26,6 +26,8 @@ export interface ResearchIteration {
     metrics?: ATIFMetrics;
     /** Raw LLM response. Store in trajectory for multi-turn passthrough */
     raw?: Responses.ResponseOutputItem[];
+    /** The model `raw` came from */
+    rawModel?: string;
     /** Pending confirmation request that needs user response */
     pendingConfirmation?: {
         requestId: string;
