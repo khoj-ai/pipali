@@ -332,6 +332,21 @@
             "listeningQuestion": "Réponds à voix haute — dis \"send it\" quand tu as fini"
         }
     },
+    "approvals": {
+        "title": "R\u00e9pondre depuis d'autres navigateurs",
+        "description": "Pipali n'accepte les r\u00e9ponses \u00e0 ses questions, comme l'accord pour une commande, que depuis l'application de bureau et les navigateurs que tu approuves ici.",
+        "showCode": "Afficher un code",
+        "codeHint": "Saisis ce code dans Pipali sur l'autre navigateur ou t\u00e9l\u00e9phone. Il sert une seule fois, jusqu'\u00e0 {{time}}.",
+        "browsers": "Navigateurs qui peuvent r\u00e9pondre",
+        "approvedOn": "Approuv\u00e9 le {{when}}",
+        "remove": "Ne plus laisser ce navigateur r\u00e9pondre",
+        "dialogTitle": "Approuver ce navigateur",
+        "enterCodeHint": "Ce navigateur ne peut pas encore r\u00e9pondre aux questions de Pipali. Dans Pipali sur ton ordinateur, ouvre les Param\u00e8tres, choisis \u00ab Afficher un code \u00bb et saisis-le ici.",
+        "terminalHint": "Tu utilises Pipali sans l'application de bureau ? Ouvre le lien affich\u00e9 \u00e0 son d\u00e9marrage.",
+        "code": "Code",
+        "allowThisBrowser": "Approuver ce navigateur",
+        "wrongCode": "Ce code est incorrect ou a expir\u00e9. Demandes-en un nouveau et r\u00e9essaie."
+    },
     "settings": {
         "title": "Param\u00e8tres",
         "loading": "Chargement des param\u00e8tres...",

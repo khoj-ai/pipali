@@ -8,6 +8,8 @@ import { test, expect } from '@playwright/test';
 import { ChatPage, HomePage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
 import { stopAllActiveRunsFromHome } from '../helpers/cleanup';
+import { readApprovalToken } from '../fixtures/storage-state';
+import { APPROVAL_TOKEN_HEADER } from '../../../src/shared';
 
 test.describe('Confirmation Dialogs', () => {
     let chatPage: ChatPage;
@@ -245,5 +247,50 @@ test.describe('A run started over the HTTP chat route', () => {
         expect(typeof body.response).toBe('string');
 
         await stopAllActiveRunsFromHome(page);
+    });
+});
+
+/**
+ * Pipali's own commands reach its API from the same place this page does, so the server
+ * takes an answer only from a browser the user has approved with a code.
+ */
+test.describe('A browser the user has not approved', () => {
+    test.use({
+        storageState: {
+            cookies: [],
+            origins: [{
+                origin: 'http://127.0.0.1:6466',
+                localStorage: [{ name: 'pipali-sidebar-open', value: 'true' }],
+            }],
+        },
+    });
+
+    test('is asked for a code when it answers, and answers once approved', async ({ page, request }) => {
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.startNewChat();
+        await chatPage.waitForConnection();
+        await chatPage.sendMessage('run a shell command to list files');
+
+        await chatPage.clickConfirmationButton('yes');
+        const approval = page.locator('.approval-modal');
+        await expect(approval).toBeVisible();
+        // The question was not answered, and is still there
+        await expect(chatPage.confirmationDialog).toBeVisible();
+
+        // A code comes from a browser that can already answer
+        const shown = await request.post('/api/approvers/codes', {
+            headers: { [APPROVAL_TOKEN_HEADER]: await readApprovalToken() },
+        });
+        const { code } = await shown.json();
+
+        await approval.getByRole('textbox').fill(code);
+        await approval.getByRole('button', { name: 'Approve this browser' }).click();
+        await expect(approval).toBeHidden();
+
+        await chatPage.clickConfirmationButton('yes');
+        await chatPage.confirmationDialog.waitFor({ state: 'hidden', timeout: 15000 });
+        await chatPage.waitForAssistantResponse();
+        await chatPage.waitForIdle();
     });
 });

@@ -332,6 +332,21 @@
             "listeningQuestion": "Antworte laut – sage \"send it\", wenn du fertig bist"
         }
     },
+    "approvals": {
+        "title": "Von anderen Browsern antworten",
+        "description": "Pipali nimmt Antworten auf seine Fragen, etwa die Freigabe eines Befehls, nur von der Desktop-App und von Browsern an, die du hier freigibst.",
+        "showCode": "Code anzeigen",
+        "codeHint": "Gib diesen Code in Pipali im anderen Browser oder auf dem Handy ein. Er gilt einmal, bis {{time}}.",
+        "browsers": "Browser, die antworten dürfen",
+        "approvedOn": "Freigegeben am {{when}}",
+        "remove": "Diesem Browser das Antworten entziehen",
+        "dialogTitle": "Diesen Browser freigeben",
+        "enterCodeHint": "Dieser Browser darf Pipalis Fragen noch nicht beantworten. Öffne in Pipali auf deinem Computer die Einstellungen, wähle „Code anzeigen“ und gib den Code hier ein.",
+        "terminalHint": "Läuft Pipali ohne die Desktop-App? Öffne den Link, den es beim Start ausgegeben hat.",
+        "code": "Code",
+        "allowThisBrowser": "Diesen Browser freigeben",
+        "wrongCode": "Der Code ist falsch oder abgelaufen. Hol dir einen neuen und versuche es erneut."
+    },
     "settings": {
         "title": "Einstellungen",
         "loading": "Einstellungen werden geladen...",

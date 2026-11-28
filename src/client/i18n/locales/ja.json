@@ -332,6 +332,21 @@
             "listeningQuestion": "声で答えてください — 終わったら「send it」"
         }
     },
+    "approvals": {
+        "title": "ほかのブラウザから回答する",
+        "description": "コマンドの承認など、Pipali からの質問への回答は、デスクトップアプリと、ここで承認したブラウザからのみ受け付けます。",
+        "showCode": "コードを表示",
+        "codeHint": "もう一方のブラウザやスマホの Pipali でこのコードを入力してください。{{time}} まで、1 回だけ使えます。",
+        "browsers": "回答できるブラウザ",
+        "approvedOn": "{{when}} に承認",
+        "remove": "このブラウザからの回答をやめる",
+        "dialogTitle": "このブラウザを承認",
+        "enterCodeHint": "このブラウザはまだ Pipali の質問に回答できません。パソコンの Pipali で設定を開き、「コードを表示」を選んで、ここに入力してください。",
+        "terminalHint": "デスクトップアプリなしで Pipali を使っていますか？起動時に表示されたリンクを開いてください。",
+        "code": "コード",
+        "allowThisBrowser": "このブラウザを承認",
+        "wrongCode": "コードが間違っているか、期限が切れています。新しいコードを表示して、もう一度お試しください。"
+    },
     "settings": {
         "title": "設定",
         "loading": "設定を読み込み中...",

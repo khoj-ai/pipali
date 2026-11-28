@@ -6,6 +6,7 @@
 
 import type { FullConfig } from '@playwright/test';
 import { TestServer, setGlobalTestServer } from './fixtures/test-server';
+import { writeStorageState } from './fixtures/storage-state';
 
 const TEST_PORT = 6466;
 
@@ -18,6 +19,13 @@ async function globalSetup(config: FullConfig): Promise<void> {
     });
 
     await server.start();
+    try {
+        await writeStorageState(`http://127.0.0.1:${TEST_PORT}`, await server.approveBrowser());
+    } catch (error) {
+        // Teardown does not run when setup throws, and an orphaned server holds the port
+        await server.stop();
+        throw error;
+    }
 
     // Store server instance for teardown
     setGlobalTestServer(server);

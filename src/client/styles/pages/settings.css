@@ -832,3 +832,47 @@
     color: var(--color-text-muted);
     animation: spin 1s linear infinite;
 }
+
+/* Approving a browser to answer Pipali's questions */
+.approval-code-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.approval-code-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.approval-code-row input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.approval-show-code {
+    white-space: nowrap;
+}
+
+.approval-code {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xl);
+    font-weight: var(--font-semibold);
+    letter-spacing: 0.12em;
+    color: var(--color-text);
+    user-select: all;
+}
+
+.approval-modal {
+    width: 100%;
+    max-width: 440px;
+}
+
+.approval-modal-body {
+    padding: var(--space-4) var(--space-6) var(--space-6);
+}

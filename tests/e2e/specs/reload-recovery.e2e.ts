@@ -174,7 +174,10 @@ test.describe('Confirmation Persistence', () => {
         await page.addInitScript(() => {
             try {
                 if (!window.sessionStorage.getItem('__e2e_storage_cleared__')) {
+                    // Everything but the approval this browser answers the confirmation with
+                    const approval = window.localStorage.getItem('pipali-approval-token');
                     window.localStorage.clear();
+                    if (approval) window.localStorage.setItem('pipali-approval-token', approval);
                     window.sessionStorage.clear();
                     window.sessionStorage.setItem('__e2e_storage_cleared__', '1');
                 }

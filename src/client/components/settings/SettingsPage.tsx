@@ -9,6 +9,7 @@ import { SUPPORTED_LANGUAGES } from '../../i18n';
 import { PathListEditor } from './PathListEditor';
 import { MemorySettingsSection } from './MemorySettingsSection';
 import { NotificationsSection } from './NotificationsSection';
+import { ApprovalsSection } from './ApprovalsSection';
 import { useVoiceSettings } from '../../hooks/useVoiceSettings';
 import type { VoiceGender } from '../../utils/voice/voice-config';
 
@@ -405,6 +406,8 @@ export function SettingsPage({ onUserContextSaved }: SettingsPageProps) {
                         <MemorySettingsSection />
 
                         <NotificationsSection />
+
+                        <ApprovalsSection />
 
                         {/* Voice mode — gates all voice UI and the mic session */}
                         <div className="settings-section">

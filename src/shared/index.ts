@@ -18,6 +18,13 @@ export const APPROVAL_TOKEN_HEADER = 'X-Pipali-Approval-Token';
 /** The link Pipali prints for a server run without the desktop app carries its code here. */
 export const APPROVAL_CODE_PARAM = 'approve';
 
+/**
+ * Where a browser leaves its approval token for its service worker, which answers from a
+ * notification with no page open. sw.js is served as written, so it spells these out itself.
+ */
+export const APPROVAL_CACHE_NAME = 'pipali-approval';
+export const APPROVAL_CACHE_KEY = '/approval-token';
+
 /** Pipali's persistent memory directory, relative to the user's home directory. */
 export const PIPALI_MEMORY_RELATIVE_DIR = '.pipali/memory';
 

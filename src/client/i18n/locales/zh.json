@@ -332,6 +332,21 @@
             "listeningQuestion": "直接说出答案——说完后说 \"send it\""
         }
     },
+    "approvals": {
+        "title": "从其他浏览器回答",
+        "description": "Pipali 提出的问题（例如批准某条命令），只接受来自桌面应用和你在此处批准的浏览器的回答。",
+        "showCode": "显示验证码",
+        "codeHint": "在另一个浏览器或手机上的 Pipali 中输入此验证码。仅可使用一次，{{time}} 前有效。",
+        "browsers": "可以回答的浏览器",
+        "approvedOn": "批准于 {{when}}",
+        "remove": "不再允许此浏览器回答",
+        "dialogTitle": "批准此浏览器",
+        "enterCodeHint": "此浏览器还不能回答 Pipali 的问题。请在电脑上的 Pipali 中打开设置，选择“显示验证码”，然后在此输入。",
+        "terminalHint": "未使用桌面应用运行 Pipali？请打开它启动时输出的链接。",
+        "code": "验证码",
+        "allowThisBrowser": "批准此浏览器",
+        "wrongCode": "验证码错误或已过期。请获取新的验证码后重试。"
+    },
     "settings": {
         "title": "设置",
         "loading": "正在加载设置...",

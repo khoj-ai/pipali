@@ -1,16 +1,23 @@
 /**
- * A browser is approved to answer for the user with a code. Only a client that can already
- * answer gets one to show, so the code reaches the new browser through the user.
+ * Pipali's commands reach its API from the same origin as the user's own UI. An answer to
+ * one of its questions is therefore taken only from a client holding a credential those
+ * commands cannot read: the desktop app's settings token, or the token of a browser the
+ * user approved with a code.
  */
 
-import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
+import type { Server } from 'bun';
 import api from '../../src/server/routes/api';
 import { Approver } from '../../src/server/db/schema';
+import { handleChatUpgrade, websocketHandler, type WebSocketData } from '../../src/server/routes/ws';
+import { clearAllBuses, createRunHandle, getOrCreateBus } from '../../src/server/events/conversation-event-bus';
 import { settingsTokenForTesting } from '../../src/server/routes/settings-token';
 import { announceStartupApprovalLink, resetApprovalCodesForTesting } from '../../src/server/security/approvers';
 import { APPROVAL_CODE_PARAM, APPROVAL_TOKEN_HEADER } from '../../src/shared';
+import type { ConfirmationRequest, ConfirmationResponse } from '../../src/server/processor/confirmation';
 
 const ORIGIN = 'http://127.0.0.1:6464';
+const CONVERSATION = 'conv-approvers';
 const DESKTOP_APP = settingsTokenForTesting();
 
 type Row = { id: number; tokenHash: string; label: string; createdAt: Date };
@@ -38,6 +45,28 @@ async function enterCode(code: string): Promise<string | undefined> {
     return (await response.json() as { token?: string }).token;
 }
 
+/** A run waiting on a yes/no question, recording what it is answered with. */
+function waitingRun(): { answer: () => ConfirmationResponse | undefined } {
+    const bus = getOrCreateBus(CONVERSATION);
+    const run = createRunHandle('run-1', 'msg-1', CONVERSATION);
+    bus.activeRun = run;
+    const request = {
+        requestId: 'req-1',
+        operation: 'execute_command',
+        title: 'Run command',
+        message: 'rm -rf ./build',
+        options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }],
+    } as unknown as ConfirmationRequest;
+    let answered: ConfirmationResponse | undefined;
+    run.pendingConfirmations.set(request.requestId, {
+        requestId: request.requestId,
+        request,
+        resolve: (response) => { answered = response; },
+        reject: () => {},
+    });
+    return { answer: () => answered };
+}
+
 beforeEach(() => {
     approvers = [];
     globalThis.__pipaliUnitDb = {
@@ -59,7 +88,86 @@ beforeEach(() => {
 afterEach(() => {
     globalThis.__pipaliUnitDb = undefined;
     resetApprovalCodesForTesting();
+    clearAllBuses();
     setSystemTime();
+});
+
+describe('answering a confirmation', () => {
+    let server: Server<WebSocketData>;
+
+    beforeAll(() => {
+        server = Bun.serve<WebSocketData, any>({
+            port: 0,
+            fetch: (req, srv) => handleChatUpgrade(req, srv) ?? new Response(null),
+            websocket: websocketHandler,
+        });
+    });
+
+    afterAll(() => {
+        server.stop(true);
+    });
+
+    /** Answer yes over the chat socket, returning what the server sent back to this client. */
+    async function answerOverSocket(credential?: string): Promise<Record<string, any>[]> {
+        const socket = new WebSocket(`ws://127.0.0.1:${server.port}/ws/chat`);
+        const received: Record<string, any>[] = [];
+        socket.onmessage = event => received.push(JSON.parse(String(event.data)));
+        await new Promise(resolve => { socket.onopen = resolve; });
+        socket.send(JSON.stringify({
+            type: 'confirmation_response',
+            conversationId: CONVERSATION,
+            runId: 'run-1',
+            data: { requestId: 'req-1', selectedOptionId: 'yes', timestamp: new Date().toISOString() },
+            credential,
+        }));
+        await Bun.sleep(50);
+        socket.close();
+        return received;
+    }
+
+    test('the chat socket refuses one that carries no credential, and tells that client it still stands', async () => {
+        const run = waitingRun();
+
+        const received = await answerOverSocket();
+
+        expect(run.answer()).toBeUndefined();
+        // The client took its dialog down when it answered, so the question is put back
+        expect(received.map(message => [message.type, message.data.requestId])).toEqual([
+            ['confirmation_refused', 'req-1'],
+            ['confirmation_request', 'req-1'],
+        ]);
+    });
+
+    test('the chat socket takes one from the desktop app', async () => {
+        const run = waitingRun();
+
+        await answerOverSocket(DESKTOP_APP);
+
+        expect(run.answer()?.selectedOptionId).toBe('yes');
+    });
+
+    test('the chat socket takes one from an approved browser, and from no other token', async () => {
+        const browser = await enterCode(await showCode());
+        const run = waitingRun();
+
+        await answerOverSocket('x'.repeat(browser!.length));
+        expect(run.answer()).toBeUndefined();
+
+        await answerOverSocket(browser);
+        expect(run.answer()?.selectedOptionId).toBe('yes');
+    });
+
+    test('the routines page answers only with a credential', async () => {
+        const respond = (credential?: string) => call('/automations/confirmations/7f3c1c5e-8a55-4d0b-9c51-0a4f6f1f2b11/respond', {
+            method: 'POST',
+            credential,
+            body: { selectedOptionId: 'yes' },
+        });
+
+        expect((await respond()).status).toBe(403);
+        // Past the gate it looks the confirmation up, and this one was never recorded
+        expect((await respond(DESKTOP_APP)).status).toBe(404);
+    });
 });
 
 describe('approving a browser', () => {

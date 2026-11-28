@@ -332,6 +332,21 @@
             "remove": "Stop notifying this device"
         }
     },
+    "approvals": {
+        "title": "Answering from other browsers",
+        "description": "Pipali takes answers to its questions, like approving a command, only from the desktop app and from browsers you approve here.",
+        "showCode": "Show a code",
+        "codeHint": "Enter this code in Pipali on the other browser or phone. It works once, until {{time}}.",
+        "browsers": "Browsers that can answer",
+        "approvedOn": "Approved {{when}}",
+        "remove": "Stop this browser answering",
+        "dialogTitle": "Approve this browser",
+        "enterCodeHint": "This browser can't answer Pipali's questions yet. In Pipali on your computer, open Settings, choose Show a code, and enter it here.",
+        "terminalHint": "Running Pipali without the desktop app? Open the link it printed when it started.",
+        "code": "Code",
+        "allowThisBrowser": "Approve this browser",
+        "wrongCode": "That code is wrong or has expired. Get a new one and try again."
+    },
     "settings": {
         "title": "Settings",
         "loading": "Loading settings...",

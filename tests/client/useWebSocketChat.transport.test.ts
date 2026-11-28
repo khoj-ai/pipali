@@ -19,6 +19,7 @@ test('queues the complete response before removing the pending confirmation', ()
         optionId: 'guidance',
         guidance: 'use the staging bucket',
         attachments: [{ path: '/tmp/report.csv', name: 'report.csv' }],
+        credential: 'approval-token',
     }, () => {
         events.push('removed');
     });
@@ -31,6 +32,8 @@ test('queues the complete response before removing the pending confirmation', ()
         type: 'confirmation_response',
         conversationId: 'conv-1',
         runId: 'run-1',
+        // The server takes an answer only from a client that carries this
+        credential: 'approval-token',
         data: {
             requestId: 'request-1',
             selectedOptionId: 'guidance',
@@ -47,6 +50,7 @@ test('keeps the confirmation pending when its response cannot be queued', () => 
         runId: 'run-1',
         requestId: 'request-1',
         optionId: 'yes',
+        credential: 'approval-token',
     };
     const closed = { readyState: WebSocket.CLOSED, send: () => { throw new Error('must not send'); } } as unknown as WebSocket;
     const failing = { readyState: WebSocket.OPEN, send: () => { throw new Error('connection lost'); } } as unknown as WebSocket;

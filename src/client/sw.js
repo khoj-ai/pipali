@@ -38,6 +38,20 @@ self.addEventListener('push', (event) => {
 });
 
 /**
+ * What lets this device answer for the user. The page leaves its copy here when the user
+ * approves this browser, since a worker cannot read the page's storage.
+ */
+async function approvalToken() {
+    try {
+        const cache = await self.caches.open('pipali-approval');
+        const kept = await cache.match('/approval-token');
+        return kept ? await kept.text() : '';
+    } catch {
+        return '';
+    }
+}
+
+/**
  * Answer a question from the notification itself.
  *
  * Reaching the app server is the one step a device woken by a notification may not manage,
@@ -49,7 +63,7 @@ async function answerFromNotification(data, optionId) {
     try {
         response = await fetch('/api/push/confirm', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Pipali-Approval-Token': await approvalToken() },
             body: JSON.stringify({
                 conversationId: data.conversationId,
                 requestId: data.requestId,

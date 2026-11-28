@@ -43,7 +43,7 @@ bun install
 bun run dev
 ```
 
-Open [http://localhost:6464](http://localhost:6464) in your browser.
+Open the link the server prints, `http://127.0.0.1:6464/?approve=…`, in your browser. It works once and approves that browser to answer Pipali's confirmations. From then on open [http://127.0.0.1:6464](http://127.0.0.1:6464).
 
 ### Desktop App
 
