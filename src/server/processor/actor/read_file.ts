@@ -161,12 +161,11 @@ export async function readFile(
 
         // The result to return if the user says no to reading a protected path, else null
         const askToRead = async (protectedPath: string): Promise<FileContentResult | null> => {
-            if (!options?.confirmationContext) return null;
             const reason = getSensitivePathReason(protectedPath) || 'protected file';
             const confirmResult = await requestOperationConfirmation(
                 'read_sensitive_file',
                 protectedPath,
-                options.confirmationContext,
+                options?.confirmationContext,
                 {
                     toolName: 'view_file',
                     toolArgs: { path: filePath, offset, limit },

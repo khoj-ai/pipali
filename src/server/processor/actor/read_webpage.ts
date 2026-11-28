@@ -271,7 +271,7 @@ export async function readWebpage(
     // Ask before reading from a host on this computer or its private network
     const authorizeHost: AuthorizeHost = async (target, redirectedFrom) => {
         const host = await resolveHost(target);
-        if (host.internalReason && opts.confirmationContext) {
+        if (host.internalReason) {
             const subject = redirectedFrom ? `${redirectedFrom.href} redirects to this URL, which` : 'This URL';
             const confirmResult = await requestOperationConfirmation(
                 'fetch_internal_url',

@@ -299,19 +299,23 @@ export function processConfirmationResponse(
     };
 }
 
+/** What a tool is told when its operation needs approval and its run cannot ask for it */
+const NO_WAY_TO_ASK = "This needs the user's approval, and this run has no way to ask them.";
+
 /**
  * Request confirmation for an operation
  *
  * @param operation - The type of operation
  * @param filePath - Path to the affected file
- * @param context - Confirmation context with callback and preferences
+ * @param context - Confirmation context with callback and preferences. A run with none
+ *                  has no way to ask, and the operation is refused
  * @param details - Additional details about the operation
  * @returns ConfirmationResult with approval status
  */
 export async function requestOperationConfirmation(
     operation: ConfirmableOperation,
     filePath: string,
-    context: ConfirmationContext,
+    context: ConfirmationContext | undefined,
     details: {
         toolName: string;
         toolArgs: Record<string, unknown>;
@@ -322,6 +326,15 @@ export async function requestOperationConfirmation(
         commandInfo?: CommandExecutionInfo;
     }
 ): Promise<ConfirmationResult> {
+    if (!context) {
+        return {
+            approved: false,
+            selectedOption: CONFIRMATION_OPTIONS.NO,
+            skipFutureConfirmations: false,
+            denialReason: NO_WAY_TO_ASK,
+        };
+    }
+
     const request = createFileOperationConfirmation(operation, filePath, details);
 
     if (!requiresConfirmation(request, context.preferences)) {

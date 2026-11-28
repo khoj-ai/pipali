@@ -586,7 +586,7 @@ export function getMcpConfirmationSubType(serverName: string, operationType: 'sa
  * Execute an MCP tool by its namespaced name
  * @param namespacedName - e.g., "github__create_issue"
  * @param args - Tool arguments (should include operation_type)
- * @param confirmationContext - Optional context for user confirmation
+ * @param confirmationContext - How to ask the user. Without it, a call that needs asking is refused
  */
 export async function executeMcpTool(
     namespacedName: string,
@@ -623,7 +623,7 @@ export async function executeMcpTool(
     // Check if confirmation is required based on server's confirmation mode and operation type
     const needsConfirmation = shouldRequireConfirmation(client.confirmationMode, operationType);
 
-    if (needsConfirmation && confirmationContext) {
+    if (needsConfirmation) {
         // Map operation_type to the format expected by confirmation service
         // Include server name in the subtype for per-server "don't ask again" preferences
         // e.g., "github:safe" -> key becomes "mcp_tool_call:github:safe"

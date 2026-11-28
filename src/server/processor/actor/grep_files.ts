@@ -226,12 +226,12 @@ export async function grepFiles(
         // through links, and named as where it leads
         const isProtected = (p: string) => isSensitivePath(p) || isPathDeniedForRead(p);
         const sensitivePath = [await resolveLinks(path.resolve(searchPath)), searchPath].find(isProtected);
-        if (sensitivePath && options?.confirmationContext) {
+        if (sensitivePath) {
             const reason = getSensitivePathReason(sensitivePath) || 'sensitive location';
             const confirmResult = await requestOperationConfirmation(
                 'grep_sensitive_path',
                 sensitivePath,
-                options.confirmationContext,
+                options?.confirmationContext,
                 {
                     toolName: 'grep_files',
                     toolArgs: { pattern, path: searchPathArg, include, lines_before, lines_after, max_results },

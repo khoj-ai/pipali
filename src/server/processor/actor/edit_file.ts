@@ -242,12 +242,12 @@ async function editResolvedFile(
 
     // Only an edit that lands in the write folders, by name and with links resolved, skips asking
     const allowed = isPathWithinAllowedWrite(absolutePath) && isPathWithinAllowedWrite(target);
-    if (!allowed && options?.confirmationContext) {
+    if (!allowed) {
         const shownPath = target === path.resolve(absolutePath) ? file_path : target;
         const confirmResult = await requestOperationConfirmation(
             'edit_file',
             shownPath,
-            options.confirmationContext,
+            options?.confirmationContext,
             {
                 toolName: 'edit_file',
                 toolArgs: { file_path, old_string, new_string, replace_all },
