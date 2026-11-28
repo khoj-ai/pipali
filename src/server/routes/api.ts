@@ -15,6 +15,7 @@ import automations from './automations';
 import mcp from './mcp';
 import auth from './auth';
 import push from './push';
+import approvers from './approvers';
 import files from './files';
 
 import { getDefaultUser } from '../utils';
@@ -47,7 +48,7 @@ import {
     setUpWindowsSandbox,
 } from '../sandbox';
 import { confirmSandboxChange } from '../sandbox/permission-change';
-import { SETTINGS_TOKEN_HEADER } from '../../shared';
+import { APPROVAL_TOKEN_HEADER, SETTINGS_TOKEN_HEADER } from '../../shared';
 
 const log = createChildLogger({ component: 'api' });
 
@@ -61,7 +62,7 @@ api.use('*', cors({
         return isAllowedOrigin(origin, c.req.header('Host')) ? origin : null;
     },
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', SETTINGS_TOKEN_HEADER],
+    allowHeaders: ['Content-Type', 'Authorization', SETTINGS_TOKEN_HEADER, APPROVAL_TOKEN_HEADER],
     credentials: true,
 }));
 
@@ -1173,6 +1174,9 @@ api.route('/auth', auth);
 
 // Mount the Web Push router
 api.route('/push', push);
+
+// Mount the browsers approved to answer for the user
+api.route('/approvers', approvers);
 
 // Local files: inline images and viewer content
 api.route('/files', files);

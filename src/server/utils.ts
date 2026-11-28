@@ -46,4 +46,15 @@ function expandPaths(paths: string[]): string[] {
     return paths.map(expandPath);
 }
 
-export { getDefaultUser, getMigrationsFolder, maxIterations, isFirstRunEasterEgg, isCaseInsensitiveFS, expandPath, expandPaths };
+/** A name the owner will recognise in Settings when deciding what to revoke. */
+function describeDevice(userAgent: string): string {
+    if (/iPhone/i.test(userAgent)) return 'iPhone';
+    if (/iPad/i.test(userAgent)) return 'iPad';
+    if (/Android/i.test(userAgent)) return /Mobile/i.test(userAgent) ? 'Android phone' : 'Android tablet';
+    if (/Macintosh/i.test(userAgent)) return 'Mac';
+    if (/Windows/i.test(userAgent)) return 'Windows PC';
+    if (/Linux/i.test(userAgent)) return 'Linux';
+    return 'Device';
+}
+
+export { getDefaultUser, getMigrationsFolder, maxIterations, isFirstRunEasterEgg, isCaseInsensitiveFS, expandPath, expandPaths, describeDevice };

@@ -12,7 +12,7 @@ import { zValidator } from '@hono/zod-validator';
 import { db } from '../db';
 import { User } from '../db/schema';
 import { eq } from 'drizzle-orm';
-import { getDefaultUser } from '../utils';
+import { describeDevice, getDefaultUser } from '../utils';
 import {
     getVapidPublicKey,
     saveSubscription,
@@ -36,17 +36,6 @@ const subscribeSchema = z.object({
         auth: z.string().min(1),
     }),
 });
-
-/** A name the owner will recognise in Settings when deciding what to revoke. */
-function describeDevice(userAgent: string): string {
-    if (/iPhone/i.test(userAgent)) return 'iPhone';
-    if (/iPad/i.test(userAgent)) return 'iPad';
-    if (/Android/i.test(userAgent)) return /Mobile/i.test(userAgent) ? 'Android phone' : 'Android tablet';
-    if (/Macintosh/i.test(userAgent)) return 'Mac';
-    if (/Windows/i.test(userAgent)) return 'Windows PC';
-    if (/Linux/i.test(userAgent)) return 'Linux';
-    return 'Device';
-}
 
 async function currentUser() {
     const [user] = await db.select().from(User).where(eq(User.email, getDefaultUser().email));

@@ -9,6 +9,15 @@
 /** Carries the settings token on requests that change what the sandbox allows. */
 export const SETTINGS_TOKEN_HEADER = 'X-Pipali-Settings-Token';
 
+/**
+ * Carries what lets a client answer Pipali's questions for the user: the settings token,
+ * or the token issued to a browser the user approved.
+ */
+export const APPROVAL_TOKEN_HEADER = 'X-Pipali-Approval-Token';
+
+/** The link Pipali prints for a server run without the desktop app carries its code here. */
+export const APPROVAL_CODE_PARAM = 'approve';
+
 /** Pipali's persistent memory directory, relative to the user's home directory. */
 export const PIPALI_MEMORY_RELATIVE_DIR = '.pipali/memory';
 

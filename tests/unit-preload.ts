@@ -147,6 +147,13 @@ mock.module(dbSchemaModule, () => {
             lastNotifiedAt: 'lastNotifiedAt',
             $inferSelect: {},
         },
+        Approver: {
+            id: 'id',
+            tokenHash: 'tokenHash',
+            label: 'label',
+            createdAt: 'createdAt',
+            $inferSelect: {},
+        },
         // Web search/scraper tables with column references for queries
         WebSearchProvider: {
             enabled: 'enabled',
@@ -188,6 +195,10 @@ mock.module(dbModule, () => {
                                     return adapter.select(table, condition);
                                 }
                                 throw new Error('DB disabled in unit tests');
+                            },
+                            // A select with no condition is awaited as it stands
+                            then(resolve: (rows: unknown) => unknown, reject: (error: unknown) => unknown) {
+                                return Promise.resolve().then(() => builder.where(undefined)).then(resolve, reject);
                             },
                         };
                         return builder;
