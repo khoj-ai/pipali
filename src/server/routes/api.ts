@@ -48,6 +48,7 @@ import {
     setUpWindowsSandbox,
 } from '../sandbox';
 import { confirmSandboxChange } from '../sandbox/permission-change';
+import { UNAPPLIED_CHANGE_STATUS } from '../events/own-change';
 import { APPROVAL_TOKEN_HEADER, SETTINGS_TOKEN_HEADER } from '../../shared';
 
 const log = createChildLogger({ component: 'api' });
@@ -986,14 +987,6 @@ const sandboxSettingsSchema = z.object({
     allowedDomains: z.array(z.string()).optional(),
     allowLocalBinding: z.boolean().optional(),
 });
-
-/** What a change the user did not approve answers with. */
-const UNAPPLIED_CHANGE_STATUS = {
-    declined: 403,
-    unanswered: 408,
-    unreachable: 409,
-    outdated: 409,
-} as const;
 
 api.put('/user/sandbox', zValidator('json', sandboxSettingsSchema), async (c) => {
     try {
