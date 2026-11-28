@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { auth as runMcpOAuth } from '@modelcontextprotocol/sdk/client/auth.js';
@@ -19,6 +19,11 @@ import {
     getMcpOAuthState,
     saveMcpOAuthResourceMetadataUrl,
 } from '../processor/mcp/oauth-provider';
+import { describeMcpServerChanges, type McpServerSettings } from '../processor/mcp/server-change';
+import { createMcpServerChangeConfirmation } from '../processor/confirmation';
+import { askUserAboutOwnChange, UNAPPLIED_CHANGE_STATUS } from '../events/own-change';
+import { requestMayApprove } from '../security/approvers';
+import { getServer } from '../server-instance';
 import { renderStatusPage } from './status-page';
 import { createChildLogger } from '../logger';
 
@@ -101,6 +106,43 @@ function buildGoogleResourceMetadataUrl(serverUrl: string, toolName: string): UR
     url.pathname = `/.well-known/oauth-protected-resource/${encodeURIComponent(toolName)}`;
     url.search = '';
     return url;
+}
+
+/**
+ * Whether a change to the MCP servers may go ahead, answered with the response to send
+ * when it may not.
+ *
+ * With the approval credential the user is making the change in the app. Without it the
+ * request is Pipali asking, and the user decides before it applies.
+ *
+ * @param stillCurrent Whether what the change was worked out against is as it was, once
+ *                     the user has taken their time to answer.
+ */
+async function unapprovedChange(
+    c: Context,
+    changes: string[],
+    stillCurrent?: () => Promise<boolean>,
+): Promise<Response | undefined> {
+    if (changes.length === 0 || await requestMayApprove(c.req.raw)) return undefined;
+
+    // Bun drops a request after 10 idle seconds, and this one waits on the user to answer
+    getServer()?.timeout(c.req.raw, 0);
+    const decision = await askUserAboutOwnChange(
+        createMcpServerChangeConfirmation(changes),
+        { changing: 'Changing tools', unchanged: 'The tools are unchanged.' },
+        { signal: c.req.raw.signal },
+    );
+    if (decision.verdict !== 'approved') {
+        log.info(`MCP servers unchanged: ${decision.verdict}`);
+        return c.json({ error: decision.error }, UNAPPLIED_CHANGE_STATUS[decision.verdict]);
+    }
+    if (stillCurrent && !await stillCurrent()) {
+        return c.json(
+            { error: 'The MCP server changed while the user was deciding. The tools are unchanged.' },
+            UNAPPLIED_CHANGE_STATUS.outdated,
+        );
+    }
+    return undefined;
 }
 
 async function getFreshServer(id: number) {
@@ -203,21 +245,28 @@ mcp.post('/servers', zValidator('json', createMcpServerSchema), async (c) => {
         const oauthClientId = input.transportType === 'http' ? cleanOptionalString(input.oauthClientId) : null;
         const oauthClientSecret = input.transportType === 'http' ? cleanOptionalString(input.oauthClientSecret) : null;
         const oauthScopes = input.transportType === 'http' ? cleanOAuthScopes(input.oauthScopes) : null;
-        const results = await db.insert(McpServer).values({
+        const settings = {
             name: input.name,
-            description: input.description,
             transportType: input.transportType,
             path: input.path,
             authType,
-            oauthStatus: authType === 'oauth' ? 'auth_pending' : 'not_connected',
-            apiKey: authType === 'bearer' ? input.apiKey : null,
+            apiKey: (authType === 'bearer' ? input.apiKey : null) ?? null,
             oauthClientId,
             oauthClientSecret,
             oauthScopes,
-            env: input.env,
+            env: input.env ?? null,
             confirmationMode: input.confirmationMode ?? 'always',
             enabled: input.enabled ?? true,
-            enabledTools: input.enabledTools,
+            enabledTools: input.enabledTools ?? null,
+        } satisfies McpServerSettings;
+
+        const refusal = await unapprovedChange(c, describeMcpServerChanges(undefined, settings));
+        if (refusal) return refusal;
+
+        const results = await db.insert(McpServer).values({
+            ...settings,
+            description: input.description,
+            oauthStatus: authType === 'oauth' ? 'auth_pending' : 'not_connected',
         }).returning();
 
         const server = results[0];
@@ -341,6 +390,13 @@ mcp.put('/servers/:id', zValidator('json', updateMcpServerSchema), async (c) => 
         if (input.confirmationMode !== undefined) updateData.confirmationMode = input.confirmationMode;
         if (input.enabled !== undefined) updateData.enabled = input.enabled;
         if (input.enabledTools !== undefined) updateData.enabledTools = input.enabledTools;
+
+        const next = { ...existing, ...updateData } as McpServerSettings;
+        const refusal = await unapprovedChange(c, describeMcpServerChanges(existing, next), async () => {
+            const current = await getFreshServer(id);
+            return current?.updatedAt.getTime() === existing.updatedAt.getTime();
+        });
+        if (refusal) return refusal;
 
         const results = await db.update(McpServer)
             .set(updateData)

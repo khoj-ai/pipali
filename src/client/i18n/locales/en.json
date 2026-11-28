@@ -296,7 +296,8 @@
             "read_sensitive_file": "Confirm Sensitive File Access",
             "grep_sensitive_path": "Confirm Sensitive Path Search",
             "fetch_internal_url": "Confirm Internal Network Access",
-            "change_sandbox_settings": "Confirm Permission Change"
+            "change_sandbox_settings": "Confirm Permission Change",
+            "change_mcp_server": "Confirm Tool Change"
         },
         "options": {
             "yes": "Yes",

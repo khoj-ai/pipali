@@ -250,7 +250,8 @@
             "read_sensitive_file": "确认访问敏感文件",
             "grep_sensitive_path": "确认搜索敏感路径",
             "fetch_internal_url": "确认访问内部网络",
-            "change_sandbox_settings": "确认权限更改"
+            "change_sandbox_settings": "确认权限更改",
+            "change_mcp_server": "确认工具更改"
         },
         "options": {
             "yes": "是",

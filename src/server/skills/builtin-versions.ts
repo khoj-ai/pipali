@@ -112,6 +112,7 @@ export const SHIPPED_SKILL_HASHES: Record<string, string[]> = {
         'c7e789d9cde24367727bce3bc5a346a11cae04a11371e35e69f38d9ec39fa214',
         '6ffc40ada409b587d2b7c7f57c34747b89d7f8b5798bbec2a062dc361837d0ba',
         'bf40250ecfebc38faf548909635f935791512d6ade4501aa593ff21b9d5634d4',
+        'fb8df736ce942c27df0c516789cd3c524a4a7671afcca95cd6dced18a33d5b25',
     ],
     'memory-dream': [
         '6061e40c02580e0197c555203e27eef31dbeb26b9cdaacb897d3d2d479281bdc',

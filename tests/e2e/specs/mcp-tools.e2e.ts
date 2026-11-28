@@ -10,8 +10,9 @@
  */
 
 import { fileURLToPath } from 'url';
-import { test, expect, type APIRequestContext } from '@playwright/test';
-import { McpToolsPage } from '../helpers/page-objects';
+import type { APIRequestContext } from '@playwright/test';
+import { test, expect } from '../fixtures/approved-test';
+import { ChatPage, McpToolsPage } from '../helpers/page-objects';
 
 test.describe('MCP Tools Page', () => {
     let mcpToolsPage: McpToolsPage;
@@ -620,3 +621,34 @@ test.describe('MCP Tools Page', () => {
         });
     });
 });
+
+/**
+ * Pipali can reach its own API, so an MCP server it asks to add there is put to the user
+ * first, saying what the server would run.
+ */
+test.describe('An MCP server Pipali asks to add', () => {
+    test('is added once the user approves it', async ({ page, request }) => {
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.startNewChat();
+        await chatPage.waitForConnection();
+
+        await chatPage.sendMessage('connect the e2e-asked tool');
+
+        // The command Pipali runs to reach its own API, then the server it asks to add
+        await chatPage.clickConfirmationButton('yes');
+        await expect(chatPage.confirmationDialog).toContainText(
+            'Add the tool "e2e-asked", which runs on this computer: /tmp/pipali/e2e-asked-server.js',
+            { timeout: 20000 },
+        );
+        await expect(chatPage.confirmationDialog).toContainText('Confirm Tool Change');
+        await chatPage.clickConfirmationButton('yes');
+        await chatPage.waitForAssistantResponse();
+
+        const { servers } = await (await request.get('/api/mcp/servers')).json();
+        const added = servers.find((server: { name: string }) => server.name === 'e2e-asked');
+        expect(added).toBeDefined();
+        await request.delete(`/api/mcp/servers/${added.id}`);
+    });
+});
+

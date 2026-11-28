@@ -250,7 +250,8 @@
             "read_sensitive_file": "Confirmer l'acc\u00e8s au fichier sensible",
             "grep_sensitive_path": "Confirmer la recherche dans un chemin sensible",
             "fetch_internal_url": "Confirmer l'acc\u00e8s au r\u00e9seau interne",
-            "change_sandbox_settings": "Confirmer le changement d'autorisation"
+            "change_sandbox_settings": "Confirmer le changement d'autorisation",
+            "change_mcp_server": "Confirmer le changement d'outil"
         },
         "options": {
             "yes": "Oui",

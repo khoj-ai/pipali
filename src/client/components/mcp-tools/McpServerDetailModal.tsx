@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { X, Loader2, Trash2, Save, Play, Terminal, Globe, Plus, AlertCircle, CheckCircle, KeyRound, ShieldCheck, CircleSlash } from 'lucide-react';
 import type { McpServerInfo, McpTransportType, McpConfirmationMode, McpAuthType, McpToolInfo, UpdateMcpServerInput } from '../../types/mcp';
 import { apiFetch } from '../../utils/api';
+import { approvedChangeHeaders } from '../../utils/approval';
 import { countEnabledTools, isToolEnabled, selectOnly, toggleTool } from '../../utils/mcp-tools';
 import { useTranslation } from 'react-i18next';
 import { McpOAuthAdvancedSettings, isGoogleApisUrl, parseOAuthScopes } from './McpOAuthAdvancedSettings';
@@ -129,6 +130,8 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
 
     const handleSave = async () => {
         if (!hasChanges) return;
+        const approval = approvedChangeHeaders();
+        if (!approval) return;
 
         setIsSaving(true);
         setError(null);
@@ -155,7 +158,7 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
         try {
             const res = await apiFetch(`/api/mcp/servers/${server.id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...approval },
                 body: JSON.stringify(input),
             });
 

@@ -250,7 +250,8 @@
             "read_sensitive_file": "Zugriff auf sensible Datei bestätigen",
             "grep_sensitive_path": "Suche in sensiblem Pfad bestätigen",
             "fetch_internal_url": "Zugriff auf internes Netzwerk bestätigen",
-            "change_sandbox_settings": "Berechtigungsänderung bestätigen"
+            "change_sandbox_settings": "Berechtigungsänderung bestätigen",
+            "change_mcp_server": "Tool-Änderung bestätigen"
         },
         "options": {
             "yes": "Ja",

@@ -250,7 +250,8 @@
             "read_sensitive_file": "機密ファイルへのアクセス確認",
             "grep_sensitive_path": "機密パス検索の確認",
             "fetch_internal_url": "内部ネットワークアクセスの確認",
-            "change_sandbox_settings": "権限変更の確認"
+            "change_sandbox_settings": "権限変更の確認",
+            "change_mcp_server": "ツールの変更の確認"
         },
         "options": {
             "yes": "はい",

@@ -82,6 +82,17 @@ export function approvalHeaders(): Record<string, string> {
     return credential ? { [APPROVAL_TOKEN_HEADER]: credential } : {};
 }
 
+/**
+ * Headers for a change the user makes here to what Pipali may do, such as its tools.
+ * The server takes the same request without them as Pipali asking, and puts it to the user.
+ * Undefined when this browser is not approved, with the user sent to approve it.
+ */
+export function approvedChangeHeaders(): Record<string, string> | undefined {
+    if (getApprovalCredential()) return approvalHeaders();
+    approvalRefused();
+    return undefined;
+}
+
 /** Whether the user was sent to approve this browser, after trying to answer from it. */
 export function isApprovalSetupRequested(): boolean {
     return setupRequested;
