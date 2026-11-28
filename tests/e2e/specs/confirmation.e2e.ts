@@ -216,3 +216,34 @@ test.describe('Confirmation Dialogs', () => {
         expect(finalCount.assistant).toBe(2);
     });
 });
+
+/**
+ * A script, or a command Pipali runs, can start a run over HTTP with no page open. What
+ * that run needs approval for is put to the user in the app, like any other run's.
+ */
+test.describe('A run started over the HTTP chat route', () => {
+    test('asks in the app before running a command, and replies once answered', async ({ page, request }) => {
+        const homePage = new HomePage(page);
+        await homePage.goto();
+        await homePage.waitForConnection();
+
+        const query = `run a shell command to list files [e2e-http-${Date.now()}]`;
+        const reply = request.post('/api/chat', { data: { message: query }, timeout: 45000 });
+
+        // The run shows up as a task waiting on the user, with its question in a toast
+        await homePage.waitForTaskWithTitle(query);
+        const toast = page.locator(Selectors.confirmationToast, { hasText: 'Confirm Command Execution' });
+        await expect(toast.first()).toBeVisible({ timeout: 15000 });
+
+        const noBtn = toast.first().locator('.toast-actions .toast-btn.danger');
+        await noBtn.evaluate((el: HTMLElement) => el.click());
+
+        const response = await reply;
+        expect(response.status()).toBe(200);
+        const body = await response.json();
+        expect(body.conversationId).toBeDefined();
+        expect(typeof body.response).toBe('string');
+
+        await stopAllActiveRunsFromHome(page);
+    });
+});

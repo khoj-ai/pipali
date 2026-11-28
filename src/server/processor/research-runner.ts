@@ -475,25 +475,3 @@ export async function* runResearchWithConversation(
         stepId: finalStep.step_id,
     };
 }
-
-/**
- * Simplified version that runs research to completion and returns the result.
- * Use this when you don't need to process individual iterations.
- *
- * @example
- * const result = await runResearchToCompletion({ conversationId, user });
- * console.log(result.response);
- */
-export async function runResearchToCompletion(
-    options: ResearchRunnerOptions
-): Promise<ResearchRunnerResult> {
-    const generator = runResearchWithConversation(options);
-
-    // Consume all iterations
-    let result: IteratorResult<ResearchIteration, ResearchRunnerResult>;
-    do {
-        result = await generator.next();
-    } while (!result.done);
-
-    return result.value;
-}
