@@ -124,6 +124,7 @@ fn offer_manual_update(app: &AppHandle, version: &str) {
 fn report_update_failure(app: &AppHandle, stage: &str, target_version: Option<&str>, error: &str) {
     let state: State<SidecarState> = app.state();
     let (host, port) = (state.host.clone(), state.port);
+    let app = app.clone();
     let body = serde_json::json!({
         "stage": stage,
         "currentVersion": app.package_info().version.to_string(),
@@ -133,7 +134,7 @@ fn report_update_failure(app: &AppHandle, stage: &str, target_version: Option<&s
     .to_string();
 
     tauri::async_runtime::spawn_blocking(move || {
-        if let Err(e) = wait_for_sidecar_ready(&host, port) {
+        if let Err(e) = wait_for_sidecar_ready(&app) {
             log::warn!("[Updater] Could not report the update failure: {}", e);
             return;
         }
@@ -434,10 +435,11 @@ pub fn start_sidecar(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Wait for the sidecar to be ready by polling the health endpoint
-pub fn wait_for_sidecar_ready(host: &str, port: u16) -> Result<(), String> {
-    let health_url = format!("http://{}:{}/api/health", host, port);
-    let max_attempts = 50; // 10 seconds total (50 * 200ms)
+/// Wait for the sidecar to pass its health check, for as long as its process runs.
+/// There is no deadline: a server that is slow to start is still worth waiting for.
+pub fn wait_for_sidecar_ready(app: &AppHandle) -> Result<(), String> {
+    let state: State<SidecarState> = app.state();
+    let health_url = format!("http://{}:{}/api/health", state.host, state.port);
 
     // Create a ureq agent with a short timeout for health checks
     let agent = ureq::AgentBuilder::new()
@@ -445,24 +447,18 @@ pub fn wait_for_sidecar_ready(host: &str, port: u16) -> Result<(), String> {
         .timeout(Duration::from_secs(2))
         .build();
 
-    for attempt in 1..=max_attempts {
+    let started = Instant::now();
+    loop {
         // Use native Rust HTTP client (no console windows on Windows)
-        match agent.get(&health_url).call() {
-            Ok(response) => {
-                if response.status() == 200 {
-                    log::info!("[Sidecar] Server ready after {} attempts", attempt);
-                    return Ok(());
-                }
-            }
-            Err(_) => {}
+        if matches!(agent.get(&health_url).call(), Ok(response) if response.status() == 200) {
+            log::info!("[Sidecar] Server ready after {:.1?}", started.elapsed());
+            return Ok(());
         }
-
-        if attempt < max_attempts {
-            std::thread::sleep(Duration::from_millis(200));
+        if state.child.lock().unwrap().is_none() {
+            return Err("Sidecar is not running".to_string());
         }
+        std::thread::sleep(Duration::from_millis(200));
     }
-
-    Err("Sidecar failed to become ready within timeout".to_string())
 }
 
 /// Stop the sidecar process gracefully
@@ -560,6 +556,12 @@ pub fn run() {
         .manage(SidecarState::default())
         .manage(wake_lock::WakeLockState::default())
         .setup(|app| {
+            // Started first, so the update check finds it running when it reports a failure
+            if let Err(e) = start_sidecar(app.handle()) {
+                log::error!("Failed to start sidecar: {}", e);
+                return Err(e.into());
+            }
+
             // Initialize updater plugin
             #[cfg(desktop)]
             {
@@ -573,9 +575,6 @@ pub fn run() {
             }
 
             let handle = app.handle().clone();
-            let state: State<SidecarState> = app.state();
-            let host = state.host.clone();
-            let port = state.port;
 
             // Resolve the data directory (same logic as start_sidecar)
             let app_data_dir = normalize_windows_path(get_app_data_dir(&handle)?);
@@ -601,20 +600,12 @@ pub fn run() {
             // Splash window is defined in tauri.conf.json and shown automatically
             log::info!("[App] Splash window should be visible");
 
-            // Start sidecar during setup
-            if let Err(e) = start_sidecar(&handle) {
-                log::error!("Failed to start sidecar: {}", e);
-                return Err(e.into());
-            }
-
-            // Spawn async task to wait for sidecar and transition windows
-            // This allows the event loop to start so windows can render
+            // Wait for the sidecar and transition windows off the main thread,
+            // so the event loop starts and the splash renders meanwhile
             let app_handle = handle.clone();
-            tauri::async_runtime::spawn(async move {
-                // Wait for sidecar to be ready
-                if let Err(e) = wait_for_sidecar_ready(&host, port) {
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(e) = wait_for_sidecar_ready(&app_handle) {
                     log::error!("Sidecar not ready: {}", e);
-                    // Don't fail - the UI will show connection error
                 }
 
                 // Emit sidecar-ready event so frontend can start fetching data
