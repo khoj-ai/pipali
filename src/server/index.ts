@@ -357,9 +357,10 @@ async function main() {
             await stopAutomationSystem();
             stopMcpRetrySweep();
             await closeMcpClients();
+            // Before the sandbox, which waits out a start under way and can outlast the force exit
+            await closeDatabase();
             await shutdownSandbox();
             await shutdownPlatformTransport();
-            await closeDatabase();
             log.info('Shutdown complete.');
             process.exit(0);
         } finally {

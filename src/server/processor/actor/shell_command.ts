@@ -178,7 +178,8 @@ export async function shellCommand(
         MAX_TIMEOUT_MS
     );
 
-    // On Windows the first command that would run sandboxed sets the sandbox up, prompting once
+    // Waits for a sandbox start under way. On Windows the first command that would run
+    // sandboxed sets the sandbox up, prompting once.
     if (args.execution_mode !== 'direct') {
         await setUpSandboxOnFirstNeed();
     }

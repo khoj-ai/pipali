@@ -167,7 +167,9 @@ export async function initializeSandbox(): Promise<void> {
             return;
         }
 
-        await restartRuntime();
+        // Not awaited: on Windows the start can take minutes on a large profile, and the
+        // server should not wait on it. Commands wait for a start under way.
+        restartRuntime().catch(error => log.error({ err: error }, 'Failed to start sandbox'));
     } catch (error) {
         // Don't fail server startup; without a runtime, commands ask for confirmation
         log.error({ err: error }, 'Failed to initialize sandbox');
@@ -356,7 +358,8 @@ function setupDeclinedMarker(): string {
 let setupOnFirstNeed: Promise<void> | undefined;
 
 /**
- * Run the one-time Windows setup when a command first needs it, so its UAC prompt arrives
+ * Ready the sandbox for a command: wait for a start under way, then on Windows run the
+ * one-time setup when a command first needs it, so its UAC prompt arrives
  * with the command it is for. Commands wait for the prompt to be answered, not for the
  * profile grant after it, and ask for confirmation until the sandbox is up. A setup
  * declined, left unanswered or failed is remembered and not raised again; Settings still
@@ -369,10 +372,10 @@ export async function setUpSandboxOnFirstNeed({
     platform?: NodeJS.Platform;
     setUp?: (onElevated: () => void) => Promise<{ cancelled: boolean }>;
 } = {}): Promise<void> {
-    if (platform !== 'win32') return;
-    // A restart under way takes the sandbox down for a moment, so the command runs in it once
-    // it is back. A setup under way is joined below, to wait only for its prompt.
+    // A start or restart under way has the sandbox down until it finishes, so the command runs
+    // in it once it is up. A setup under way is joined below, to wait only for its prompt.
     if (!windowsSetup) await queueRuntime(async () => {});
+    if (platform !== 'win32') return;
     if (!needsSandboxSetup(platform) || fs.existsSync(setupDeclinedMarker())) {
         return;
     }
