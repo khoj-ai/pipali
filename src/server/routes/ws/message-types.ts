@@ -24,6 +24,8 @@ export interface MessageCommand {
     chatModelId?: number;
     clientMessageId: string;  // Client-generated ID for dedup
     runId: string;            // Client-generated run ID (server may override)
+    /** Whether the sending client is in voice mode */
+    voiceMode?: boolean;
 }
 
 /**
@@ -67,12 +69,22 @@ export interface ObserveCommand {
     conversationId: string;
 }
 
+/**
+ * Voice mode turned on or off while a conversation is open
+ */
+export interface VoiceModeCommand {
+    type: 'voice_mode';
+    conversationId: string;
+    enabled: boolean;
+}
+
 export type ClientMessage =
     | MessageCommand
     | StopCommand
     | ForkCommand
     | ConfirmationResponseCommand
-    | ObserveCommand;
+    | ObserveCommand
+    | VoiceModeCommand;
 
 // ============================================================================
 // Server → Client Messages

@@ -62,3 +62,4 @@ export { StopCommandHandler } from './stop';
 export { ForkCommandHandler } from './fork';
 export { ConfirmationResponseHandler } from './confirmation-response';
 export { ObserveCommandHandler } from './observe';
+export { VoiceModeCommandHandler } from './voice-mode';

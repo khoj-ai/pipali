@@ -198,6 +198,8 @@ const App = () => {
     const { models, defaultModel, selectedModel, setSelectedModel, selectModel, showModelDropdown, setShowModelDropdown, refetchModels } = useModels();
     const { isDragging, stagedFiles, uploadFiles, pickAndStageFiles, removeFile, clearFiles } = useFileDrop();
     const wsUrl = `${wsBaseUrl}/ws/chat`;
+    // While feature flag off, no voice UI renders and voice mode is 'off', so no session can start.
+    const { enabled: voiceFeatureEnabled, mode: voiceMode, lastActiveMode: lastVoiceMode, setMode: setVoiceMode, gender: voiceGender } = useVoiceSettings();
 
     // Voice companion handlers are wired after the hook; the ref lets the
     // WebSocket callbacks below reach them without a forward reference.
@@ -238,6 +240,7 @@ const App = () => {
         mergeHistory,
     } = useWebSocketChat({
         wsUrl,
+        voiceMode: voiceMode !== 'off',
         shouldActivateConversationOnCreate: () => pendingBackgroundMessageRef.current === null,
         onConversationCreated: (newConversationId) => {
             // A conversation started from a new chat is on screen from here. The ref would
@@ -379,10 +382,6 @@ const App = () => {
         },
     });
 
-    // Voice companion — hands-free layer over the chat run flow.
-    // While feature flag off, no voice UI renders and voice mode is 'off', so no session can start.
-    const { enabled: voiceFeatureEnabled, mode: voiceMode, lastActiveMode: lastVoiceMode, setMode: setVoiceMode, gender: voiceGender } = useVoiceSettings();
-
     // Late-bound: stopResearch is defined below, and voice only calls it on speech.
     const stopResearchRef = useRef<() => void>(() => {});
 
@@ -391,6 +390,7 @@ const App = () => {
         sendMessageRef.current?.(undefined, { text });
     }, []);
 
+    // Voice companion — hands-free layer over the chat run flow.
     const voice = useVoiceCompanion({
         mode: voiceMode,
         voice: voiceGender,
@@ -1784,8 +1784,8 @@ const App = () => {
         if (conversationId) {
             fork(fullMessage, conversationId, { clientMessageId, runId, chatModelId });
         } else {
-            // No conversationId - create new conversation from scratch
-            sendWsMessage(fullMessage, undefined, { clientMessageId, runId, optimistic: false, chatModelId });
+            // No conversationId - create new conversation from scratch. Voice only follows the open one.
+            sendWsMessage(fullMessage, undefined, { clientMessageId, runId, optimistic: false, chatModelId, voiceMode: false });
         }
 
         scheduleTextareaFocus();

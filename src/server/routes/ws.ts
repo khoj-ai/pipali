@@ -13,6 +13,7 @@ import {
     ForkCommandHandler,
     ConfirmationResponseHandler,
     ObserveCommandHandler,
+    VoiceModeCommandHandler,
 } from './ws/commands';
 import type { Session } from './ws/session-state';
 import { isAllowedRequestOrigin } from './origin-guard';
@@ -96,6 +97,9 @@ async function handleClientMessage(
         case 'observe':
             await ObserveCommandHandler.execute(ctx, message);
             return;
+        case 'voice_mode':
+            await VoiceModeCommandHandler.execute(ctx, message);
+            return;
         default:
             return;
     }
@@ -165,6 +169,7 @@ async function handleClientMessage(
         clientMessageId: runState.clientMessageId,
         confirmationPreferences: session.confirmationPreferences,
         chatModelId: session.chatModelId,
+        voiceMode: message.type === 'message' ? message.voiceMode : undefined,
     }).catch(error => {
         log.error({ err: error, conversationId }, 'Run failed');
     });

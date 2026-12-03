@@ -90,6 +90,8 @@ export interface SendMessageOptions {
     runId?: string;
     optimistic?: boolean;
     chatModelId?: number;
+    /** Overrides the hook's voice mode for this message */
+    voiceMode?: boolean;
 }
 
 export interface StopOptions {
@@ -1609,6 +1611,8 @@ export interface UseWebSocketChatOptions {
     onAuthError?: (error: AuthError, conversationId?: string) => void;
     onError?: (error: string, conversationId?: string) => void;
     shouldActivateConversationOnCreate?: (conversationId: string, history?: any[]) => boolean;
+    /** Whether the user is in voice mode, which Pipali is told of when it changes */
+    voiceMode?: boolean;
 }
 
 export function useWebSocketChat(options: UseWebSocketChatOptions) {
@@ -1624,6 +1628,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
         onAuthError,
         onError,
         shouldActivateConversationOnCreate,
+        voiceMode = false,
     } = options;
 
     const [state, dispatch] = useReducer(
@@ -1638,6 +1643,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
     const wsRef = useRef<WebSocket | null>(null);
     const observedConversationsRef = useRef<Set<string>>(new Set());
     const persistTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const voiceModeRef = useRef(voiceMode);
 
     const dispatchTextDelta = useCallback((args: { conversationId: string; runId: string; delta: string }) => {
         dispatch({ type: 'TEXT_DELTA', ...args });
@@ -2015,8 +2021,17 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
             ...(options?.chatModelId !== undefined ? { chatModelId: options.chatModelId } : {}),
             clientMessageId,
             runId,
+            voiceMode: options?.voiceMode ?? voiceModeRef.current,
         }));
     }, []);
+
+    // Messages carry the mode too, so this only has to reach the conversation already open
+    useEffect(() => {
+        if (voiceModeRef.current === voiceMode) return;
+        voiceModeRef.current = voiceMode;
+        if (!state.conversationId || wsRef.current?.readyState !== WebSocket.OPEN) return;
+        wsRef.current.send(JSON.stringify({ type: 'voice_mode', conversationId: state.conversationId, enabled: voiceMode }));
+    }, [voiceMode]);
 
     const addOptimisticUserMessage = useCallback((message: Message, conversationId?: string) => {
         dispatch({ type: 'ADD_USER_MESSAGE', message, conversationId });

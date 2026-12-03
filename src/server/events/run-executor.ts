@@ -21,6 +21,7 @@ import { maybeDream } from '../memory/dream';
 import { isFirstRunEasterEgg, maxIterations as defaultMaxIterations } from '../utils';
 import { setSessionActive, setSessionInactive, updateSessionReasoning } from '../sessions';
 import { createConfirmationCallback } from '../routes/ws/confirmation-manager';
+import { recordVoiceMode } from './voice-mode';
 import { createChildLogger } from '../logger';
 import { getServer } from '../server-instance';
 import { pushRunComplete } from '../push';
@@ -42,6 +43,8 @@ export interface ExecuteRunOptions {
     confirmationPreferences: ConfirmationPreferences;
     chatModelId?: number;
     chatModelAlias?: string;
+    /** Whether the client sending userMessage is in voice mode */
+    voiceMode?: boolean;
     /** Record this run's confirmations so they outlive the socket carrying them (automations) */
     confirmationPersistence?: ConfirmationPersistence;
 }
@@ -163,6 +166,7 @@ export async function executeRun(options: ExecuteRunOptions): Promise<void> {
     const { bus, conversationId, user, confirmationPreferences, confirmationPersistence } = options;
     let userMessage: string | undefined = options.userMessage;
     let userMessageContext = options.userMessageContext;
+    let voiceMode = options.voiceMode;
     let runId = options.runId;
     let clientMessageId = options.clientMessageId;
     let currentChatModelId = options.chatModelId;
@@ -233,8 +237,11 @@ export async function executeRun(options: ExecuteRunOptions): Promise<void> {
             if (isNonEmptyString(userMessage)) {
                 runHandle.userStepId = await persistUserMessage(
                     bus, conversationId, runIdAuthoritative, runHandle.clientMessageId, userMessage, userMessageContext);
+                // After the message: ahead of a conversation's first message, it would read as part of the system prompt
+                if (voiceMode !== undefined) await recordVoiceMode(conversationId, voiceMode);
                 userMessage = undefined;
                 userMessageContext = undefined;
+                voiceMode = undefined;
             }
 
             const runner = runResearchWithConversation({
