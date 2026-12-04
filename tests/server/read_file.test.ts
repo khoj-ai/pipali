@@ -265,19 +265,47 @@ describe('readFile', () => {
         });
 
         test.each([
-            { ext: '.jpg', mimeType: 'image/jpeg' },
-            { ext: '.jpeg', mimeType: 'image/jpeg' },
-            { ext: '.webp', mimeType: 'image/webp' },
-        ])('should return correct mime type for $ext extension', async ({ ext, mimeType }) => {
-            const imageFile = path.join(testDir, `test-image${ext}`);
-            // Minimal image bytes (just enough to create a file)
-            await fs.writeFile(imageFile, new Uint8Array([0xff, 0xd8, 0xff, 0xe0]));
+            { name: 'jpeg-named.png', signature: [0xff, 0xd8, 0xff, 0xe0], mimeType: 'image/jpeg' },
+            { name: 'png-named.jpg', signature: [...minimalPngBytes], mimeType: 'image/png' },
+            { name: 'webp-named.jpg', signature: [...Buffer.from('RIFF\0\0\0\0WEBPVP8 ', 'latin1')], mimeType: 'image/webp' },
+            { name: 'gif-named.webp', signature: [...Buffer.from('GIF89a', 'latin1')], mimeType: 'image/gif' },
+        ])('labels $name with the format its data holds', async ({ name, signature, mimeType }) => {
+            const imageFile = path.join(testDir, name);
+            await fs.writeFile(imageFile, new Uint8Array(signature));
 
             const result = await readFile({ path: imageFile });
 
             expect(result.isImage).toBe(true);
             const compiled = result.compiled as Array<{ type: string; [key: string]: any }>;
+            expect(compiled[0]!.text).toContain(`Format: ${mimeType}`);
             expect(compiled[1]!.mime_type).toBe(mimeType);
+        });
+
+        test.each([
+            {
+                name: 'utf8.png',
+                data: Buffer.from('screencapture: command not found\n'),
+                compiled: '[Its data is not a PNG, JPEG, GIF or WebP image, so it is read as text]\n\nscreencapture: command not found\n',
+            },
+            {
+                // Windows PowerShell redirects output as UTF-16 with a byte order mark
+                name: 'utf16.png',
+                data: Buffer.from('\ufeffSystem.Drawing.Bitmap\r\n', 'utf16le'),
+                compiled: '[Its data is not a PNG, JPEG, GIF or WebP image, so it is read as text]\n\nSystem.Drawing.Bitmap\r\n',
+            },
+            {
+                name: 'binary.png',
+                data: Buffer.from([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0xff, 0x0a]),
+                compiled: '[Its data is not a PNG, JPEG, GIF or WebP image, nor text]',
+            },
+        ])('reads $name, named as an image but holding none, as text if it is text', async ({ name, data, compiled }) => {
+            const file = path.join(testDir, name);
+            await fs.writeFile(file, data);
+
+            const result = await readFile({ path: file });
+
+            expect(result.isImage).toBeUndefined();
+            expect(result.compiled).toBe(compiled);
         });
 
         test('should ignore offset/limit parameters for images', async () => {

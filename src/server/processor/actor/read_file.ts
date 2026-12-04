@@ -54,19 +54,17 @@ function isImageFile(filePath: string): boolean {
     return IMAGE_EXTENSIONS.includes(ext);
 }
 
-/**
- * Get MIME type from file extension
- */
-function getMimeType(filePath: string): string {
-    const ext = path.extname(filePath).toLowerCase();
-    const mimeTypes: Record<string, string> = {
-        '.jpg': 'image/jpeg',
-        '.jpeg': 'image/jpeg',
-        '.png': 'image/png',
-        '.webp': 'image/webp',
-    };
-    return mimeTypes[ext] || 'application/octet-stream';
+/** The media type of the image the data holds, by its signature, as a file's extension can name another format */
+function imageMediaType(data: Buffer): string | undefined {
+    const header = data.toString('latin1', 0, 12);
+    if (header.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
+    if (header.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+    if (header.startsWith('GIF8')) return 'image/gif';
+    if (header.startsWith('RIFF') && header.slice(8, 12) === 'WEBP') return 'image/webp';
+    return undefined;
 }
+
+const NOT_AN_IMAGE = 'Its data is not a PNG, JPEG, GIF or WebP image';
 
 /**
  * Result of applying line filtering to text content
@@ -225,34 +223,34 @@ export async function readFile(
             if (cancelled) return cancelled;
         }
 
-        // Check if file is an image
-        if (isImageFile(resolvedPath)) {
+        const isNamedImage = isImageFile(resolvedPath);
+        if (isNamedImage) {
             try {
                 log.debug(`[Image] Reading: ${resolvedPath}`);
                 const arrayBuffer = await file.arrayBuffer();
-                const base64 = Buffer.from(arrayBuffer).toString('base64');
-                const mimeType = getMimeType(resolvedPath);
-                log.debug(`[Image] Encoded: ${(arrayBuffer.byteLength / 1024).toFixed(2)} KB as ${mimeType}`);
-
-                // Return multimodal content for vision-enabled models
-                return {
-                    query,
-                    file: filePath,
-                    uri: filePath,
-                    compiled: [
-                        {
-                            type: 'text',
-                            text: `Read image file: ${filePath}\nSize: ${(arrayBuffer.byteLength / 1024).toFixed(2)} KB\nFormat: ${mimeType}`
-                        },
-                        {
-                            type: 'image',
-                            source_type: 'base64',
-                            mime_type: mimeType,
-                            data: base64,
-                        }
-                    ],
-                    isImage: true,
-                };
+                const data = Buffer.from(arrayBuffer);
+                const mimeType = imageMediaType(data);
+                // Other data is read as text below, like a screenshot command's output redirected to a .png
+                if (mimeType) {
+                    return {
+                        query,
+                        file: filePath,
+                        uri: filePath,
+                        compiled: [
+                            {
+                                type: 'text',
+                                text: `Read image file: ${filePath}\nSize: ${(arrayBuffer.byteLength / 1024).toFixed(2)} KB\nFormat: ${mimeType}`
+                            },
+                            {
+                                type: 'image',
+                                source_type: 'base64',
+                                mime_type: mimeType,
+                                data: data.toString('base64'),
+                            }
+                        ],
+                        isImage: true,
+                    };
+                }
             } catch (imageError) {
                 log.error({ err: imageError }, `Error reading image ${filePath}`);
                 return {
@@ -312,6 +310,14 @@ export async function readFile(
 
         // Read file content as text (default handler)
         const rawText = await file.text();
+        if (isNamedImage && rawText.includes('\0')) {
+            return {
+                query,
+                file: filePath,
+                uri: filePath,
+                compiled: `[${NOT_AN_IMAGE}, nor text]`,
+            };
+        }
         const filterResult = applyLineFilter(rawText, offset, limit);
         const truncationMsg = formatTruncationMessage(filterResult, 'File');
         const filteredText = filterResult.content + truncationMsg;
@@ -320,7 +326,7 @@ export async function readFile(
             query,
             file: filePath,
             uri: filePath,
-            compiled: filteredText,
+            compiled: isNamedImage ? `[${NOT_AN_IMAGE}, so it is read as text]\n\n${filteredText}` : filteredText,
         };
     } catch (error) {
         const errorMsg = `Error reading file ${filePath}: ${error instanceof Error ? error.message : String(error)}`;

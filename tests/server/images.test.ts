@@ -15,12 +15,14 @@ describe('images a tool returns', () => {
     const dir = path.join(os.tmpdir(), `pipali-images-test-${process.pid}`);
     const largePath = path.join(dir, 'large.png');
     const smallPath = path.join(dir, 'small.png');
-    const small = randomBytes(1_000_000);
+    const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const fakePng = (bytes: number) => Buffer.concat([pngHeader, randomBytes(bytes - pngHeader.length)]);
+    const small = fakePng(1_000_000);
 
     beforeAll(async () => {
         await fs.mkdir(dir, { recursive: true });
-        // view_file sends an image's bytes as they are, so any bytes of the right size will do
-        await fs.writeFile(largePath, randomBytes(5_000_000));
+        // view_file checks the image signature and sends the bytes as they are
+        await fs.writeFile(largePath, fakePng(5_000_000));
         await fs.writeFile(smallPath, small);
     });
 
