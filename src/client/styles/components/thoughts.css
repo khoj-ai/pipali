@@ -146,6 +146,12 @@
     padding-left: 12px;
 }
 
+/* An opened step grows the preview to fit its result, which scrolls within its own cap */
+.thoughts-preview.open {
+    height: auto;
+    min-height: 96px;
+}
+
 .thoughts-list {
     margin-top: 12px;
     padding-left: 8px;

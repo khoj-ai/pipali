@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 import { ChatPage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
+import { scriptRun } from '../helpers/scripted-run';
 
 test.describe('Train of Thought Section', () => {
     let chatPage: ChatPage;
@@ -112,56 +113,63 @@ test.describe('Train of Thought Section', () => {
         await expect(toolResults).toHaveCount(0);
     });
 
-    test('should cycle through three expand levels', async ({ page }) => {
-        await chatPage.sendMessage('list all files');
+    test('should toggle between collapsed and outline, opening steps one at a time', async ({ page }) => {
+        await chatPage.sendMessage('analyze the codebase');
         await chatPage.waitForAssistantResponse();
-
-        // Level 0: collapsed
         expect(await chatPage.isThoughtsExpanded()).toBe(false);
 
-        // Click 1: level 0 → 1 (outline)
         await chatPage.thoughtsToggle.click();
         expect(await chatPage.isThoughtsExpanded()).toBe(true);
-        // Outline shows category dots, not step numbers
-        await expect(page.locator('.thought-category-dot').first()).toBeVisible();
+        const steps = page.locator('.thought-item:not(.reasoning)');
+        await expect(steps.locator('.thought-category-dot')).toHaveCount(3);
 
-        // Click 2: level 1 → 2 (full)
-        await chatPage.thoughtsToggle.click();
-        expect(await chatPage.isThoughtsExpanded()).toBe(true);
-        // Full level shows step numbers for tool_call items (not reasoning items)
-        const stepEl = page.locator('.thought-item:not(.reasoning) .thought-step').first();
-        const stepText = await stepEl.textContent();
-        expect(stepText).toMatch(/\d/);
+        // An opened step shows its number and result; the others stay outlined
+        await steps.first().locator('.thought-tool').click();
+        await expect(steps.first().locator('.thought-step')).toHaveText('1');
+        await expect(steps.first().locator('.thought-grep')).toBeVisible();
+        await expect(steps.nth(1).locator('.thought-category-dot')).toBeVisible();
+        await expect(page.locator('.thought-grep')).toHaveCount(1);
 
-        // Click 3: level 2 → 0 (collapsed)
         await chatPage.thoughtsToggle.click();
         expect(await chatPage.isThoughtsExpanded()).toBe(false);
     });
 
-    test('should show step numbers for tool calls at full expand level', async ({ page }) => {
-        await chatPage.sendMessage('analyze my codebase slowly');
+    test('should show the retired full view preference as outline', async ({ page }) => {
+        await page.addInitScript(() => localStorage.setItem('thoughts-expand-level', '2'));
+        await page.reload();
+        await chatPage.sendMessage('list all files');
         await chatPage.waitForAssistantResponse();
 
-        // Click twice to reach level 2 (full) where step numbers are shown
-        await chatPage.expandThoughts(); // level 0 → 1 (outline with category dots)
-        await chatPage.thoughtsToggle.click(); // level 1 → 2 (full with step numbers)
+        await expect(page.locator('.thought-category-dot').first()).toBeVisible();
+        await expect(page.locator('.thought-list')).toHaveCount(0);
 
-        // Look for step indicators in thought items
-        const thoughtItems = page.locator(Selectors.thoughtItem);
-        const count = await thoughtItems.count();
+        await chatPage.thoughtsToggle.click();
+        expect(await chatPage.isThoughtsExpanded()).toBe(false);
+    });
 
-        // At least some thoughts should have step numbers
-        let foundStepNumber = false;
-        for (let i = 0; i < count; i++) {
-            const item = thoughtItems.nth(i);
-            const stepEl = item.locator('.thought-step');
-            const text = await stepEl.textContent();
-            if (text && /\d/.test(text)) {
-                foundStepNumber = true;
-                break;
-            }
-        }
-        expect(foundStepNumber).toBe(true);
+    test('should open a step from the collapsed live preview', async ({ page }) => {
+        const publish = await scriptRun(page, 'scripted-run');
+        await page.reload();
+        await chatPage.sendMessage('list the project files');
+        await chatPage.waitForAssistantResponse();
+
+        const matches = Array.from({ length: 30 }, (_, i) => `src/app.ts:${i + 1}:const match${i + 1} = true;`).join('\n');
+        publish('run_started');
+        publish('step_start', {
+            toolCalls: [{ function_name: 'grep_files', arguments: { pattern: 'match', path: 'src' }, tool_call_id: 'tc-grep' }],
+        });
+        publish('step_end', { toolResults: [{ source_call_id: 'tc-grep', content: matches }] });
+
+        const preview = page.locator('.thoughts-preview');
+        const step = preview.locator(Selectors.thoughtItem);
+        await step.locator('.thought-tool').click();
+        await expect(step.locator('.thought-grep')).toBeVisible();
+        // The preview grows to fit the result, which scrolls only within its own cap
+        expect(await preview.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+
+        await step.locator('.thought-tool').click();
+        await expect(step.locator('.thought-grep')).toHaveCount(0);
+        await expect(preview).toHaveCSS('height', '96px');
     });
 
     test('should accumulate thoughts as task progresses and stay expanded', async ({ page }) => {

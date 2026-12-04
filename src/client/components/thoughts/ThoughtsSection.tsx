@@ -1,8 +1,9 @@
-// Expandable thoughts section showing AI reasoning and tool calls
-// Uses org-mode S-TAB style 3-level cycling: Collapsed → Outline → Full → Collapsed
+// Expandable thoughts section showing AI reasoning and tool calls.
+// The header toggles between collapsed and an outline of step titles. A step opens on click,
+// in the outline or in the live preview shown while collapsed.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, ChevronUp, Globe, FileSearch, Pencil, Lightbulb, Terminal, Wrench } from 'lucide-react';
+import { ChevronDown, ChevronRight, Globe, FileSearch, Pencil, Lightbulb, Terminal, Wrench } from 'lucide-react';
 import type { Thought } from '../../types';
 import { ThoughtItem } from './ThoughtItem';
 import { RunTimer } from './RunTimer';
@@ -19,22 +20,13 @@ const CATEGORY_ICONS: Record<ToolCategory, React.ComponentType<{ size?: number }
 
 const CATEGORY_ORDER: ToolCategory[] = ['web', 'read', 'write', 'execute', 'other'];
 
-// 0 = collapsed, 1 = outline (titles only), 2 = full (titles + results)
-type ExpandLevel = 0 | 1 | 2;
-
+// '0' = collapsed, '1' = outline. '2', saved by a retired fully expanded view, reads as outline.
 const EXPAND_LEVEL_KEY = 'thoughts-expand-level';
 
-function getStoredExpandLevel(): ExpandLevel {
+function getStoredExpanded(): boolean {
     const stored = localStorage.getItem(EXPAND_LEVEL_KEY);
-    if (stored === '1' || stored === '2') return Number(stored) as ExpandLevel;
-    return 0;
+    return stored === '1' || stored === '2';
 }
-
-const CHEVRON_ICONS: Record<ExpandLevel, React.ComponentType<{ size?: number; className?: string }>> = {
-    0: ChevronRight,
-    1: ChevronDown,
-    2: ChevronUp,
-};
 
 interface ThoughtsSectionProps {
     thoughts: Thought[];
@@ -94,8 +86,8 @@ export function getCollapsedPreviewThoughts(thoughts: Thought[]): Thought[] {
 }
 
 export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: ThoughtsSectionProps) {
-    const [expandLevel, setExpandLevel] = useState<ExpandLevel>(getStoredExpandLevel);
-    // Per-item overrides: at level 1, toggled items show full; at level 2, toggled items show outline
+    const [isExpanded, setIsExpanded] = useState(getStoredExpanded);
+    // Steps opened individually to show their results
     const [toggledItems, setToggledItems] = useState<Set<string>>(new Set());
     const previewRef = useRef<HTMLDivElement>(null);
 
@@ -144,10 +136,10 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
     const delegatedTaskTitles = useMemo(() => buildDelegatedTaskTitleMap(delegations), [delegations]);
 
     const collapsedPreviewThoughts = useMemo(() => (
-        isStreaming && expandLevel === 0
+        isStreaming && !isExpanded
             ? getCollapsedPreviewThoughts(splitMultiHeadingThoughts(thoughts))
             : []
-    ), [expandLevel, isStreaming, thoughts]);
+    ), [isExpanded, isStreaming, thoughts]);
 
     // Which step the preview is showing, keyed the way the preview itself selects one.
     const previewStepKey = collapsedPreviewThoughts[0]?.stepGroupId ?? collapsedPreviewThoughts[0]?.id;
@@ -160,14 +152,11 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
         if (preview) preview.scrollTop = 0;
     }, [previewStepKey]);
 
-    // Cycle: 0 → 1 → 2 → 0
-    const cycleExpand = () => {
-        setExpandLevel(prev => {
-            const next = ((prev + 1) % 3) as ExpandLevel;
-            localStorage.setItem(EXPAND_LEVEL_KEY, String(next));
-            return next;
+    const toggleExpanded = () => {
+        setIsExpanded(prev => {
+            localStorage.setItem(EXPAND_LEVEL_KEY, prev ? '0' : '1');
+            return !prev;
         });
-        // clear per-item overrides on global change
         setToggledItems(new Set());
     };
 
@@ -212,14 +201,14 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
         );
     };
 
-    const Chevron = CHEVRON_ICONS[expandLevel];
+    const Chevron = isExpanded ? ChevronDown : ChevronRight;
 
     return (
         <div className="thoughts-section">
             <div className="thoughts-header">
                 <button
                     className="thoughts-toggle"
-                    onClick={cycleExpand}
+                    onClick={toggleExpanded}
                 >
                     <span className="thoughts-summary">
                         {renderSummary()}
@@ -229,11 +218,12 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
                 {startedAt && <RunTimer startedAt={startedAt} endedAt={endedAt} isRunning={isStreaming} />}
             </div>
 
-            {/* Show assistant-visible messages and tool calls while collapsed, without tool results */}
+            {/* Show assistant-visible messages and tool calls of the latest step while collapsed */}
             {collapsedPreviewThoughts.length > 0 && (() => {
                 let toolCallIndex = 0;
+                const isPreviewOpen = collapsedPreviewThoughts.some(thought => toggledItems.has(thought.id));
                 return (
-                    <div className="thoughts-preview" ref={previewRef}>
+                    <div className={`thoughts-preview${isPreviewOpen ? ' open' : ''}`} ref={previewRef}>
                         {collapsedPreviewThoughts.map((thought) => {
                             const stepNumber = thought.type === 'tool_call' ? ++toolCallIndex : 0;
                             return (
@@ -242,7 +232,8 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
                                     thought={thought}
                                     stepNumber={stepNumber}
                                     isPreview={true}
-                                    showResult={false}
+                                    showResult={toggledItems.has(thought.id)}
+                                    onToggle={toggleItem}
                                     uidMap={uidMap}
                                     delegatedTaskTitles={delegatedTaskTitles}
                                     runStreaming={isStreaming}
@@ -253,25 +244,21 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
                 );
             })()}
 
-            {/* Level 1: Outline - titles with category dots, no results */}
-            {/* Level 2: Full - titles with category dots + tool results */}
-            {expandLevel > 0 && (() => {
+            {/* Outline - titles with category dots; steps toggled open add their results */}
+            {isExpanded && (() => {
                 const displayThoughts = splitMultiHeadingThoughts(thoughts);
                 let toolCallIndex = 0;
                 return (
                     <div className="thoughts-list">
                         {displayThoughts.map((thought) => {
                             const stepNumber = thought.type === 'tool_call' ? ++toolCallIndex : 0;
-                            const isToggled = toggledItems.has(thought.id);
-                            // Level 1: default outline, toggled → full. Level 2: default full, toggled → outline.
-                            const showResult = expandLevel === 2 ? !isToggled : isToggled;
                             return (
                                 <ThoughtItem
                                     key={thought.id}
                                     thought={thought}
                                     stepNumber={stepNumber}
                                     isPreview={false}
-                                    showResult={showResult}
+                                    showResult={toggledItems.has(thought.id)}
                                     onToggle={toggleItem}
                                     uidMap={uidMap}
                                     delegatedTaskTitles={delegatedTaskTitles}

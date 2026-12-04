@@ -44,8 +44,8 @@ test.describe('Memory Recall', () => {
         await expect(page.getByText('Recalled 1 memory.')).toBeVisible();
         await expect(page.getByText('They prefer the Helix editor.')).not.toBeVisible();
 
-        // Full level shows the recalled body
-        await chatPage.thoughtsToggle.click();
+        // Opening the step shows the recalled body
+        await page.getByText('Recalled 1 memory.').click();
         await expect(page.getByText('They prefer the Helix editor.')).toBeVisible();
     });
 });

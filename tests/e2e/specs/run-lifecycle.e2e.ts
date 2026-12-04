@@ -79,7 +79,7 @@ test.describe('Run Lifecycle', () => {
             expect(await chatPage.isStopped()).toBe(false);
 
             // Verify no pending tool calls remain (pending items have .pending class)
-            await chatPage.expandThoughts(); // level 0 → 1 (outline)
+            await chatPage.expandThoughts();
             await expect(page.locator('.thought-item.pending')).toHaveCount(0);
             // Tool result should be rendered in the thoughts section (step_end)
             // The list_files tool should have been executed and returned results
@@ -87,8 +87,8 @@ test.describe('Run Lifecycle', () => {
             await expect(thoughtsList).toBeVisible();
             // Verify the tool call was executed (List command appears)
             await expect(thoughtsList).toContainText('List');
-            // Expand to full level to verify step status indicators
-            await chatPage.thoughtsToggle.click(); // level 1 → 2 (full with step status)
+            // Open the step to verify its status indicator
+            await thoughtsList.locator('.thought-tool').first().click();
             // Completed step should show a success indicator
             await expect(page.locator('.thought-step.success')).toHaveCount(1);
         });

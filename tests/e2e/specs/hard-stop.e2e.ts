@@ -76,14 +76,13 @@ test.describe('Hard Stop', () => {
         await chatPage.waitForIdle();
         expect(await chatPage.isStopped()).toBe(true);
 
-        // Expand thoughts to full level to inspect results
-        await chatPage.expandThoughts(); // level 0 → 1 (outline)
-        await chatPage.thoughtsToggle.click(); // level 1 → 2 (full with results)
+        // Open every step to inspect its result
+        await chatPage.expandThoughts();
+        const steps = page.locator('.thought-item:not(.reasoning) .thought-tool');
+        for (const step of await steps.all()) await step.click();
 
         // Hard stop should mark in-progress tool calls as interrupted
         await expect(page.locator('.thought-item:has-text("[interrupted]")').first()).toBeVisible({ timeout: 15000 });
-        const interruptedCount = await page.locator('.thought-item:has-text("[interrupted]")').count();
-        expect(interruptedCount).toBeGreaterThanOrEqual(1);
 
         // No pending items should remain after stop
         await expect(page.locator('.thought-item.pending')).toHaveCount(0);

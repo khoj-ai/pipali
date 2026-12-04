@@ -8,32 +8,14 @@ import { test, expect, type Page } from '@playwright/test';
 import { ChatPage, HomePage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
 import { readRenders, resetRenders, trackRenders } from '../helpers/react-renders';
-
-/**
- * The mock model streams nothing, so a spec plays the server's part for one run. Events
- * published through this reach the page on its chat socket, addressed to the conversation
- * the server last spoke about.
- */
-async function scriptRun(page: Page, runId: string): Promise<(type: string, data?: object) => void> {
-    let publish: (event: object) => void = () => { throw new Error('No conversation to publish to yet'); };
-    await page.routeWebSocket(/\/ws\/chat/, socket => {
-        const server = socket.connectToServer();
-        socket.onMessage(message => server.send(message));
-        server.onMessage(message => {
-            socket.send(message);
-            const { conversationId } = JSON.parse(String(message));
-            if (conversationId) publish = event => socket.send(JSON.stringify({ conversationId, runId, ...event }));
-        });
-    });
-    return (type, data) => publish({ type, data });
-}
+import { scriptRun } from '../helpers/scripted-run';
 
 /** A request from startup or a finished run that lands mid-typing redraws App. */
 const settle = (page: Page) => page.waitForLoadState('networkidle');
 
 test.describe('Render isolation', () => {
     test.beforeEach(async ({ page }) => {
-        await page.addInitScript(() => localStorage.setItem('thoughts-expand-level', '2'));
+        await page.addInitScript(() => localStorage.setItem('thoughts-expand-level', '1'));
         await trackRenders(page);
     });
 
@@ -90,7 +72,7 @@ test.describe('Render isolation', () => {
         await chatPage.stopTask();
     });
 
-    for (const [view, level] of [['expanded', '2'], ['collapsed', '0']] as const) {
+    for (const [view, level] of [['outline', '1'], ['collapsed', '0']] as const) {
         test(`streamed deltas redraw only the row being written, ${view}`, async ({ page }) => {
             await page.addInitScript(level => localStorage.setItem('thoughts-expand-level', level), level);
             const runId = 'scripted-run';

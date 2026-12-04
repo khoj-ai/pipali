@@ -146,14 +146,12 @@ export class ChatPage extends AppPage {
     }
 
     /**
-     * Collapse the thoughts section.
-     * With 3-level cycling (0→1→2→0), click until thoughts list is hidden.
+     * Collapse the thoughts section
      */
     async collapseThoughts(): Promise<void> {
-        while (await this.isThoughtsExpanded()) {
+        if (await this.isThoughtsExpanded()) {
             await this.thoughtsToggle.click();
-            // Brief wait for state to update
-            await this.page.waitForTimeout(100);
+            await this.thoughtsList.waitFor({ state: 'hidden', timeout: 5000 });
         }
     }
 
