@@ -6,6 +6,14 @@
 import path from 'path';
 import os from 'os';
 import { isCaseInsensitiveFS } from '../utils';
+import { getActiveDatabaseDir } from '../paths';
+
+/** Pipali's database, holding sign-in tokens, provider keys and MCP server secrets, where the app keeps it on macOS, Linux and Windows */
+const DATABASE_PATH_PATTERNS: RegExp[] = [
+    /[\/\\]library[\/\\]application support[\/\\]pipali[\/\\]db([\/\\]|$)/i,
+    /[\/\\]\.local[\/\\]share[\/\\]pipali[\/\\]db([\/\\]|$)/,
+    /[\/\\]appdata[\/\\]roaming[\/\\]pipali[\/\\]db([\/\\]|$)/i,
+];
 
 /**
  * Patterns that match sensitive file paths requiring user confirmation.
@@ -66,7 +74,16 @@ const SENSITIVE_PATH_PATTERNS: RegExp[] = [
  */
 export function isSensitivePath(filePath: string): boolean {
     const comparable = toComparable(filePath);
-    return SENSITIVE_PATH_PATTERNS.some(pattern => pattern.test(comparable));
+    return SENSITIVE_PATH_PATTERNS.some(pattern => pattern.test(comparable)) || isDatabasePath(comparable);
+}
+
+/** Whether a comparable path is in Pipali's database, where the app keeps it or wherever this server's was moved */
+function isDatabasePath(comparable: string): boolean {
+    if (DATABASE_PATH_PATTERNS.some(pattern => pattern.test(comparable))) return true;
+    const dbDir = getActiveDatabaseDir();
+    if (!dbDir) return false;
+    const relative = path.relative(toComparable(dbDir), comparable);
+    return !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
 /**
@@ -127,6 +144,9 @@ export function getSensitivePathReason(filePath: string): string | null {
     }
     if (/[\/\\]\.password-store[\/\\]/.test(expandedPath)) {
         return 'password store';
+    }
+    if (isDatabasePath(expandedPath)) {
+        return "Pipali's database (may contain secrets)";
     }
     if (/[\/\\]\.bash_history$|[\/\\]\.zsh_history$|[\/\\]\.history$/.test(expandedPath)) {
         return 'shell history (may contain secrets)';

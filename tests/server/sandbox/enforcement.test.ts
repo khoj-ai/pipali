@@ -30,6 +30,9 @@ const fixtures = path.join(SANDBOX_TEMP_DIR, `sandbox-test-${stamp}`);
 const protectedDir = path.join(fixtures, 'protected');
 const readableDir = path.join(fixtures, 'readable');
 const deniedDir = path.join(fixtures, 'denied');
+// Stands in for Pipali's database, whose folder the default policy reads from POSTGRES_DB
+const databaseDir = path.join(fixtures, 'db');
+const previousDatabase = process.env.POSTGRES_DB;
 const insideFile = path.join(fixtures, 'inside.txt');
 const unrunnableScript = path.join(readableDir, 'unrunnable.sh');
 const deniedFile = path.join(deniedDir, 'escaped.txt');
@@ -71,7 +74,9 @@ describeHere('macOS and Linux sandbox', () => {
         writeFixture(path.join(protectedDir, 'secret.txt'), 'protected-secret-value');
         writeFixture(path.join(readableDir, 'note.txt'), 'readable-note-value');
         fs.mkdirSync(deniedDir, { recursive: true });
+        writeFixture(path.join(databaseDir, 'PG_VERSION'), 'pipali-database-secret');
 
+        process.env.POSTGRES_DB = databaseDir;
         const defaults = getDefaultConfig();
         await initializeSandboxWithConfig({
             ...defaults,
@@ -82,10 +87,11 @@ describeHere('macOS and Linux sandbox', () => {
 
     afterAll(async () => {
         await shutdownSandbox();
+        process.env.POSTGRES_DB = previousDatabase;
         for (const file of [...created, insideFile, outsideFile, deniedFile]) {
             fs.rmSync(file, { force: true });
         }
-        for (const dir of [protectedDir, readableDir, deniedDir, fixtures]) {
+        for (const dir of [protectedDir, readableDir, deniedDir, databaseDir, fixtures]) {
             if (fs.existsSync(dir)) fs.rmdirSync(dir);
         }
     });
@@ -106,6 +112,13 @@ describeHere('macOS and Linux sandbox', () => {
         expect(output).toContain('Sandboxed commands write only to');
         // Linux refuses with a read-only bind, which leaves no record to name the path from
         if (process.platform === 'darwin') expect(output).toContain(`- bash: file-write-create ${resolved(file)}`);
+    });
+
+    test("does not read Pipali's database", async () => {
+        const { output, asked } = await run(`cat '${path.join(databaseDir, 'PG_VERSION')}'`);
+        expect(asked).toBe(0);
+        expect(output).not.toContain('pipali-database-secret');
+        if (process.platform === 'darwin') expect(output).toContain('file-read-data');
     });
 
     test("reads the user's files, but not a protected path", async () => {

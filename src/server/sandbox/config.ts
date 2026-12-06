@@ -11,7 +11,8 @@ import { execSync } from 'child_process';
 import os from 'os';
 import path from 'path';
 import { VENDORED_SRT_WIN_EXE, type SandboxRuntimeConfig } from '@anthropic-ai/sandbox-runtime';
-import { expandPaths } from '../utils';
+import { expandPath, expandPaths } from '../utils';
+import { getActiveDatabaseDir } from '../paths';
 
 /**
  * Get the macOS user-specific temp directory.
@@ -88,6 +89,11 @@ export const DEFAULT_DENIED_READ_PATHS: string[] = [
     '.history',
     // Environment files (match anywhere)
     '.env',
+    // Pipali's database, holding sign-in tokens, provider keys and MCP server secrets, where
+    // the app keeps it on macOS, Linux and Windows
+    '~/Library/Application Support/pipali/db',
+    '~/.local/share/pipali/db',
+    '~/AppData/Roaming/pipali/db',
     // System directories
     '/etc',
     '/var/log',
@@ -207,17 +213,34 @@ export const DEFAULT_ALLOWED_DOMAINS: string[] = [
 ];
 
 /**
+ * The database folder this server runs on, when POSTGRES_DB or PIPALI_DATA_DIR moved it off
+ * the default ones. Left out when it holds a folder commands write to, like ~/.pipali, which
+ * denying it would cut off.
+ */
+function getActiveDatabaseReadPaths(platform: NodeJS.Platform, deniedReadPaths: string[], allowedWritePaths: string[]): string[] {
+    const dbDir = getActiveDatabaseDir();
+    if (!dbDir || expandPaths(deniedReadPaths).includes(dbDir)) return [];
+    const holdsWriteFolder = [...allowedWritePaths, getSandboxTempDir(platform)].some(folder => {
+        const relative = path.relative(dbDir, expandPath(folder));
+        return !relative.startsWith('..') && !path.isAbsolute(relative);
+    });
+    return holdsWriteFolder ? [] : [dbDir];
+}
+
+/**
  * Get the default sandbox configuration.
  * Called when no settings exist in the database.
  */
 export function getDefaultConfig(platform: NodeJS.Platform = process.platform): SandboxConfig {
+    const allowedWritePaths = getAllowedWritePaths(platform);
+    const deniedReadPaths = platform === 'win32'
+        ? [...DEFAULT_DENIED_READ_PATHS, ...WINDOWS_DENIED_READ_PATHS]
+        : DEFAULT_DENIED_READ_PATHS;
     return {
         enabled: true,
-        allowedWritePaths: getAllowedWritePaths(platform),
+        allowedWritePaths,
         deniedWritePaths: DEFAULT_DENIED_WRITE_PATHS,
-        deniedReadPaths: platform === 'win32'
-            ? [...DEFAULT_DENIED_READ_PATHS, ...WINDOWS_DENIED_READ_PATHS]
-            : DEFAULT_DENIED_READ_PATHS,
+        deniedReadPaths: [...deniedReadPaths, ...getActiveDatabaseReadPaths(platform, deniedReadPaths, allowedWritePaths)],
         allowedDomains: DEFAULT_ALLOWED_DOMAINS,
         allowLocalBinding: true,
     };

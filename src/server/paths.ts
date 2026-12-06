@@ -132,6 +132,15 @@ export function getDatabaseDir(): string {
 }
 
 /**
+ * The database folder this server runs on, without creating it. POSTGRES_DB moves it, and
+ * may name an in-memory or browser store instead, which is no folder.
+ */
+export function getActiveDatabaseDir(): string | undefined {
+    const dir = process.env.POSTGRES_DB || path.join(getAppDataDir(), 'db');
+    return dir.includes('://') ? undefined : path.resolve(dir);
+}
+
+/**
  * Get the skills directory path
  * Note: Skills currently use ~/.pipali/skills for backwards compatibility
  * This will be migrated to use getAppDataDir() in a future release
