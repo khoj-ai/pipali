@@ -137,6 +137,35 @@ export async function onWindowShown(callback: () => void): Promise<() => void> {
 }
 
 /**
+ * Follow whether the user has stepped away from this computer: its screen locked or its
+ * display asleep. Calls back with the current state, then on each change. Outside the
+ * desktop app it never calls back.
+ */
+export function watchUserAway(callback: (away: boolean) => void): () => void {
+    if (!isTauri()) return () => {};
+
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    void (async () => {
+        try {
+            const { listen } = await import('@tauri-apps/api/event');
+            const { invoke } = await import('@tauri-apps/api/core');
+            const stop = await listen<boolean>('user-away-changed', (event) => callback(event.payload));
+            if (disposed) return stop();
+            unlisten = stop;
+            callback(await invoke<boolean>('is_user_away'));
+        } catch (err) {
+            console.warn('[tauri] Failed to watch for the user stepping away:', err);
+        }
+    })();
+
+    return () => {
+        disposed = true;
+        unlisten?.();
+    };
+}
+
+/**
  * Open a file with the system's default application.
  * In Tauri v2, uses the opener plugin's openPath function.
  * Only works in the desktop app - no-op in web mode.

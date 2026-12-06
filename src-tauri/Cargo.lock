@@ -3083,6 +3083,7 @@ dependencies = [
  "log",
  "machine-uid",
  "objc2",
+ "objc2-app-kit",
  "objc2-foundation",
  "objc2-user-notifications",
  "serde",
@@ -3099,6 +3100,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tauri-winrt-notification",
  "ureq",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
