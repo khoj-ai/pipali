@@ -8,7 +8,7 @@
  */
 
 import OpenAI from 'openai';
-import { and, eq, ne } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { AiModelApi, ChatModel } from '../db/schema';
 import { isAuthenticated, getPlatformUrl } from '../auth';
@@ -47,14 +47,14 @@ export class VoiceUnavailableError extends Error {
 
 /**
  * Resolve a locally-configured OpenAI-compatible provider for anon mode.
- * Picks a provider backing an `openai` chat model, excluding the Pipali platform proxy.
+ * Picks a direct provider backing a chat model, never the platform.
  */
 async function getLocalOpenAi(): Promise<OpenAI> {
     const [row] = await db
         .select({ apiKey: AiModelApi.apiKey, apiBaseUrl: AiModelApi.apiBaseUrl })
         .from(ChatModel)
         .innerJoin(AiModelApi, eq(ChatModel.aiModelApiId, AiModelApi.id))
-        .where(and(eq(ChatModel.modelType, 'openai'), ne(AiModelApi.name, 'Pipali')))
+        .where(eq(AiModelApi.kind, 'open_responses'))
         .limit(1);
 
     if (!row?.apiKey) throw new VoiceUnavailableError();

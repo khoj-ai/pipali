@@ -142,9 +142,14 @@ export const Subscription = pgTable('subscription', {
 });
 
 // AI Model Schemas
+// platform: the signed-in Pipali Platform, its key a refreshed access token.
+// open_responses: any Open Responses server the user configured directly.
+export const AiModelApiKindEnum = pgEnum('ai_model_api_kind', ['platform', 'open_responses']);
+
 export const AiModelApi = pgTable('ai_model_api', {
     id: serial('id').primaryKey(),
     name: text('name').notNull(),
+    kind: AiModelApiKindEnum('kind').default('open_responses').notNull(),
     apiKey: text('api_key').notNull(),
     apiBaseUrl: text('api_base_url'),
     ...dbBaseModel,

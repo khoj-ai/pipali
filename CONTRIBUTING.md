@@ -136,12 +136,12 @@ drizzle/             # Database migrations
 
 ### Model Providers
 
-Every model request is an [Open Responses](https://www.openresponses.org) API call (`POST /responses`), made with the OpenAI SDK in `src/server/processor/conversation/openai/`. A provider is one of two kinds:
+Every model request is an [Open Responses](https://www.openresponses.org) API call (`POST /responses`), made with the OpenAI SDK in `src/server/processor/conversation/openai/`. A provider's `kind` in the `ai_model_api` table is one of two:
 
 | Kind | Configured by | Notes |
 |------|---------------|-------|
-| Platform | Signing in | Serves every model family (OpenAI, Anthropic, Gemini, open models) through one Responses endpoint, translating for upstreams that lack it |
-| Direct | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODELS` | Any Open Responses server: Ollama, vLLM, OpenAI, or a router like OpenRouter or LiteLLM for other vendors |
+| `platform` | Signing in | Serves every model family (OpenAI, Anthropic, Gemini, open models) through one Responses endpoint, translating for upstreams that lack it |
+| `open_responses` | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODELS` | Any Open Responses server: Ollama, vLLM, OpenAI, or a router like OpenRouter or LiteLLM for other vendors |
 
 Use the platform or a router to proxy requests to non-Responses AI APIs, such as Anthropic Messages or Gemini `generateContent`. Direct requests send `store: false` and ask for `reasoning.encrypted_content`, so the provider keeps no conversation state and the app replays reasoning itself.
 

@@ -77,7 +77,7 @@ const withPrevious = (previous: string, parts: string[]) => [`<previous_summary>
  */
 async function summarizerFor(user: typeof User.$inferSelect, chatModelId: number | undefined): Promise<Summarize> {
     const model = (chatModelId ? await getChatModelById(chatModelId) : undefined) ?? await getDefaultChatModel(user);
-    if (model?.aiModelApi?.name === 'Pipali') {
+    if (model?.aiModelApi?.kind === 'platform') {
         return async (previous, parts) =>
             (await sendMessageToFastModel(withPrevious(previous, parts), SUMMARIZER_PROMPT))?.message?.trim();
     }

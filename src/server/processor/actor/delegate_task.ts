@@ -174,7 +174,7 @@ export async function delegateTask(
         const parentModel = options.parentChatModelId !== undefined
             ? await getChatModelById(options.parentChatModelId)
             : await getDefaultChatModel(user);
-        const chatModelAlias = parentModel?.aiModelApi?.name === 'Pipali'
+        const chatModelAlias = parentModel?.aiModelApi?.kind === 'platform'
             ? PLATFORM_TIER_MODELS[args.model_tier ?? 'balanced']
             : undefined;
 

@@ -102,7 +102,7 @@ export async function sendMessageToModel(
     // Every provider speaks the Responses API. The platform serves all model
     // families through it; a direct provider is any Open Responses server.
     const aiModelApi = chatModelWithApi.aiModelApi;
-    const isPlatform = aiModelApiName === 'Pipali';
+    const isPlatform = aiModelApi?.kind === 'platform';
     const send = (apiKey?: string) => sendMessageToGpt(
         messages,
         requestedModelName,

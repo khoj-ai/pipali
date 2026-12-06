@@ -83,19 +83,19 @@ async function updatePlatformProviderTokens(newToken: string): Promise<void> {
         await db
             .update(AiModelApi)
             .set({ apiKey: newToken, updatedAt: new Date() })
-            .where(eq(AiModelApi.name, 'Pipali'));
+            .where(eq(AiModelApi.kind, 'platform'));
 
         // Update web search provider
         await db
             .update(WebSearchProvider)
             .set({ apiKey: newToken, updatedAt: new Date() })
-            .where(eq(WebSearchProvider.name, 'Pipali'));
+            .where(eq(WebSearchProvider.type, 'platform'));
 
         // Update web scraper
         await db
             .update(WebScraper)
             .set({ apiKey: newToken, updatedAt: new Date() })
-            .where(eq(WebScraper.name, 'Pipali'));
+            .where(eq(WebScraper.type, 'platform'));
 
         log.info('Updated platform provider tokens');
     } catch (error) {
@@ -455,7 +455,7 @@ export async function syncPlatformModels(): Promise<void> {
         const [existingProvider] = await db
             .select()
             .from(AiModelApi)
-            .where(eq(AiModelApi.name, 'Pipali'));
+            .where(eq(AiModelApi.kind, 'platform'));
 
         let providerId: number;
 
@@ -476,6 +476,7 @@ export async function syncPlatformModels(): Promise<void> {
             // The API key will be the access token, and base URL is the platform URL
             const [newProvider] = await db.insert(AiModelApi).values({
                 name: 'Pipali',
+                kind: 'platform',
                 apiKey: tokens.accessToken, // This will be refreshed when needed
                 apiBaseUrl: `${platformUrl}/openai/v1`,
             }).returning();
@@ -645,7 +646,7 @@ export async function syncPlatformWebTools(): Promise<void> {
         const [existingSearchProvider] = await db
             .select()
             .from(WebSearchProvider)
-            .where(eq(WebSearchProvider.name, 'Pipali'));
+            .where(eq(WebSearchProvider.type, 'platform'));
 
         const expectedWebToolsBaseUrl = `${platformUrl}/tools`;
 
@@ -679,7 +680,7 @@ export async function syncPlatformWebTools(): Promise<void> {
         const [existingScraper] = await db
             .select()
             .from(WebScraper)
-            .where(eq(WebScraper.name, 'Pipali'));
+            .where(eq(WebScraper.type, 'platform'));
 
         if (existingScraper) {
             // Update API key, base URL (if changed), and ensure it's enabled with low priority

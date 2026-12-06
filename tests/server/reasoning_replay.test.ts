@@ -1,6 +1,8 @@
 import { test, expect, describe, beforeAll, afterAll, afterEach } from 'bun:test';
 import type { Responses } from 'openai/resources/responses/responses';
 import { research } from '../../src/server/processor/director';
+import { sendMessageToModel } from '../../src/server/processor/conversation';
+import { PlatformAuthError } from '../../src/server/http/platform-fetch';
 import { RAW_OUTPUT_MODEL_KEY } from '../../src/server/processor/conversation/utils';
 import type { ATIFStep, ATIFTrajectory } from '../../src/server/processor/conversation/atif/atif.types';
 
@@ -51,6 +53,8 @@ function startProviders() {
 
 const MUSE_EMBER = 1;
 const GPT = 2;
+const NAMED_PIPALI = 3;
+const PLATFORM = 4;
 
 describe('reasoning replay across a model switch', () => {
     let providers: ReturnType<typeof startProviders>;
@@ -58,13 +62,18 @@ describe('reasoning replay across a model switch', () => {
 
     beforeAll(() => {
         providers = startProviders();
-        const chatModel = (id: number, name: string, account: string) => [id, {
+        const chatModel = (id: number, name: string, account: string, provider = { name: account, kind: 'open_responses' }) => [id, {
             chatModel: { id, name, modelType: 'openai', aiModelApiId: id },
-            aiModelApi: { id, name: account, apiKey: 'test', apiBaseUrl: `http://127.0.0.1:${providers.server.port}/${account}` },
+            aiModelApi: { id, ...provider, apiKey: 'test', apiBaseUrl: `http://127.0.0.1:${providers.server.port}/${account}` },
         }] as const;
         globalThis.__pipaliUnitDb = {
             select: () => [],
-            chatModels: new Map([chatModel(MUSE_EMBER, 'muse-ember', 'vertex'), chatModel(GPT, 'gpt-6.2-sol', 'openai')]),
+            chatModels: new Map([
+                chatModel(MUSE_EMBER, 'muse-ember', 'vertex'),
+                chatModel(GPT, 'gpt-6.2-sol', 'openai'),
+                chatModel(NAMED_PIPALI, 'gpt-6.2-sol', 'openai', { name: 'Pipali', kind: 'open_responses' }),
+                chatModel(PLATFORM, 'gpt-6.2-sol', 'openai', { name: 'Team gateway', kind: 'platform' }),
+            ]),
         };
         globalThis.__pipaliMockLLM = undefined;
     });
@@ -133,6 +142,17 @@ describe('reasoning replay across a model switch', () => {
     test('asks a direct provider to keep no state, and for reasoning the app can replay', async () => {
         await turn([{ source: 'user', message: 'first' }], GPT);
         expect(providers.storage).toEqual([{ store: false, include: ['reasoning.encrypted_content'] }]);
+    });
+
+    test("a provider's kind, not its name, decides whether it is the platform", async () => {
+        const reply = await sendMessageToModel('hello', undefined, undefined, undefined, 'auto', false, false, undefined, NAMED_PIPALI);
+        expect(reply.message).toBe('openai answer');
+        expect(providers.storage).toEqual([{ store: false, include: ['reasoning.encrypted_content'] }]);
+
+        // The platform's key is a signed-in access token, never the stored one
+        await expect(sendMessageToModel('hello', undefined, undefined, undefined, 'auto', false, false, undefined, PLATFORM))
+            .rejects.toBeInstanceOf(PlatformAuthError);
+        expect(providers.storage).toHaveLength(1);
     });
 
     test('continues a conversation saved before steps recorded their model', async () => {
