@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { zValidator } from '@hono/zod-validator';
+import { zValidator } from './openapi';
 import { auth as runMcpOAuth } from '@modelcontextprotocol/sdk/client/auth.js';
 import { db } from '../db';
 import { McpServer } from '../db/schema';

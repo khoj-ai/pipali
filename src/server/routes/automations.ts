@@ -6,7 +6,7 @@
 
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { zValidator } from '@hono/zod-validator';
+import { zValidator } from './openapi';
 import { db } from '../db';
 import { Automation, AutomationExecution, Conversation, User } from '../db/schema';
 import { eq, desc } from 'drizzle-orm';
@@ -379,7 +379,11 @@ automations.post('/:id/trigger', async (c) => {
 // ============== EXECUTIONS ==============
 
 // Get execution history for an automation
-automations.get('/:id/executions', async (c) => {
+const executionsQuerySchema = z.object({
+    limit: z.coerce.number().int().positive().default(20),
+});
+
+automations.get('/:id/executions', zValidator('query', executionsQuerySchema), async (c) => {
     const id = c.req.param('id');
     try {
         z.uuid().parse(id);
@@ -387,7 +391,7 @@ automations.get('/:id/executions', async (c) => {
         return c.json({ error: 'Invalid automation ID' }, 400);
     }
 
-    const limit = parseInt(c.req.query('limit') || '20');
+    const { limit } = c.req.valid('query');
 
     const executions = await db.select()
         .from(AutomationExecution)

@@ -1,61 +1,55 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { swaggerUI } from '@hono/swagger-ui';
+import type { Hono } from 'hono';
+import { zValidator as zodValidator } from '@hono/zod-validator';
 import { z } from 'zod';
+import { version } from '../../../package.json';
 
-const app = new OpenAPIHono();
+type JsonSchema = z.core.JSONSchema.JSONSchema;
+type Parameter = { name: string; in: 'path' | 'query'; required: boolean; schema: JsonSchema };
+type Operation = { parameters?: Parameter[]; requestBody?: object };
 
-// Define the schemas with names for the OpenAPI spec
-const RequestBodySchema = z.object({ message: z.string(), conversationId: z.uuid().optional() }).openapi('ChatRequest');
-const ResponseBodySchema = z.object({ response: z.string(), conversationId: z.uuid() }).openapi('ChatResponse');
+const validatorSchemas = new WeakMap<Function, { target: string; schema: z.ZodType }>();
 
-const route = createRoute({
-  method: 'post',
-  path: '/chat',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: RequestBodySchema,
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      content: {
-        'application/json': {
-          schema: ResponseBodySchema,
-        },
-      },
-      description: 'The response from the chat bot.',
-    },
-  },
-});
+/** zValidator that records its schema, so the OpenAPI spec can describe the route it guards */
+export const zValidator = ((...args: Parameters<typeof zodValidator>) => {
+    const middleware = zodValidator(...args);
+    validatorSchemas.set(middleware, { target: args[0], schema: args[1] as z.ZodType });
+    return middleware;
+}) as typeof zodValidator;
 
-app.openapi(route, (c) => {
-    // This is a dummy handler for documentation purposes.
-    // The actual logic is in src/server/routes/openapi.ts
-    return c.json({
-        response: 'This is a dummy response. Use the real endpoint to interact with the chat bot.',
-        conversationId: crypto.randomUUID(),
-    });
-});
+/**
+ * OpenAPI document for every route the app serves, read from its live route table.
+ * Paths and methods come from the router, request bodies and query parameters from
+ * each route's validators, so the document cannot drift from the code.
+ */
+export function buildOpenApiSpec(app: Hono<any, any, any>) {
+    const paths: Record<string, Record<string, Operation>> = {};
 
-// Generate and serve the OpenAPI document
-app.doc('/openapi.json', {
-    openapi: '3.0.0',
-    info: {
-        version: '1.0.0',
-        title: 'Pipali API',
-    },
-});
+    for (const route of app.routes) {
+        if (route.method === 'ALL') continue; // middleware
+        const pathParams: string[] = [];
+        const path = route.path.replace(/:(\w+)(\{[^}]*\})?/g, (_, name: string) => {
+            pathParams.push(name);
+            return `{${name}}`;
+        });
+        const operations = paths[path] ??= {};
+        const operation = operations[route.method.toLowerCase()] ??= pathParams.length
+            ? { parameters: pathParams.map(name => ({ name, in: 'path' as const, required: true, schema: { type: 'string' as const } })) }
+            : {};
 
-// The Swagger UI route
-app.get(
-  '/doc',
-  swaggerUI({
-    url: '/openapi.json',
-  })
-);
+        const validator = validatorSchemas.get(route.handler);
+        if (!validator) continue;
+        const { $schema, ...schema }: JsonSchema = z.toJSONSchema(validator.schema, { io: 'input', unrepresentable: 'any' });
+        if (validator.target === 'json') {
+            operation.requestBody = { required: true, content: { 'application/json': { schema } } };
+        } else if (validator.target === 'query') {
+            const required = new Set(schema.required ?? []);
+            operation.parameters = [
+                ...operation.parameters ?? [],
+                ...Object.entries(schema.properties ?? {}).map(([name, property]) =>
+                    ({ name, in: 'query' as const, required: required.has(name), schema: property as JsonSchema })),
+            ];
+        }
+    }
 
-export default app;
+    return { openapi: '3.1.0', info: { title: 'Pipali API', version }, paths };
+}

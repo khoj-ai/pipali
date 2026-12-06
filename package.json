@@ -47,8 +47,6 @@
   "dependencies": {
     "@anthropic-ai/sandbox-runtime": "^0.0.81",
     "@electric-sql/pglite": "^0.3.14",
-    "@hono/swagger-ui": "^0.5.2",
-    "@hono/zod-openapi": "^1.1.5",
     "@hono/zod-validator": "^0.7.5",
     "@langchain/community": "^1.1.0",
     "@modelcontextprotocol/sdk": "^1.12.0",

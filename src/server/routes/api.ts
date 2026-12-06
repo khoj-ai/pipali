@@ -3,14 +3,13 @@ import path from 'path';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
-import { zValidator } from '@hono/zod-validator';
+import { zValidator, buildOpenApiSpec } from './openapi';
 import { db, getDefaultChatModel } from '../db';
 import { Automation, Conversation } from '../db/schema';
 import { asc, eq, desc, and, sql } from 'drizzle-orm';
 import { AiModelApi, ChatModel, User, UserChatModel } from '../db/schema';
 import { isAllowedOrigin } from './origin-guard';
 import { hasSettingsToken } from './settings-token';
-import openapi from './openapi';
 import automations from './automations';
 import mcp from './mcp';
 import auth from './auth';
@@ -276,13 +275,17 @@ function matchSnippetFor(message: string | null | undefined, q: string): string 
     return `${start > 0 ? '...' : ''}${message.slice(start, end)}${end < message.length ? '...' : ''}`;
 }
 
-api.get('/conversations', async (c) => {
+const conversationsQuerySchema = z.object({
+    q: z.string().optional().describe('Search conversation titles and messages'),
+});
+
+api.get('/conversations', zValidator('query', conversationsQuerySchema), async (c) => {
     const [adminUser] = await db.select().from(User).where(eq(User.email, getDefaultUser().email));
     if (!adminUser) {
         return c.json({ error: 'User not found' }, 404);
     }
 
-    const q = c.req.query('q')?.trim();
+    const q = c.req.valid('query').q?.trim();
     const searchPattern = q ? `%${q.replace(/%/g, '\\%').replace(/_/g, '\\_')}%` : undefined;
 
     const { rows } = await db.execute(conversationListQuery(adminUser.id, searchPattern));
@@ -1159,8 +1162,8 @@ api.route('/automations', automations);
 // Mount the MCP router
 api.route('/mcp', mcp);
 
-// Mount the OpenAPI documentation
-api.route('/', openapi);
+// This API's routes and request schemas, as served
+api.get('/openapi.json', (c) => c.json(buildOpenApiSpec(api)));
 
 // Mount the auth router
 api.route('/auth', auth);

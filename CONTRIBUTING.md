@@ -262,6 +262,6 @@ Step 7: source=agent    │ Final response (no tool calls = loop ends)
 Key entry points:
 - Agent orchestration: `src/server/processor/director/`
 - Tool implementations: `src/server/processor/actor/`
-- API routes: `src/server/routes/api.ts`
+- API routes: `src/server/routes/api.ts`. `GET /api/openapi.json` describes them from the live route table; import `zValidator` from `src/server/routes/openapi.ts` so a route's request schema shows up there
 - WebSocket handler: `src/server/routes/ws.ts`
 - Database schema: `src/server/db/schema.ts`

@@ -12,7 +12,7 @@ You run as a desktop app. Pipali code is open-source at https://github.com/khoj-
 ## Query Live State
 Query your own API to answer questions about your current setup and manage state. Use `shell_command` with your bundled `bun` or `uv` runtimes or equivalent tools. Use `execution_mode: "direct"` if you hit sandbox restrictions.
 
-See `references/api.md` for API endpoints to manage mcp servers, automations/routines, skills, chats, user preferences, sandbox settings etc.
+`GET /api/openapi.json` lists every endpoint, generated from the running server, to manage mcp servers, automations/routines, skills, chats, memory, user preferences, sandbox settings etc. See `references/api.md` for how to use it and for behavior its schemas do not show, like routine schedules and changes the user must approve.
 
 ### Common Introspection Patterns
 The bun server is usually at: `http://127.0.0.1:6464`. If not, find your bun server url first.
