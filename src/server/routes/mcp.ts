@@ -51,7 +51,37 @@ const createMcpServerSchema = z.object({
     enabledTools: z.array(z.string()).optional(),
 });
 
-const updateMcpServerSchema = createMcpServerSchema.partial().omit({ name: true });
+// A secret left out is kept and null clears it. An env value of null keeps that variable's
+// stored value, so a client that is only shown names can send the set back.
+const updateMcpServerSchema = createMcpServerSchema.partial().omit({ name: true }).extend({
+    apiKey: z.string().nullable().optional(),
+    oauthClientSecret: z.string().nullable().optional(),
+    env: z.record(z.string(), z.string().nullable()).optional(),
+});
+
+type McpServerRow = typeof McpServer.$inferSelect;
+
+/**
+ * A server as the API shows it: whether each secret is set, never its value. Commands
+ * Pipali runs can read this API, and what it reads lands in a model's context.
+ */
+function toPublicServer({ apiKey, oauthClientSecret, env, ...server }: McpServerRow) {
+    return {
+        ...server,
+        hasApiKey: !!apiKey,
+        hasOAuthClientSecret: !!oauthClientSecret,
+        env: env && Object.fromEntries(Object.keys(env).map(name => [name, null])),
+        connectionStatus: getMcpServerStatuses().find(s => s.name === server.name)?.status || 'disconnected',
+    };
+}
+
+function resolveEnv(requested: Record<string, string | null>, stored: Record<string, string> | null): Record<string, string> | null {
+    const env = Object.entries(requested).flatMap(([name, value]) => {
+        const resolved = value ?? stored?.[name];
+        return resolved === undefined ? [] : [[name, resolved] as const];
+    });
+    return env.length > 0 ? Object.fromEntries(env) : null;
+}
 
 function getOrigin(requestUrl: string): string {
     return new URL(requestUrl).origin;
@@ -72,7 +102,7 @@ function renderOAuthCallbackPage(title: string, message: string, success: boolea
     });
 }
 
-function cleanOptionalString(value: string | undefined): string | null {
+function cleanOptionalString(value: string | null | undefined): string | null {
     const trimmed = value?.trim();
     return trimmed ? trimmed : null;
 }
@@ -214,17 +244,7 @@ mcp.get('/servers', async (c) => {
     log.info('📋 Listing MCP servers');
 
     const servers = await db.select().from(McpServer);
-
-    // Get connection statuses
-    const statuses = getMcpServerStatuses();
-    const statusMap = new Map(statuses.map(s => [s.name, s.status]));
-
-    const result = servers.map(server => ({
-        ...server,
-        connectionStatus: statusMap.get(server.name) || 'disconnected',
-    }));
-
-    return c.json({ servers: result });
+    return c.json({ servers: servers.map(toPublicServer) });
 });
 
 // POST /api/mcp/servers - Create new MCP server
@@ -296,7 +316,7 @@ mcp.post('/servers', zValidator('json', createMcpServerSchema), async (c) => {
         }
 
         const freshServer = await getFreshServer(server.id);
-        return c.json({ success: true, server: freshServer ?? server, authorizationUrl });
+        return c.json({ success: true, server: toPublicServer(freshServer ?? server), authorizationUrl });
     } catch (error) {
         log.error({ err: error }, 'Failed to create server');
         return c.json({ error: 'Failed to create MCP server' }, 500);
@@ -315,16 +335,7 @@ mcp.get('/servers/:id', async (c) => {
         return c.json({ error: 'MCP server not found' }, 404);
     }
 
-    // Get connection status
-    const statuses = getMcpServerStatuses();
-    const status = statuses.find(s => s.name === server.name);
-
-    return c.json({
-        server: {
-            ...server,
-            connectionStatus: status?.status || 'disconnected',
-        }
-    });
+    return c.json({ server: toPublicServer(server) });
 });
 
 // PUT /api/mcp/servers/:id - Update server
@@ -375,7 +386,7 @@ mcp.put('/servers/:id', zValidator('json', updateMcpServerSchema), async (c) => 
             }
         }
         if (nextAuthType === 'bearer' && input.apiKey !== undefined) {
-            updateData.apiKey = input.apiKey;
+            updateData.apiKey = cleanOptionalString(input.apiKey);
         }
         if (input.oauthClientId !== undefined || input.transportType !== undefined) {
             updateData.oauthClientId = nextTransportType === 'http' ? nextOAuthClientId : null;
@@ -386,7 +397,7 @@ mcp.put('/servers/:id', zValidator('json', updateMcpServerSchema), async (c) => 
         if (input.oauthScopes !== undefined || input.transportType !== undefined) {
             updateData.oauthScopes = nextTransportType === 'http' ? nextOAuthScopes : null;
         }
-        if (input.env !== undefined) updateData.env = input.env;
+        if (input.env !== undefined) updateData.env = resolveEnv(input.env, existing.env);
         if (input.confirmationMode !== undefined) updateData.confirmationMode = input.confirmationMode;
         if (input.enabled !== undefined) updateData.enabled = input.enabled;
         if (input.enabledTools !== undefined) updateData.enabledTools = input.enabledTools;
@@ -432,16 +443,7 @@ mcp.put('/servers/:id', zValidator('json', updateMcpServerSchema), async (c) => 
             log.info(`Disconnected disabled MCP server "${updated.name}"`);
         }
 
-        const statuses = getMcpServerStatuses();
-        const status = statuses.find(s => s.name === updated.name);
-
-        return c.json({
-            success: true,
-            server: {
-                ...updated,
-                connectionStatus: status?.status || 'disconnected',
-            }
-        });
+        return c.json({ success: true, server: toPublicServer(updated) });
     } catch (error) {
         log.error({ err: error }, 'Failed to update server');
         return c.json({ error: 'Failed to update MCP server' }, 500);
@@ -477,7 +479,7 @@ mcp.post('/servers/:id/oauth/reconnect', async (c) => {
 
         const authorizationUrl = await startMcpOAuthWithFallback(server, getOrigin(c.req.url));
         const freshServer = await getFreshServer(server.id);
-        return c.json({ success: true, server: freshServer ?? server, authorizationUrl });
+        return c.json({ success: true, server: toPublicServer(freshServer ?? server), authorizationUrl });
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : String(error);
         await db

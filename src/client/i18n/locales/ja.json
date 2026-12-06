@@ -626,6 +626,8 @@
         },
         "apiKey": "APIキー",
         "apiKeyPlaceholder": "任意の認証キー",
+        "savedSecretPlaceholder": "保存済み。入力すると置き換わります",
+        "removeSavedSecret": "保存済みのシークレットを削除",
         "envVars": "環境変数",
         "envKeyPlaceholder": "KEY",
         "envValuePlaceholder": "value",

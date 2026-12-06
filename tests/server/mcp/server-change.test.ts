@@ -1,7 +1,8 @@
 /**
  * An MCP server is a program Pipali runs, with a say in whether its tools ask first.
  * Pipali can reach its own API, so adding or changing one there without the user's
- * credential is Pipali asking, and is put to the user before it applies.
+ * credential is Pipali asking, and is put to the user before it applies. What Pipali
+ * reads there lands in a model's context, so a server's secrets are never sent.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
@@ -39,14 +40,14 @@ let stored: Row[] = [];
 let inserted: Row[] = [];
 let updates: Row[] = [];
 
-async function send(method: 'POST' | 'PUT', path: string, body: Row, credential?: string): Promise<Response> {
+async function send(method: 'GET' | 'POST' | 'PUT', path: string, body?: Row, credential?: string): Promise<Response> {
     return await api.fetch(new Request(`http://127.0.0.1:6464/api/mcp/servers${path}`, {
         method,
         headers: {
             'Content-Type': 'application/json',
             ...(credential ? { [APPROVAL_TOKEN_HEADER]: credential } : {}),
         },
-        body: JSON.stringify(body),
+        body: body && JSON.stringify(body),
     }));
 }
 
@@ -198,5 +199,57 @@ describe('changing an MCP server', () => {
 
         expect((await pending).status).toBe(409);
         expect(updates).toHaveLength(0);
+    });
+});
+
+describe("an MCP server's secrets", () => {
+    const linear = {
+        ...github,
+        name: 'linear',
+        transportType: 'http',
+        path: 'https://mcp.linear.app/mcp',
+        env: null,
+        authType: 'bearer',
+        apiKey: 'lin_api_secret',
+        oauthClientSecret: 'oauth-client-secret',
+    };
+    const leaked = (text: string) => ['ghp_secret', 'lin_api_secret', 'oauth-client-secret'].filter(secret => text.includes(secret));
+    const save = (body: Row) => send('PUT', '/4', body, settingsTokenForTesting());
+
+    test('are said to be set, never sent', async () => {
+        stored = [github, linear];
+        const listed = await (await send('GET', '')).text();
+        expect(leaked(listed)).toEqual([]);
+        expect(JSON.parse(listed).servers).toMatchObject([
+            { env: { GITHUB_TOKEN: null }, hasApiKey: false, hasOAuthClientSecret: false },
+            { env: null, hasApiKey: true, hasOAuthClientSecret: true },
+        ]);
+
+        stored = [linear];
+        expect(leaked(await (await send('GET', '/4')).text())).toEqual([]);
+    });
+
+    test('are kept by a save that leaves them out, or sends null for an env value', async () => {
+        stored = [linear];
+        // What the Tools page sends after editing the description alone
+        const response = await save({ description: 'Issues', transportType: 'http', path: linear.path, authType: 'bearer', oauthClientId: '', env: {} });
+        expect(response.status).toBe(200);
+        expect(leaked(await response.text())).toEqual([]);
+        expect(updates[0]).not.toHaveProperty('apiKey');
+        expect(updates[0]?.oauthClientSecret).toBe('oauth-client-secret');
+
+        stored = [github];
+        await save({ env: { GITHUB_TOKEN: null, LOG_LEVEL: 'info', UNKNOWN: null } });
+        expect(updates[1]?.env).toEqual({ GITHUB_TOKEN: 'ghp_secret', LOG_LEVEL: 'info' });
+    });
+
+    test('are replaced or cleared by a save that says so', async () => {
+        stored = [linear];
+        await save({ apiKey: 'lin_api_new', oauthClientSecret: null });
+        expect(updates[0]).toMatchObject({ apiKey: 'lin_api_new', oauthClientSecret: null });
+
+        stored = [github];
+        await save({ env: {} });
+        expect(updates[1]?.env).toBeNull();
     });
 });

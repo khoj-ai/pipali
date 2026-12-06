@@ -276,6 +276,27 @@ test.describe('MCP Tools Page', () => {
             const descValue = await mcpToolsPage.detailDescriptionInput.inputValue();
             expect(descValue).toBe('New updated description');
         });
+
+        test('should keep a saved env value it never shows when another field is saved', async ({ page, request }) => {
+            const name = `env-secret-${Date.now()}`;
+            const response = await request.post('/api/mcp/servers', {
+                data: { name, transportType: 'stdio', path: '@example/env-server', env: { GITHUB_TOKEN: 'ghp_e2e_secret' }, enabled: false },
+            });
+            const { server } = await response.json();
+            createdServerIds.push(server.id);
+            await mcpToolsPage.goto();
+            await mcpToolsPage.openServerDetail(name);
+
+            const value = mcpToolsPage.detailModal.locator('.env-var-value');
+            await expect(value).toHaveValue('');
+            await expect(value).toHaveAttribute('placeholder', 'Saved. Type to replace');
+            await expect(mcpToolsPage.detailModal).not.toContainText('ghp_e2e_secret');
+
+            await mcpToolsPage.editDescription('Edited');
+            const put = page.waitForRequest(r => r.method() === 'PUT' && r.url().endsWith(`/api/mcp/servers/${server.id}`));
+            await mcpToolsPage.saveChanges();
+            expect((await put).postDataJSON().env).toEqual({ GITHUB_TOKEN: null });
+        });
     });
 
     test.describe('Tool Selection', () => {

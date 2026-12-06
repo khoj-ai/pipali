@@ -626,6 +626,8 @@
         },
         "apiKey": "Cl\u00e9 API",
         "apiKeyPlaceholder": "Cl\u00e9 d'authentification optionnelle",
+        "savedSecretPlaceholder": "Enregistré. Saisis pour remplacer",
+        "removeSavedSecret": "Supprimer le secret enregistré",
         "envVars": "Variables d'environnement",
         "envKeyPlaceholder": "KEY",
         "envValuePlaceholder": "valeur",

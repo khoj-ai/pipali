@@ -626,6 +626,8 @@
         },
         "apiKey": "API-Schlüssel",
         "apiKeyPlaceholder": "Optionaler Authentifizierungsschlüssel",
+        "savedSecretPlaceholder": "Gespeichert. Zum Ersetzen eingeben",
+        "removeSavedSecret": "Gespeichertes Secret entfernen",
         "envVars": "Umgebungsvariablen",
         "envKeyPlaceholder": "KEY",
         "envValuePlaceholder": "Wert",

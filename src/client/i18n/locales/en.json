@@ -626,6 +626,8 @@
         },
         "apiKey": "API Key",
         "apiKeyPlaceholder": "Optional authentication key",
+        "savedSecretPlaceholder": "Saved. Type to replace",
+        "removeSavedSecret": "Remove saved secret",
         "envVars": "Environment Variables",
         "envKeyPlaceholder": "KEY",
         "envValuePlaceholder": "value",

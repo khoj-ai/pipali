@@ -626,6 +626,8 @@
         },
         "apiKey": "API 密钥",
         "apiKeyPlaceholder": "可选的身份验证密钥",
+        "savedSecretPlaceholder": "已保存。输入以替换",
+        "removeSavedSecret": "删除已保存的密钥",
         "envVars": "环境变量",
         "envKeyPlaceholder": "KEY",
         "envValuePlaceholder": "值",
