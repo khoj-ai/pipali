@@ -25,6 +25,7 @@ import { recordVoiceMode } from './voice-mode';
 import { createChildLogger } from '../logger';
 import { getServer } from '../server-instance';
 import { pushRunComplete } from '../push';
+import { someoneIsPresent } from './presence';
 
 const log = createChildLogger({ component: 'run-executor' });
 
@@ -378,10 +379,9 @@ export async function executeRun(options: ExecuteRunOptions): Promise<void> {
 
             const result = iteratorResult!.value;
             if (result) {
-                // A sleeping phone drops its socket, so an empty bus is the signal that
-                // nobody saw this. Delegated tasks stay quiet: the conversation they
-                // report into announces itself.
-                const worthPushing = !bus.hasSubscribers() && conversationRole !== 'delegated';
+                // Someone at a screen is told by the app. Delegated tasks stay quiet: the
+                // conversation they report into announces itself.
+                const worthPushing = !someoneIsPresent() && conversationRole !== 'delegated';
                 bus.publish({
                     type: 'run_complete',
                     conversationId,

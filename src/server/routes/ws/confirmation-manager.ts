@@ -23,6 +23,7 @@ import {
 import type { PendingConfirmation } from './message-types';
 import { createChildLogger } from '../../logger';
 import { pushConfirmationRequest } from '../../push';
+import { someoneIsPresent } from '../../events/presence';
 
 const log = createChildLogger({ component: 'confirmation-manager' });
 
@@ -116,9 +117,9 @@ export function createConfirmationCallback(
                 data: request,
             });
 
-            // Always pushed, even with someone watching here: an unanswered confirmation
-            // holds the run until they come back, so a duplicate beats a miss.
-            if (bus.user) {
+            // Someone at a screen sees this in the app. Otherwise it goes to their phone,
+            // now or once the last of them steps away.
+            if (bus.user && !someoneIsPresent()) {
                 pushConfirmationRequest(bus.user.id, request, conversationId);
             }
         });
