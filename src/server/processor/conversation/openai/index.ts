@@ -20,6 +20,7 @@ export async function sendMessageToGpt(
     runId?: string,
     onStreamEvent?: (event: LlmStreamEvent) => void,
     abortSignal?: AbortSignal,
+    storage?: Pick<Responses.ResponseCreateParams, 'store' | 'include'>,
 ): Promise<ResponseWithThought> {
     const openaiTools = toOpenaiTools(tools);
 
@@ -42,6 +43,7 @@ export async function sendMessageToGpt(
         tools: openaiTools,
         tool_choice: openaiTools ? toolChoice as Responses.ToolChoiceOptions : undefined,
         ...(Object.keys(tracer).length > 0 && { metadata: tracer }),
+        ...storage,
     }, { signal: abortSignal });
 
     if (onStreamEvent) {
@@ -112,7 +114,7 @@ export async function sendMessageToGpt(
         // Use cost from platform metadata if available, else estimate locally
         const rawCostUsd = metadata?.cost_usd ?? metadata?.["cost_usd"];
         const platformCostUsd = typeof rawCostUsd === 'number' ? rawCostUsd : (rawCostUsd ? parseFloat(rawCostUsd) : undefined);
-        const costUsd = platformCostUsd || calculateCost(model, promptTokens, completionTokens, cachedReadTokens, cacheWriteTokens, 0, pricing);
+        const costUsd = platformCostUsd || calculateCost(promptTokens, completionTokens, cachedReadTokens, cacheWriteTokens, 0, pricing);
 
         usage = {
             prompt_tokens: promptTokens,

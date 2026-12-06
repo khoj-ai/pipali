@@ -2,6 +2,7 @@ import { getDefaultChatModel, getChatModelById } from '../../db';
 import { User, type ChatModelWithApi } from '../../db/schema';
 import { type ToolDefinition, type ChatMessage, type LlmStreamEvent, type ResponseWithThought } from './conversation';
 import { generateChatmlMessagesWithContext } from './utils';
+import type { Responses } from 'openai/resources/responses/responses';
 import { sendMessageToGpt } from './openai';
 import type { ATIFTrajectory } from './atif/atif.types';
 import { withTokenRefresh, PlatformAuthError } from '../../http/platform-fetch';
@@ -74,7 +75,6 @@ export async function sendMessageToModel(
     const requestedModelName = chatModelAlias ?? chatModelWithApi.chatModel.name;
     const modelName = chatModelAlias ?? chatModelWithApi.chatModel.friendlyName ?? chatModelWithApi.chatModel.name;
     const aiModelApiName = chatModelWithApi.aiModelApi?.name || 'Device';
-    const aiModelType = chatModelWithApi.chatModel.modelType;
     const rawModel = `${chatModelWithApi.chatModel.aiModelApiId}/${requestedModelName}`;
     log.info({ model: modelName, provider: aiModelApiName }, 'Using model');
 
@@ -99,64 +99,46 @@ export async function sendMessageToModel(
 
     const startTime = Date.now();
 
-    // Pipali Platform exposes an OpenAI-compatible Responses API for all model types
-    // (openai, anthropic, google), so route all platform models through sendMessageToGpt
-    if (aiModelApiName === 'Pipali') {
-        try {
-            const response = await withTokenRefresh(async (token) => {
-                return sendMessageToGpt(
-                    messages,
-                    requestedModelName,
-                    token,
-                    chatModelWithApi.aiModelApi?.apiBaseUrl,
-                    tools,
-                    toolChoice,
-                    pricing,
-                    conversationId,
-                    runId,
-                    onStreamEvent,
-                    abortSignal,
-                );
-            });
-            log.info({ model: modelName, durationMs: Date.now() - startTime }, 'Response received');
-            return { ...response, rawModel };
-        } catch (error) {
-            if (abortSignal?.aborted) throw error;
-            if (error instanceof PlatformAuthError) {
-                log.error({ model: modelName, provider: aiModelApiName }, 'Platform authentication expired');
-            }
-            log.error({ err: error, model: modelName, provider: aiModelApiName }, 'LLM request failed');
-            throw error;
+    // Every provider speaks the Responses API. The platform serves all model
+    // families through it; a direct provider is any Open Responses server.
+    const aiModelApi = chatModelWithApi.aiModelApi;
+    const isPlatform = aiModelApiName === 'Pipali';
+    const send = (apiKey?: string) => sendMessageToGpt(
+        messages,
+        requestedModelName,
+        apiKey,
+        aiModelApi?.apiBaseUrl,
+        tools,
+        toolChoice,
+        pricing,
+        conversationId,
+        runId,
+        onStreamEvent,
+        abortSignal,
+        isPlatform ? undefined : DIRECT_PROVIDER_STORAGE,
+    );
+    try {
+        const response = isPlatform ? await withTokenRefresh(send) : await send(aiModelApi?.apiKey);
+        log.info({ model: modelName, durationMs: Date.now() - startTime }, 'Response received');
+        return { ...response, rawModel };
+    } catch (error) {
+        if (abortSignal?.aborted) throw error;
+        if (error instanceof PlatformAuthError) {
+            log.error({ model: modelName, provider: aiModelApiName }, 'Platform authentication expired');
         }
+        log.error({ err: error, model: modelName, provider: aiModelApiName }, 'LLM request failed');
+        throw error;
     }
-
-    // For non-platform providers, route based on model type
-    if (aiModelType === 'openai') {
-        try {
-            const response = await sendMessageToGpt(
-                messages,
-                chatModelWithApi.chatModel.name,
-                chatModelWithApi.aiModelApi?.apiKey,
-                chatModelWithApi.aiModelApi?.apiBaseUrl,
-                tools,
-                toolChoice,
-                pricing,
-                conversationId,
-                runId,
-                onStreamEvent,
-                abortSignal,
-            );
-            log.info({ model: modelName, durationMs: Date.now() - startTime }, 'Response received');
-            return { ...response, rawModel };
-        } catch (error) {
-            if (abortSignal?.aborted) throw error;
-            log.error({ err: error, model: modelName, provider: aiModelApiName }, 'LLM request failed');
-            throw error;
-        }
-    }
-
-    log.warn({ modelType: aiModelType }, 'Unsupported model type');
 }
+
+/**
+ * Direct providers keep no response state. Reasoning comes back encrypted instead,
+ * so the next request can replay it, as the platform does for its upstreams.
+ */
+const DIRECT_PROVIDER_STORAGE = {
+    store: false,
+    include: ['reasoning.encrypted_content'],
+} satisfies Pick<Responses.ResponseCreateParams, 'store' | 'include'>;
 
 /**
  * Logical platform model: 'pipali:fast' is not a chat_models row — the

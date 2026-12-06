@@ -10,13 +10,15 @@ import type { ATIFStep, ATIFTrajectory } from '../../src/server/processor/conver
  */
 function startProviders() {
     const received: Record<'vertex' | 'openai', Responses.ResponseInputItem[][]> = { vertex: [], openai: [] };
+    const storage: Array<Pick<Responses.ResponseCreateParams, 'store' | 'include'>> = [];
     let issued = 0;
     const server = Bun.serve({
         port: 0,
         async fetch(req) {
             const account = new URL(req.url).pathname.split('/')[1] as keyof typeof received;
-            const body = await req.json() as { input: Responses.ResponseInputItem[] };
+            const body = await req.json() as Responses.ResponseCreateParams & { input: Responses.ResponseInputItem[] };
             received[account]!.push(body.input);
+            storage.push({ store: body.store, include: body.include });
 
             const foreign = body.input.find(item =>
                 item.type === 'reasoning' && item.encrypted_content && !item.encrypted_content.startsWith(`${account}:`));
@@ -44,7 +46,7 @@ function startProviders() {
             );
         },
     });
-    return { server, received };
+    return { server, received, storage };
 }
 
 const MUSE_EMBER = 1;
@@ -70,6 +72,7 @@ describe('reasoning replay across a model switch', () => {
     afterEach(() => {
         providers.received.vertex = [];
         providers.received.openai = [];
+        providers.storage.length = 0;
     });
 
     afterAll(() => {
@@ -125,6 +128,11 @@ describe('reasoning replay across a model switch', () => {
             reasoning: ['vertex:1'],
             messages: expect.arrayContaining(['first', 'vertex answer', 'second', 'openai answer', 'third']),
         });
+    });
+
+    test('asks a direct provider to keep no state, and for reasoning the app can replay', async () => {
+        await turn([{ source: 'user', message: 'first' }], GPT);
+        expect(providers.storage).toEqual([{ store: false, include: ['reasoning.encrypted_content'] }]);
     });
 
     test('continues a conversation saved before steps recorded their model', async () => {

@@ -211,6 +211,13 @@
       "when": 1795824213665,
       "tag": "0029_approver",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796522770495,
+      "tag": "0030_drop_unreachable_direct_providers",
+      "breakpoints": true
     }
   ]
 }
