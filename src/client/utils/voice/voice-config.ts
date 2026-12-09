@@ -61,7 +61,7 @@ export const VOICE_TUNABLES = {
     /** How long after Pipali finishes speaking that bare speech counts as the reply. */
     replyInvitationMs: 10_000,
     /** Session ends (dormant) after this long without addressed speech. */
-    idleTimeoutMs: 900_000,
+    idleTimeoutMs: 3_600_000,
     /** Minimum gap between work heartbeat pulses (steps can fire in bursts). */
     workPulseMinIntervalMs: 1_000,
     /**
