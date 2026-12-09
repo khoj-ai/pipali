@@ -35,7 +35,7 @@ function editRequest(): ConfirmationRequest {
         inputType: 'choice',
         title: 'Confirm File Edit',
         operation: 'edit_file',
-        context: { toolName: 'edit_file', toolArgs: { file_path: '/tmp/notes.md' } },
+        context: { toolName: 'edit_file', toolArgs: { path: '/tmp/notes.md' } },
         options: createStandardConfirmationOptions(),
     };
 }

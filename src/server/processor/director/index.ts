@@ -339,7 +339,7 @@ const builtInTools: ToolDefinition[] = [
         schema: {
             type: 'object',
             properties: {
-                file_path: {
+                path: {
                     type: 'string',
                     description: 'The absolute path to the file to modify.',
                 },
@@ -360,7 +360,7 @@ REQUIRED:
                     description: 'If true, replace all occurrences of old_string. Default is false.',
                 },
             },
-            required: ['file_path', 'old_string', 'new_string'],
+            required: ['path', 'old_string', 'new_string'],
         },
     },
     {
@@ -369,7 +369,7 @@ REQUIRED:
         schema: {
             type: 'object',
             properties: {
-                file_path: {
+                path: {
                     type: 'string',
                     description: 'The absolute path to the file to write.',
                 },
@@ -378,7 +378,7 @@ REQUIRED:
                     description: 'The content to write to the file.',
                 },
             },
-            required: ['file_path', 'content'],
+            required: ['path', 'content'],
         },
     },
     {

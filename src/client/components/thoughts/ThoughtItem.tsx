@@ -282,14 +282,14 @@ export const ThoughtItem = memo(function ThoughtItem({ thought, stepNumber, isPr
                                 <ThoughtDiffView
                                     oldText={thought.toolArgs.old_string}
                                     newText={thought.toolArgs.new_string}
-                                    filePath={thought.toolArgs.file_path}
+                                    filePath={thought.toolArgs.path}
                                 />
                             )}
                             {/* Show content preview for write operations */}
                             {toolName === 'write_file' && thought.toolArgs?.content && (
                                 <ThoughtWriteView
                                     content={thought.toolArgs.content}
-                                    filePath={thought.toolArgs.file_path}
+                                    filePath={thought.toolArgs.path}
                                 />
                             )}
                             {/* Show formatted grep results */}

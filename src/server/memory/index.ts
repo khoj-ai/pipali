@@ -442,20 +442,15 @@ ${bodies.join('\n\n')}`,
     };
 }
 
-const MEMORY_FILE_TOOL_PATHS: Record<string, string> = {
-    view_file: 'path',
-    edit_file: 'file_path',
-    write_file: 'file_path',
-};
+const MEMORY_FILE_TOOLS = new Set(['view_file', 'edit_file', 'write_file']);
 
 type MemoryToolCall = { function_name: string; arguments: Record<string, unknown> };
 
 /** The memory a file tool call put in context, or undefined if it touched something else. */
 function memoryFileTouched(toolCall: MemoryToolCall): string | undefined {
-    const pathKey = MEMORY_FILE_TOOL_PATHS[toolCall.function_name];
-    if (!pathKey) return undefined;
+    if (!MEMORY_FILE_TOOLS.has(toolCall.function_name)) return undefined;
 
-    const filePath = toolCall.arguments[pathKey];
+    const filePath = toolCall.arguments.path;
     if (typeof filePath !== 'string') return undefined;
 
     const absolutePath = filePath.startsWith('~/')

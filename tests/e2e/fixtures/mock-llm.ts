@@ -420,7 +420,7 @@ export function fileViewerScenario(): MockScenario {
                     {
                         function_name: 'write_file',
                         arguments: {
-                            file_path: `${FILE_VIEWER_DIR}/report.html`,
+                            path: `${FILE_VIEWER_DIR}/report.html`,
                             content: '<!doctype html><html><body>'
                                 + '<h1 id="viewer-heading">Quarterly report</h1>'
                                 + '<script>document.body.dataset.ran = "yes";</script>'
@@ -432,7 +432,7 @@ export function fileViewerScenario(): MockScenario {
                     {
                         function_name: 'write_file',
                         arguments: {
-                            file_path: `${FILE_VIEWER_DIR}/summarize.ts`,
+                            path: `${FILE_VIEWER_DIR}/summarize.ts`,
                             content: 'export function summarize(rows: number[]): number {\n'
                                 + '    return rows.reduce((sum, row) => sum + row, 0);\n'
                                 + '}\n',
@@ -442,7 +442,7 @@ export function fileViewerScenario(): MockScenario {
                     {
                         function_name: 'write_file',
                         arguments: {
-                            file_path: `${FILE_VIEWER_DIR}/notes.md`,
+                            path: `${FILE_VIEWER_DIR}/notes.md`,
                             content: '---\ntitle: Weekly sync\ntags: [ops, planning]\n---\n# Agenda\n\n- Budget\n',
                         },
                         tool_call_id: 'tc-viewer-md',

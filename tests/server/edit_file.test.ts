@@ -60,12 +60,12 @@ describe('editFile', () => {
 
         const [firstResult, secondResult] = await Promise.all([
             editFile({
-                file_path: filePath,
+                path: filePath,
                 old_string: 'alpha: old',
                 new_string: 'alpha: new',
             }, { confirmationContext }),
             editFile({
-                file_path: filePath,
+                path: filePath,
                 old_string: 'beta: old',
                 new_string: 'beta: new',
             }, { confirmationContext }),

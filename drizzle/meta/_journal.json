@@ -225,6 +225,13 @@
       "when": 1796522916763,
       "tag": "0031_ai_model_api_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796851426687,
+      "tag": "0032_file_tool_path_arg",
+      "breakpoints": true
     }
   ]
 }

@@ -199,8 +199,8 @@ describe('file tool formatting', () => {
 
         for (const [toolName, args] of [
             ['view_file', { path: unixMemory }],
-            ['edit_file', { file_path: unixMemory }],
-            ['write_file', { file_path: unixMemory }],
+            ['edit_file', { path: unixMemory }],
+            ['write_file', { path: unixMemory }],
             ['view_file', { path: windowsMemory }],
         ] as const) {
             expect(formatToolArgsRich(toolName, args)).toMatchObject({
@@ -224,7 +224,7 @@ describe('file tool formatting', () => {
         const url = formatToolArgsRich('view_file', { path: '~/issue#1 at 100%.md', offset: 9, limit: 5 })!.url!;
         expect(url).toBe('file://~/issue%231 at 100%25.md#L10-L14');
         expect(parseFileLink(url)).toEqual({ path: '~/issue#1 at 100%.md', target: { kind: 'lines', start: 10, end: 14 } });
-        expect(fileUrlToPath(formatToolArgsRich('write_file', { file_path: '/work/a#b.md' })!.url!)).toBe('/work/a#b.md');
+        expect(fileUrlToPath(formatToolArgsRich('write_file', { path: '/work/a#b.md' })!.url!)).toBe('/work/a#b.md');
     });
 
     test('extracts and shortens ordinary file locations across platforms', () => {

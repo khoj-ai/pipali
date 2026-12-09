@@ -67,7 +67,7 @@ async function resolveEditPath(absolutePath: string): Promise<string | null> {
  */
 export interface EditFileArgs {
     /** The absolute path to the file to modify */
-    file_path: string;
+    path: string;
     /** The text to replace (must be unique in the file unless replace_all is true) */
     old_string: string;
     /** The text to replace it with (must be different from old_string) */
@@ -107,25 +107,25 @@ export async function editFile(
     args: EditFileArgs,
     options?: EditFileOptions
 ): Promise<EditFileResult> {
-    const { file_path, old_string, new_string, replace_all = false } = args;
+    const { path: filePath, old_string, new_string, replace_all = false } = args;
 
-    const query = `Edit file: ${file_path}`;
+    const query = `Edit file: ${filePath}`;
 
     // Validate inputs
-    if (!file_path) {
+    if (!filePath) {
         return {
             query,
-            file: file_path || '',
-            uri: file_path || '',
-            compiled: 'Error: file_path is required',
+            file: filePath || '',
+            uri: filePath || '',
+            compiled: 'Error: path is required',
         };
     }
 
     if (old_string === undefined || old_string === null) {
         return {
             query,
-            file: file_path,
-            uri: file_path,
+            file: filePath,
+            uri: filePath,
             compiled: 'Error: old_string is required',
         };
     }
@@ -133,8 +133,8 @@ export async function editFile(
     if (new_string === undefined || new_string === null) {
         return {
             query,
-            file: file_path,
-            uri: file_path,
+            file: filePath,
+            uri: filePath,
             compiled: 'Error: new_string is required',
         };
     }
@@ -142,25 +142,25 @@ export async function editFile(
     if (old_string === new_string) {
         return {
             query,
-            file: file_path,
-            uri: file_path,
+            file: filePath,
+            uri: filePath,
             compiled: 'Error: new_string must be different from old_string',
         };
     }
 
     try {
         // Resolve to absolute path (relative paths resolve relative to home folder)
-        const absolutePath = path.isAbsolute(file_path)
-            ? file_path
-            : path.resolve(os.homedir(), file_path);
+        const absolutePath = path.isAbsolute(filePath)
+            ? filePath
+            : path.resolve(os.homedir(), filePath);
 
         const target = await resolveEditPath(absolutePath);
         if (!target) {
             return {
                 query,
-                file: file_path,
-                uri: file_path,
-                compiled: `Error: File '${file_path}' not found`,
+                file: filePath,
+                uri: filePath,
+                compiled: `Error: File '${filePath}' not found`,
             };
         }
 
@@ -172,13 +172,13 @@ export async function editFile(
             target,
         ));
     } catch (error) {
-        const errorMsg = `Error editing file ${file_path}: ${error instanceof Error ? error.message : String(error)}`;
+        const errorMsg = `Error editing file ${filePath}: ${error instanceof Error ? error.message : String(error)}`;
         log.error({ err: error }, errorMsg);
 
         return {
             query,
-            file: file_path,
-            uri: file_path,
+            file: filePath,
+            uri: filePath,
             compiled: errorMsg,
         };
     }
@@ -191,15 +191,15 @@ async function editResolvedFile(
     absolutePath: string,
     target: string,
 ): Promise<EditFileResult> {
-    const { file_path, old_string, new_string, replace_all = false } = args;
+    const { path: filePath, old_string, new_string, replace_all = false } = args;
     const file = Bun.file(target);
 
     if (!await file.exists()) {
         return {
             query,
-            file: file_path,
-            uri: file_path,
-            compiled: `Error: File '${file_path}' not found`,
+            file: filePath,
+            uri: filePath,
+            compiled: `Error: File '${filePath}' not found`,
         };
     }
 
@@ -207,8 +207,8 @@ async function editResolvedFile(
     if (!content.includes(old_string)) {
         return {
             query,
-            file: file_path,
-            uri: file_path,
+            file: filePath,
+            uri: filePath,
             compiled: `Error: old_string not found in file. Make sure you're using the exact text from the file.`,
         };
     }
@@ -217,8 +217,8 @@ async function editResolvedFile(
     if (!replace_all && occurrences > 1) {
         return {
             query,
-            file: file_path,
-            uri: file_path,
+            file: filePath,
+            uri: filePath,
             compiled: `Error: old_string is not unique in the file (found ${occurrences} occurrences). Either provide a larger string with more surrounding context to make it unique, or set replace_all to true to replace all occurrences.`,
         };
     }
@@ -235,7 +235,7 @@ async function editResolvedFile(
     if (isMemoryFile(absolutePath) || isMemoryFile(target)) {
         const rejection = memoryWriteError(newContent);
         if (rejection) {
-            return { query, file: file_path, uri: file_path, compiled: rejection };
+            return { query, file: filePath, uri: filePath, compiled: rejection };
         }
         contentToWrite = stampProvenance(newContent, options?.conversationId);
     }
@@ -243,14 +243,14 @@ async function editResolvedFile(
     // Only an edit that lands in the write folders, by name and with links resolved, skips asking
     const allowed = isPathWithinAllowedWrite(absolutePath) && isPathWithinAllowedWrite(target);
     if (!allowed) {
-        const shownPath = target === path.resolve(absolutePath) ? file_path : target;
+        const shownPath = target === path.resolve(absolutePath) ? filePath : target;
         const confirmResult = await requestOperationConfirmation(
             'edit_file',
             shownPath,
             options?.confirmationContext,
             {
                 toolName: 'edit_file',
-                toolArgs: { file_path, old_string, new_string, replace_all },
+                toolArgs: { path: filePath, old_string, new_string, replace_all },
                 additionalMessage: `This will replace ${occurrences} occurrence${occurrences > 1 ? 's' : ''} of the specified text.`,
                 diff: {
                     filePath: shownPath,
@@ -263,8 +263,8 @@ async function editResolvedFile(
         if (!confirmResult.approved) {
             return {
                 query,
-                file: file_path,
-                uri: file_path,
+                file: filePath,
+                uri: filePath,
                 compiled: `Operation cancelled: ${confirmResult.denialReason || 'User denied the edit operation'}`,
             };
         }
@@ -276,9 +276,9 @@ async function editResolvedFile(
         if (await handle.readFile('utf-8') !== content) {
             return {
                 query,
-                file: file_path,
-                uri: file_path,
-                compiled: `Error: ${file_path} changed since it was read. Read it again before editing.`,
+                file: filePath,
+                uri: filePath,
+                compiled: `Error: ${filePath} changed since it was read. Read it again before editing.`,
             };
         }
         await overwriteFile(handle, contentToWrite);
@@ -287,14 +287,14 @@ async function editResolvedFile(
     }
 
     const replacementCount = replace_all ? occurrences : 1;
-    const message = `Successfully replaced ${replacementCount} occurrence${replacementCount > 1 ? 's' : ''} in ${file_path}`;
+    const message = `Successfully replaced ${replacementCount} occurrence${replacementCount > 1 ? 's' : ''} in ${filePath}`;
 
-    log.debug({ file: file_path, replacements: replacementCount }, message);
+    log.debug({ file: filePath, replacements: replacementCount }, message);
 
     return {
         query,
-        file: file_path,
-        uri: file_path,
+        file: filePath,
+        uri: filePath,
         compiled: message,
     };
 }

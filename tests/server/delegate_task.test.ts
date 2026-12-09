@@ -9,7 +9,7 @@ import { summarizeToolCall } from '../../src/server/processor/actor/delegate_tas
 describe('summarizeToolCall', () => {
     test('identifies a write by file path, never its content', () => {
         const summary = summarizeToolCall('write_file', {
-            file_path: '/tmp/pipali/report.md',
+            path: '/tmp/pipali/report.md',
             content: 'SECRET_PAYLOAD '.repeat(500),
         });
 

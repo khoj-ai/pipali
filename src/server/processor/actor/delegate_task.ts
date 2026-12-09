@@ -89,11 +89,9 @@ export function summarizeToolCall(functionName: string, args: Record<string, unk
         case 'view_file':
         case 'read_file':
         case 'list_files':
-            detail = pick('path');
-            break;
         case 'edit_file':
         case 'write_file':
-            detail = pick('file_path');
+            detail = pick('path');
             break;
         case 'grep_files':
             detail = pick('pattern');

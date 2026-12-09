@@ -223,7 +223,7 @@ const MEMORY_FILE_TOOLS = new Set(['view_file', 'edit_file', 'write_file']);
 function isMemoryFileToolCall(toolName: string, args: any): boolean {
     if (!MEMORY_FILE_TOOLS.has(toolName) || !args || typeof args !== 'object') return false;
 
-    const filePath = toolName === 'view_file' ? args.path : args.file_path;
+    const filePath = args.path;
     if (typeof filePath !== 'string') return false;
 
     const normalized = normalizePathSeparators(filePath).replace(/\/+/g, '/');
@@ -249,6 +249,8 @@ export function formatToolCallsForSidebar(toolCalls: any[]): string {
         switch (toolName) {
             case 'view_file':
             case 'read_file':
+            case 'edit_file':
+            case 'write_file':
                 detail = args.path ? ` ${getFileName(args.path)}` : '';
                 break;
             case 'list_files':
@@ -256,10 +258,6 @@ export function formatToolCallsForSidebar(toolCalls: any[]): string {
                 break;
             case 'grep_files':
                 detail = args.pattern ? ` "${args.pattern}"` : '';
-                break;
-            case 'edit_file':
-            case 'write_file':
-                detail = args.file_path ? ` ${getFileName(args.file_path)}` : '';
                 break;
             case 'shell_command':
                 detail = args.justification ? ` ${args.justification}` : '';
@@ -460,12 +458,12 @@ export function formatToolArgsRich(
         }
         case 'edit_file':
         case 'write_file': {
-            if (!args.file_path) return null;
-            const [basename, folder] = splitPath(args.file_path);
+            if (!args.path) return null;
+            const [basename, folder] = splitPath(args.path);
             const secondary = isMemoryFileToolCall(toolName, args)
                 ? 'in memories'
                 : folder ? `in ${folder}` : undefined;
-            return { text: basename, secondary, url: toolFileUrl(args.file_path), hoverText: args.file_path };
+            return { text: basename, secondary, url: toolFileUrl(args.path), hoverText: args.path };
         }
         case 'list_files': {
             if (!args.path) return null;

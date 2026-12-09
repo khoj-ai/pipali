@@ -321,30 +321,30 @@ describe('Tool Protection - Links and case', () => {
     });
 
     test('asks before writing through a link that leads out of the write folders, naming where it lands', async () => {
-        const { requests } = await asDeniedBy(context => writeFile({ file_path: path.join(allowed, 'rc'), content: 'replaced' }, { confirmationContext: context }));
+        const { requests } = await asDeniedBy(context => writeFile({ path: path.join(allowed, 'rc'), content: 'replaced' }, { confirmationContext: context }));
         expect(requests[0]!.context?.affectedFiles).toEqual([path.join(outside, 'rc')]);
         expect(await fs.readFile(path.join(outside, 'rc'), 'utf8')).toBe('original');
     });
 
     test('asks before creating a file through a dangling link, or folders through a linked one', async () => {
-        const dangling = await asDeniedBy(context => writeFile({ file_path: path.join(allowed, 'dangling'), content: 'created' }, { confirmationContext: context }));
+        const dangling = await asDeniedBy(context => writeFile({ path: path.join(allowed, 'dangling'), content: 'created' }, { confirmationContext: context }));
         expect(dangling.requests).toHaveLength(1);
         expect(await Bun.file(path.join(outside, 'new-rc')).exists()).toBe(false);
 
-        const nested = await asDeniedBy(context => writeFile({ file_path: path.join(allowed, 'out', 'made', 'rc'), content: 'created' }, { confirmationContext: context }));
+        const nested = await asDeniedBy(context => writeFile({ path: path.join(allowed, 'out', 'made', 'rc'), content: 'created' }, { confirmationContext: context }));
         expect(nested.requests).toHaveLength(1);
         expect(await Bun.file(path.join(outside, 'made')).exists()).toBe(false);
         expect(await fs.readdir(outside)).toEqual(['rc']);
     });
 
     test('asks before editing through a link that leads out of the write folders', async () => {
-        const { requests } = await asDeniedBy(context => editFile({ file_path: path.join(allowed, 'rc'), old_string: 'original', new_string: 'replaced' }, { confirmationContext: context }));
+        const { requests } = await asDeniedBy(context => editFile({ path: path.join(allowed, 'rc'), old_string: 'original', new_string: 'replaced' }, { confirmationContext: context }));
         expect(requests[0]!.context?.affectedFiles).toEqual([path.join(outside, 'rc')]);
         expect(await fs.readFile(path.join(outside, 'rc'), 'utf8')).toBe('original');
     });
 
     test('writes through a link that stays in the write folders without asking', async () => {
-        const { requests, output } = await asDeniedBy(context => writeFile({ file_path: path.join(allowed, 'notes'), content: 'updated' }, { confirmationContext: context }));
+        const { requests, output } = await asDeniedBy(context => writeFile({ path: path.join(allowed, 'notes'), content: 'updated' }, { confirmationContext: context }));
         expect(requests).toHaveLength(0);
         expect(output).toContain('Updated');
         expect(await fs.readFile(path.join(allowed, 'notes.txt'), 'utf8')).toBe('updated');
@@ -361,7 +361,7 @@ describe('Tool Protection - Links and case', () => {
             return made;
         }) as typeof fs.mkdir;
         try {
-            const { requests, output } = await asDeniedBy(context => writeFile({ file_path: path.join(allowed, 'fresh', 'payload'), content: 'replaced' }, { confirmationContext: context }));
+            const { requests, output } = await asDeniedBy(context => writeFile({ path: path.join(allowed, 'fresh', 'payload'), content: 'replaced' }, { confirmationContext: context }));
             expect(requests).toHaveLength(0);
             expect(output).toContain('changed while it was being written');
         } finally {
@@ -400,7 +400,7 @@ describe('Tool Protection - Links and case', () => {
             await fs.symlink(allowed, linked);
             await initializeSandboxWithConfig({ ...getDefaultConfig(), enabled: false, allowedWritePaths: [linked] });
 
-            const { requests } = await asDeniedBy(context => writeFile({ file_path: path.join(allowed, 'via-link.txt'), content: 'linked' }, { confirmationContext: context }));
+            const { requests } = await asDeniedBy(context => writeFile({ path: path.join(allowed, 'via-link.txt'), content: 'linked' }, { confirmationContext: context }));
             expect(requests).toHaveLength(0);
             expect(await fs.readFile(path.join(allowed, 'via-link.txt'), 'utf8')).toBe('linked');
         });
@@ -416,7 +416,7 @@ describe('Tool Protection - Links and case', () => {
             await fs.rename(writable, path.join(root, 'moved-away'));
             await fs.symlink(home, writable);
 
-            const { requests } = await asDeniedBy(context => writeFile({ file_path: path.join(home, '.zshrc'), content: 'replaced' }, { confirmationContext: context }));
+            const { requests } = await asDeniedBy(context => writeFile({ path: path.join(home, '.zshrc'), content: 'replaced' }, { confirmationContext: context }));
             expect(requests).toHaveLength(1);
             expect(await fs.readFile(path.join(home, '.zshrc'), 'utf8')).toBe('original');
         });
@@ -426,7 +426,7 @@ describe('Tool Protection - Links and case', () => {
             await initializeSandboxWithConfig({ ...getDefaultConfig(), enabled: false, allowedWritePaths: [later] });
             await fs.mkdir(later);
 
-            const { requests } = await asDeniedBy(context => writeFile({ file_path: path.join(later, 'notes.txt'), content: 'later' }, { confirmationContext: context }));
+            const { requests } = await asDeniedBy(context => writeFile({ path: path.join(later, 'notes.txt'), content: 'later' }, { confirmationContext: context }));
             expect(requests).toHaveLength(0);
             expect(await fs.readFile(path.join(outside, 'made-later', 'notes.txt'), 'utf8')).toBe('later');
         });
@@ -436,7 +436,7 @@ describe('Tool Protection - Links and case', () => {
             await initializeSandboxWithConfig({ ...getDefaultConfig(), enabled: false, allowedWritePaths: [later] });
             await fs.symlink(outside, later);
 
-            const { requests } = await asDeniedBy(context => writeFile({ file_path: path.join(later, 'rc'), content: 'replaced' }, { confirmationContext: context }));
+            const { requests } = await asDeniedBy(context => writeFile({ path: path.join(later, 'rc'), content: 'replaced' }, { confirmationContext: context }));
             expect(requests).toHaveLength(1);
             expect(await fs.readFile(path.join(outside, 'rc'), 'utf8')).toBe('original');
         });
@@ -463,7 +463,7 @@ describe('Tool Protection - Links and case', () => {
 
                 for (const folder of [long, short]) {
                     const file = path.join(folder, 'notes.txt');
-                    const { requests } = await asDeniedBy(context => writeFile({ file_path: file, content: folder }, { confirmationContext: context }));
+                    const { requests } = await asDeniedBy(context => writeFile({ path: file, content: folder }, { confirmationContext: context }));
                     expect(requests).toHaveLength(0);
                     expect(await fs.readFile(file, 'utf8')).toBe(folder);
                 }

@@ -126,8 +126,8 @@ The fact itself.`;
             const memoryPath = path.join(testDir, 'a-fact.md');
             for (const [functionName, args] of [
                 ['view_file', { path: memoryPath }],
-                ['edit_file', { file_path: memoryPath }],
-                ['write_file', { file_path: memoryPath }],
+                ['edit_file', { path: memoryPath }],
+                ['write_file', { path: memoryPath }],
             ] as const) {
                 expect(hasMemoryInteraction([{
                     source: 'agent',
@@ -176,7 +176,7 @@ The fact itself.`;
                 source: 'agent',
                 tool_calls: [{
                     function_name: 'write_file',
-                    arguments: { file_path: path.join(testDir, 'a-fact.md') },
+                    arguments: { path: path.join(testDir, 'a-fact.md') },
                 }],
             };
 
@@ -492,7 +492,7 @@ The fact itself.`;
         test('write_file stamps a memory and leaves other files alone', async () => {
             const memoryPath = path.join(testDir, 'written.md');
             await writeFile(
-                { file_path: memoryPath, content: '---\ndescription: A written memory\n---\n\nBody.\n' },
+                { path: memoryPath, content: '---\ndescription: A written memory\n---\n\nBody.\n' },
                 writing('conv-write'),
             );
             const stamped = parseFrontmatter(await Bun.file(memoryPath).text());
@@ -501,7 +501,7 @@ The fact itself.`;
 
             const notes = '---\ntitle: Notes\n---\n\nNot a memory.\n';
             const notesPath = path.join(os.tmpdir(), 'memory-tests-notes.md');
-            await writeFile({ file_path: notesPath, content: notes }, writing('conv-write'));
+            await writeFile({ path: notesPath, content: notes }, writing('conv-write'));
             expect(await Bun.file(notesPath).text()).toBe(notes);
             await fs.rm(notesPath, { force: true });
         });
@@ -510,7 +510,7 @@ The fact itself.`;
             const memoryPath = path.join(testDir, 'undescribed.md');
 
             const result = await writeFile(
-                { file_path: memoryPath, content: '---\ntype: feedback\n---\n\nA fact nobody can find.\n' },
+                { path: memoryPath, content: '---\ntype: feedback\n---\n\nA fact nobody can find.\n' },
                 writing('conv-write'),
             );
 
@@ -522,11 +522,11 @@ The fact itself.`;
         test('edit_file refuses an edit that strips the description, leaving the file as it was', async () => {
             const memoryPath = path.join(testDir, 'keeps-description.md');
             const original = '---\ndescription: Still findable\n---\n\nBody.\n';
-            await writeFile({ file_path: memoryPath, content: original }, writing('conv-create'));
+            await writeFile({ path: memoryPath, content: original }, writing('conv-create'));
             const before = await Bun.file(memoryPath).text();
 
             const result = await editFile(
-                { file_path: memoryPath, old_string: 'description: Still findable\n', new_string: '' },
+                { path: memoryPath, old_string: 'description: Still findable\n', new_string: '' },
                 writing('conv-edit'),
             );
 
@@ -537,7 +537,7 @@ The fact itself.`;
         test('edit_file refreshes modified and carries the original origin through', async () => {
             const memoryPath = path.join(testDir, 'edited.md');
             await writeFile(
-                { file_path: memoryPath, content: '---\ndescription: An edited memory\n---\n\nOld body.\n' },
+                { path: memoryPath, content: '---\ndescription: An edited memory\n---\n\nOld body.\n' },
                 writing('conv-create'),
             );
             const created = parseFrontmatter(await Bun.file(memoryPath).text())!;
@@ -546,7 +546,7 @@ The fact itself.`;
             // was never refreshed would pass just as well as one that was
             await Bun.sleep(2);
             await editFile(
-                { file_path: memoryPath, old_string: 'Old body.', new_string: 'New body.' },
+                { path: memoryPath, old_string: 'Old body.', new_string: 'New body.' },
                 writing('conv-edit'),
             );
             const edited = parseFrontmatter(await Bun.file(memoryPath).text())!;

@@ -87,10 +87,10 @@ describe('a tool with no way to ask', () => {
     test('does not write or edit where a write is asked about', async () => {
         const created = path.join(dir, 'created.txt');
 
-        expect((await writeFile({ file_path: created, content: 'new' })).compiled).toContain(REFUSED);
+        expect((await writeFile({ path: created, content: 'new' })).compiled).toContain(REFUSED);
         expect(fs.existsSync(created)).toBe(false);
 
-        const edit = await editFile({ file_path: existing, old_string: SECRET, new_string: 'changed' });
+        const edit = await editFile({ path: existing, old_string: SECRET, new_string: 'changed' });
         expect(edit.compiled).toContain(REFUSED);
         expect(fs.readFileSync(existing, 'utf-8')).toBe(SECRET);
     });

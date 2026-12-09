@@ -108,8 +108,8 @@ describe('memory recall', () => {
         test('names the memories a step opened or wrote, once each', () => {
             expect(memoryPathsExtra([
                 { function_name: 'view_file', arguments: { path: path.join(testDir, 'a.md') } },
-                { function_name: 'write_file', arguments: { file_path: path.join(testDir, 'b.md') } },
-                { function_name: 'edit_file', arguments: { file_path: path.join(testDir, 'a.md') } },
+                { function_name: 'write_file', arguments: { path: path.join(testDir, 'b.md') } },
+                { function_name: 'edit_file', arguments: { path: path.join(testDir, 'a.md') } },
             ])).toEqual({ memory_paths: ['a.md', 'b.md'] });
         });
 

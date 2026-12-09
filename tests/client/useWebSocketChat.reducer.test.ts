@@ -560,7 +560,7 @@ test('STEP_START replaces streamed reasoning and tool call previews', () => {
         conversationId,
         runId,
         thought: 'Rewriting the config.',
-        toolCalls: [{ function_name: 'write_file', arguments: { file_path: '/tmp/a' }, tool_call_id: 'tool-1' }],
+        toolCalls: [{ function_name: 'write_file', arguments: { path: '/tmp/a' }, tool_call_id: 'tool-1' }],
     });
 
     // The preview shares the call id with the real step, so it must be replaced, not deduped away
@@ -568,7 +568,7 @@ test('STEP_START replaces streamed reasoning and tool call previews', () => {
     expect(thoughts.map(t => t.type)).toEqual(['thought', 'tool_call']);
     expect(thoughts.every(t => !t.isStreaming)).toBe(true);
     expect(thoughts[0]?.id).toBe(generateDeterministicId('thought', 'Rewriting the config.'));
-    expect(thoughts[1]?.toolArgs).toEqual({ file_path: '/tmp/a' });
+    expect(thoughts[1]?.toolArgs).toEqual({ path: '/tmp/a' });
 });
 
 test('RUN_COMPLETE keeps streamed reasoning and drops an unfinished tool call', () => {
@@ -685,7 +685,7 @@ test('a starting tool call moves streamed text into the trajectory', () => {
         runId,
         thought: 'The config needs a new key.',
         message: 'Rewriting the config. Then reloading.',
-        toolCalls: [{ function_name: 'write_file', arguments: { file_path: '/tmp/a' }, tool_call_id: 'tool-1' }],
+        toolCalls: [{ function_name: 'write_file', arguments: { path: '/tmp/a' }, tool_call_id: 'tool-1' }],
     });
 
     // Same shape as before the step landed, so nothing moves when it does

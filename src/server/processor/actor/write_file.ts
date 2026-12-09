@@ -17,7 +17,7 @@ const log = createChildLogger({ component: 'write_file' });
  */
 export interface WriteFileArgs {
     /** The absolute path to the file to write (must be absolute, not relative) */
-    file_path: string;
+    path: string;
     /** The content to write to the file */
     content: string;
 }
@@ -52,34 +52,34 @@ export async function writeFile(
     args: WriteFileArgs,
     options?: WriteFileOptions
 ): Promise<WriteFileResult> {
-    const { file_path, content } = args;
+    const { path: filePath, content } = args;
 
-    const query = `Write file: ${file_path}`;
+    const query = `Write file: ${filePath}`;
 
     // Validate inputs
-    if (!file_path) {
+    if (!filePath) {
         return {
             query,
-            file: file_path || '',
-            uri: file_path || '',
-            compiled: 'Error: file_path is required',
+            file: filePath || '',
+            uri: filePath || '',
+            compiled: 'Error: path is required',
         };
     }
 
     if (content === undefined || content === null) {
         return {
             query,
-            file: file_path,
-            uri: file_path,
+            file: filePath,
+            uri: filePath,
             compiled: 'Error: content is required',
         };
     }
 
     try {
         // Resolve to absolute path (relative paths resolve relative to home folder)
-        const absolutePath = path.isAbsolute(file_path)
-            ? file_path
-            : path.resolve(os.homedir(), file_path);
+        const absolutePath = path.isAbsolute(filePath)
+            ? filePath
+            : path.resolve(os.homedir(), filePath);
 
         // The file the write lands on, links resolved, is the one judged and written
         const target = await resolveLinks(absolutePath);
@@ -91,13 +91,13 @@ export async function writeFile(
         if (isMemoryFile(absolutePath) || isMemoryFile(target)) {
             const rejection = memoryWriteError(content);
             if (rejection) {
-                return { query, file: file_path, uri: file_path, compiled: rejection };
+                return { query, file: filePath, uri: filePath, compiled: rejection };
             }
             contentToWrite = stampProvenance(content, options?.conversationId);
         }
 
         const skipConfirmation = isPathWithinAllowedWrite(absolutePath) && isPathWithinAllowedWrite(target);
-        const shownPath = target === path.resolve(absolutePath) ? file_path : target;
+        const shownPath = target === path.resolve(absolutePath) ? filePath : target;
 
         // A write outside the allowed write directories is asked about
         if (!skipConfirmation) {
@@ -111,7 +111,7 @@ export async function writeFile(
                 options?.confirmationContext,
                 {
                     toolName: 'write_file',
-                    toolArgs: { file_path, content: `[${lineCount} lines, ${byteSize} bytes]` },
+                    toolArgs: { path: filePath, content: `[${lineCount} lines, ${byteSize} bytes]` },
                     additionalMessage: `This will ${action} the file with ${lineCount} lines (${byteSize} bytes).`,
                     diff: {
                         filePath: shownPath,
@@ -124,8 +124,8 @@ export async function writeFile(
             if (!confirmResult.approved) {
                 return {
                     query,
-                    file: file_path,
-                    uri: file_path,
+                    file: filePath,
+                    uri: filePath,
                     compiled: `Operation cancelled: ${confirmResult.denialReason || 'User denied the write operation'}`,
                 };
             }
@@ -142,24 +142,24 @@ export async function writeFile(
         const action = exists ? 'Updated' : 'Created';
         const lineCount = contentToWrite.split('\n').length;
         const byteSize = Buffer.byteLength(contentToWrite, 'utf-8');
-        const message = `${action} ${file_path} (${lineCount} lines, ${byteSize} bytes)`;
+        const message = `${action} ${filePath} (${lineCount} lines, ${byteSize} bytes)`;
 
-        log.debug({ file: file_path, lines: lineCount, bytes: byteSize }, message);
+        log.debug({ file: filePath, lines: lineCount, bytes: byteSize }, message);
 
         return {
             query,
-            file: file_path,
-            uri: file_path,
+            file: filePath,
+            uri: filePath,
             compiled: message,
         };
     } catch (error) {
-        const errorMsg = `Error writing file ${file_path}: ${error instanceof Error ? error.message : String(error)}`;
+        const errorMsg = `Error writing file ${filePath}: ${error instanceof Error ? error.message : String(error)}`;
         log.error({ err: error }, errorMsg);
 
         return {
             query,
-            file: file_path,
-            uri: file_path,
+            file: filePath,
+            uri: filePath,
             compiled: errorMsg,
         };
     }

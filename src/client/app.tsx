@@ -749,7 +749,7 @@ const App = () => {
         for (const message of messages) {
             for (const thought of message.thoughts ?? []) {
                 if (thought.toolName && FILE_WRITE_TOOLS.has(thought.toolName)
-                    && thought.toolArgs?.file_path === viewerPath && thought.toolResult) {
+                    && thought.toolArgs?.path === viewerPath && thought.toolResult) {
                     revision++;
                 }
             }
