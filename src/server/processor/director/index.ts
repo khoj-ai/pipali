@@ -335,7 +335,7 @@ const builtInTools: ToolDefinition[] = [
     },
     {
         name: 'edit_file',
-        description: 'Edit files using exact string replacements. The old_string must be unique in the file unless replace_all is true. Use this to modify existing files. REQUIRED: Must read the file before editing to ensure accurate updates. Provide at least 3 lines of context before and after the target text to ensure accurate matching.',
+        description: 'Edit files using exact string replacements. The old_string must be unique in the file unless replace_all is true. Use this to modify existing files. REQUIRED: Must read the file before editing to ensure accurate updates.',
         schema: {
             type: 'object',
             properties: {
@@ -349,7 +349,7 @@ const builtInTools: ToolDefinition[] = [
 
 REQUIRED:
 - The text must be unique in the file unless replace_all is true.
-- Include at least 3 lines of context immediately before and 3 lines immediately after the target text, matching whitespace and indentation exactly.`,
+- Include just enough surrounding context to uniquely identify the target text, matching whitespace and indentation exactly.`,
                 },
                 new_string: {
                     type: 'string',
