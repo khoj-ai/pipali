@@ -1,4 +1,4 @@
-import OpenAI from 'openai';
+import OpenAI, { APIUserAbortError } from 'openai';
 import type { Responses } from 'openai/resources/responses/responses';
 import type { ChatMessage, LlmStreamEvent, ResponseWithThought, ToolDefinition, UsageMetrics } from '../conversation';
 import { toOpenaiTools, getReasoningText, getFunctionCallName, getRefusal } from './utils';
@@ -36,51 +36,65 @@ export async function sendMessageToGpt(
         ...(runId && { run_id: runId }),
     };
 
-    // Use streaming to avoid timeout issues
-    const stream = client.responses.stream({
+    // Stream to avoid timeouts. Deltas only feed the live view and the terminal event
+    // carries the whole response, so this skips the snapshot `responses.stream()` builds,
+    // which throws on servers that omit events it expects, like Ollama opening a
+    // reasoning summary part implicitly.
+    const stream = await client.responses.create({
         model: model,
         input: messages,
         tools: openaiTools,
         tool_choice: openaiTools ? toolChoice as Responses.ToolChoiceOptions : undefined,
         ...(Object.keys(tracer).length > 0 && { metadata: tracer }),
         ...storage,
+        stream: true,
     }, { signal: abortSignal });
 
-    if (onStreamEvent) {
-        // Keyed by output item id, so argument chunks can be attributed to a call
-        const streamedToolCalls = new Map<string, { callId: string; name: string; argChars: number }>();
-
-        stream.on('response.output_text.delta', (event) => {
-            onStreamEvent({ kind: 'text', delta: event.delta });
-        });
-
-        stream.on('response.reasoning_summary_text.delta', (event) => {
-            onStreamEvent({ kind: 'reasoning', delta: event.delta });
-        });
-
-        // Cast: a namespaced tool call carries a `namespace` the SDK's type omits
-        stream.on('response.output_item.added', (event) => {
-            const item = event.item as any;
-            if (item.type !== 'function_call') return;
-            // The two ids differ on OpenAI proper (fc_… vs call_…): argument chunks
-            // arrive keyed by the item id, while the app routes calls by call_id
-            const itemId = item.id ?? item.call_id;
-            if (!itemId) return;
-            const call = { callId: item.call_id ?? itemId, name: getFunctionCallName(item), argChars: 0 };
-            streamedToolCalls.set(itemId, call);
-            onStreamEvent({ kind: 'tool_call', ...call });
-        });
-
-        stream.on('response.function_call_arguments.delta', (event) => {
-            const call = streamedToolCalls.get(event.item_id);
-            if (!call) return;
-            call.argChars += event.delta.length;
-            onStreamEvent({ kind: 'tool_call', ...call });
-        });
+    // Keyed by output item id, so argument chunks can be attributed to a call
+    const streamedToolCalls = new Map<string, { callId: string; name: string; argChars: number }>();
+    let response: Responses.Response | undefined;
+    for await (const event of stream) {
+        switch (event.type) {
+            case 'response.output_text.delta':
+                onStreamEvent?.({ kind: 'text', delta: event.delta });
+                break;
+            case 'response.reasoning_summary_text.delta':
+                onStreamEvent?.({ kind: 'reasoning', delta: event.delta });
+                break;
+            case 'response.output_item.added': {
+                // Cast: a namespaced tool call carries a `namespace` the SDK's type omits
+                const item = event.item as any;
+                if (item.type !== 'function_call') break;
+                // The two ids differ on OpenAI proper (fc_… vs call_…): argument chunks
+                // arrive keyed by the item id, while the app routes calls by call_id
+                const itemId = item.id ?? item.call_id;
+                if (!itemId) break;
+                const call = { callId: item.call_id ?? itemId, name: getFunctionCallName(item), argChars: 0 };
+                streamedToolCalls.set(itemId, call);
+                onStreamEvent?.({ kind: 'tool_call', ...call });
+                break;
+            }
+            case 'response.function_call_arguments.delta': {
+                const call = streamedToolCalls.get(event.item_id);
+                if (!call) break;
+                call.argChars += event.delta.length;
+                onStreamEvent?.({ kind: 'tool_call', ...call });
+                break;
+            }
+            case 'response.completed':
+            case 'response.incomplete':
+                response = event.response;
+                break;
+            case 'response.failed':
+                throw new Error(event.response.error?.message ?? 'Model response failed');
+            // The SDK throws only for errors nested under an `error` field
+            case 'error':
+                throw new Error(event.message);
+        }
     }
 
-    const response = await stream.finalResponse();
-
+    // An aborted stream ends its iteration quietly
+    if (abortSignal?.aborted) throw new APIUserAbortError();
     if (!response) {
         throw new Error('No response received from model');
     }
