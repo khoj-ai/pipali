@@ -29,6 +29,9 @@
           "path": "$HOME/**"
         },
         {
+          "path": "$HOME/.pipali/**"
+        },
+        {
           "path": "/tmp/pipali/**"
         },
         {
