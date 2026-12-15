@@ -8,13 +8,17 @@ import { useTheme } from '../../hooks';
 import { BillingAlertBanner } from '../billing';
 import { Logo } from './Logo';
 import { apiFetch } from '../../utils/api';
+import { conversationPeriod, formatConversationAge } from '../../utils/formatting';
 import { containsTerm, parseConversationSearch, termsPattern } from '../../../shared/conversation-search';
 
-import { MOD_KEY } from '../../utils/platform';
+import { IS_MAC, MOD_KEY } from '../../utils/platform';
 import { openInBrowser } from '../../utils/tauri';
 import { useTranslation } from 'react-i18next';
 
 const MAX_VISIBLE_CHATS = 5;
+
+/** Where responsive.css turns the sidebar into a drawer over the page */
+const DRAWER_QUERY = '(max-width: 768px)';
 
 function Highlighted({ text, pattern }: { text: string; pattern: RegExp | undefined }) {
     if (!pattern) return <>{text}</>;
@@ -131,7 +135,8 @@ export function Sidebar({
     const [changelogNotes, setChangelogNotes] = useState<string | null>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const { theme, setTheme, isDark } = useTheme();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const now = new Date();
 
     // Load Gravatar URL when user email is available but no profile picture
     const userEmail = authStatus?.user?.email;
@@ -276,7 +281,27 @@ export function Sidebar({
         ? [...topConversations.slice(0, MAX_VISIBLE_CHATS - 1), currentConv]
         : topConversations;
     const hasMoreChats = conversations.length > MAX_VISIBLE_CHATS;
-    const hiddenChatsCount = conversations.length - visibleConversations.length;
+
+    // Browsing groups chats by when they were last active. Search results stay flat, so
+    // they read in whatever order the search ranks them.
+    const modalSections = (() => {
+        if (!showAllChatsModal) return [];
+        const isSearch = !!searchQuery.trim();
+        const periodLabels = {
+            today: t('sidebar.today'),
+            yesterday: t('sidebar.yesterday'),
+            previous7Days: t('sidebar.previous7Days'),
+            previous30Days: t('sidebar.previous30Days'),
+        };
+        const sections: { label?: string; start: number; items: ConversationSummary[] }[] = [];
+        filteredConversations.forEach((conv, index) => {
+            const label = isSearch ? undefined : conversationPeriod(conv.updatedAt, periodLabels, i18n.language, now);
+            const last = sections.at(-1);
+            if (last && last.label === label) last.items.push(conv);
+            else sections.push({ label, start: index, items: [conv] });
+        });
+        return sections;
+    })();
 
     const toggleConversationMenu = (id: string, e: React.MouseEvent, context: 'sidebar' | 'modal') => {
         e.stopPropagation();
@@ -290,8 +315,14 @@ export function Sidebar({
         }
     };
 
+    // A drawer covers the page it opens, so choosing somewhere to go closes it
+    const closeIfDrawer = () => {
+        if (window.matchMedia(DRAWER_QUERY).matches) onClose?.();
+    };
+
     const handleSelectConversation = (id: string) => {
         onSelectConversation(id);
+        closeIfDrawer();
         setOpenConversationMenuId(null);
         setOpenMenuContext(null);
     };
@@ -304,6 +335,7 @@ export function Sidebar({
         const title = filteredConversations.find(c => c.id === id)?.title;
         const matchedInMessages = !search.conversationId && !search.terms.every(term => containsTerm(title, term));
         onSelectConversation(id, !query ? undefined : matchedInMessages ? query : null);
+        closeIfDrawer();
         setShowAllChatsModal(false);
         setSearchQuery('');
         setSelectedIndex(0);
@@ -424,10 +456,10 @@ export function Sidebar({
                         select();
                     }
                 }}
-                role="button"
+                role={inModal ? 'option' : 'button'}
                 tabIndex={inModal ? -1 : 0}
                 aria-label={t('sidebar.openConversation', { title: conv.title })}
-                aria-selected={isSelected}
+                aria-selected={inModal ? isSelected : undefined}
             >
                 {/* Activity indicator */}
                 {isActive && !hasPendingConfirmation ? (
@@ -475,10 +507,19 @@ export function Sidebar({
                                             : firstLine;
                                     })()}
                                 </span>
+                            ) : inModal && conv.preview && conv.preview !== conv.title ? (
+                                <span className="conversation-preview">
+                                    <Highlighted text={conv.preview} pattern={searchPattern} />
+                                </span>
                             ) : null}
                         </>
                     )}
                 </div>
+
+                {/* A running chat's status icon says more than when it last changed */}
+                <span className="conversation-age">
+                    {!isActive && !hasPendingConfirmation && formatConversationAge(conv.updatedAt, i18n.language, now)}
+                </span>
 
                 <div className="conversation-menu-container">
                     <button
@@ -605,6 +646,16 @@ export function Sidebar({
 
     // Collapsed rail buttons are icon-only, so their label moves to tooltip + accessible name
     const iconOnly = (label: string) => (isOpen ? {} : { title: label, 'aria-label': label });
+    // Shown whether or not the label is, so the shortcut can be learned from the button
+    const withShortcut = (label: string, key: string) => ({
+        ...iconOnly(label),
+        title: `${label} (${MOD_KEY}${key})`,
+        'aria-keyshortcuts': `${IS_MAC ? 'Meta' : 'Control'}+${key}`,
+    });
+    const goTo = (go?: () => void) => () => {
+        go?.();
+        closeIfDrawer();
+    };
     const toggleLabel = isOpen ? t('sidebar.collapseSidebar') : t('sidebar.expandSidebar');
 
     return (
@@ -641,25 +692,24 @@ export function Sidebar({
                 </div>
 
                 <div className="sidebar-nav">
-                    <button className="sidebar-nav-btn new-chat-btn" onClick={onNewChat} {...iconOnly(t('sidebar.newChat'))}>
+                    <button className="sidebar-nav-btn new-chat-btn" onClick={goTo(onNewChat)} {...withShortcut(t('sidebar.newChat'), 'N')}>
                         <Plus size={16} />
                         <span>{t('sidebar.newChat')}</span>
                     </button>
-
-                    {/* The conversation list is hidden in the rail, so surface the all-chats modal here instead */}
+                    {/* The rail hides the recent list and its See all, so it carries See all here */}
                     {!isOpen && (
                         <button
-                            className="sidebar-nav-btn"
+                            className="sidebar-nav-btn see-all-rail-btn"
                             onClick={() => setShowAllChatsModal(true)}
-                            {...iconOnly(t('sidebar.allChats'))}
+                            {...withShortcut(t('sidebar.seeAll'), 'O')}
                         >
                             <Search size={16} />
-                            <span>{t('sidebar.allChats')}</span>
+                            <span>{t('sidebar.seeAll')}</span>
                         </button>
                     )}
                     <button
                         className={`sidebar-nav-btn ${currentPage === 'skills' ? 'active' : ''}`}
-                        onClick={onGoToSkills}
+                        onClick={goTo(onGoToSkills)}
                         {...iconOnly(t('sidebar.skills'))}
                     >
                         <ScrollText size={16} />
@@ -667,7 +717,7 @@ export function Sidebar({
                     </button>
                     <button
                         className={`sidebar-nav-btn ${currentPage === 'automations' ? 'active' : ''}`}
-                        onClick={onGoToAutomations}
+                        onClick={goTo(onGoToAutomations)}
                         {...iconOnly(t('sidebar.routines'))}
                     >
                         <Clock size={16} />
@@ -675,7 +725,7 @@ export function Sidebar({
                     </button>
                     <button
                         className={`sidebar-nav-btn ${currentPage === 'mcp-tools' ? 'active' : ''}`}
-                        onClick={onGoToMcpTools}
+                        onClick={goTo(onGoToMcpTools)}
                         {...iconOnly(t('sidebar.tools'))}
                     >
                         <Hammer size={16} />
@@ -683,7 +733,7 @@ export function Sidebar({
                     </button>
                     <button
                         className={`sidebar-nav-btn ${currentPage === 'settings' ? 'active' : ''}`}
-                        onClick={onGoToSettings}
+                        onClick={goTo(onGoToSettings)}
                         {...iconOnly(t('sidebar.settings'))}
                     >
                         <Settings size={16} />
@@ -692,14 +742,18 @@ export function Sidebar({
                 </div>
 
                 <div className="conversations-list">
+                    {conversations.length > 0 && (
+                        <h2 className="conversations-list-header">{t('sidebar.recent')}</h2>
+                    )}
                     {visibleConversations.map(conv => renderConversationItem(conv))}
 
                     {hasMoreChats && (
                         <button
-                            className="see-more-btn"
+                            className="all-chats-btn"
                             onClick={() => setShowAllChatsModal(true)}
+                            {...withShortcut(t('sidebar.seeAll'), 'O')}
                         >
-                            <span>{t('sidebar.seeMore', { count: hiddenChatsCount })}</span>
+                            <span>{t('sidebar.seeAll')}</span>
                             <ChevronRight size={14} />
                         </button>
                     )}
@@ -867,6 +921,9 @@ export function Sidebar({
                 >
                     <div
                         className="chat-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={t('sidebar.allChats')}
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="chat-modal-header">
@@ -903,9 +960,16 @@ export function Sidebar({
                             )}
                         </div>
 
-                        <div className="chat-modal-list" ref={listRef} role="listbox">
+                        <div className="chat-modal-list" ref={listRef} role="listbox" aria-label={t('sidebar.allChats')}>
                             {filteredConversations.length > 0 ? (
-                                filteredConversations.map((conv, index) => renderConversationItem(conv, true, index))
+                                modalSections.map(section => (
+                                    <div key={section.start} className="chat-modal-group" role="group" aria-label={section.label}>
+                                        {section.label && (
+                                            <div className="chat-modal-group-label" aria-hidden="true">{section.label}</div>
+                                        )}
+                                        {section.items.map((conv, i) => renderConversationItem(conv, true, section.start + i))}
+                                    </div>
+                                ))
                             ) : (
                                 <div className="no-conversations">
                                     {searchQuery ? t('sidebar.noChatsMatch') : t('sidebar.noConversations')}

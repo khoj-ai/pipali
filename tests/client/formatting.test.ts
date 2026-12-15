@@ -1,5 +1,5 @@
 import { test, expect, describe } from 'bun:test';
-import { formatMessageTime, formatRunDuration } from '../../src/client/utils/formatting';
+import { conversationPeriod, formatConversationAge, formatMessageTime, formatRunDuration } from '../../src/client/utils/formatting';
 
 describe('formatMessageTime', () => {
     const now = new Date('2026-03-15T18:00:00');
@@ -23,6 +23,41 @@ describe('formatMessageTime', () => {
 
     test('returns nothing it cannot read', () => {
         expect(formatMessageTime('not a date', 'en-US', now)).toBe('');
+    });
+});
+
+describe('formatConversationAge', () => {
+    const now = new Date('2026-03-15T18:00:00');
+
+    test('counts up through minutes, hours, days and weeks, then names the date', () => {
+        expect(formatConversationAge('2026-03-15T17:59:30', 'en-US', now)).toBe('now');
+        expect(formatConversationAge('2026-03-15T17:15:00', 'en-US', now)).toBe('45m');
+        expect(formatConversationAge('2026-03-15T06:00:00', 'en-US', now)).toBe('12h');
+        expect(formatConversationAge('2026-03-12T18:00:00', 'en-US', now)).toBe('3d');
+        expect(formatConversationAge('2026-02-25T18:00:00', 'en-US', now)).toBe('2w');
+        expect(formatConversationAge('2026-01-04T09:05:00', 'en-US', now)).toBe('Jan 4');
+    });
+
+    test('trades the day for the year on an older conversation', () => {
+        expect(formatConversationAge('2025-11-20T09:05:00', 'en-US', now)).toBe('Nov 2025');
+    });
+});
+
+describe('conversationPeriod', () => {
+    const now = new Date('2026-03-15T18:00:00');
+    const labels = { today: 'Today', yesterday: 'Yesterday', previous7Days: 'Previous 7 days', previous30Days: 'Previous 30 days' };
+    const period = (timestamp: string) => conversationPeriod(timestamp, labels, 'en-US', now);
+
+    test('buckets by calendar day, not by hours elapsed', () => {
+        expect(period('2026-03-15T00:30:00')).toBe('Today');
+        expect(period('2026-03-14T23:00:00')).toBe('Yesterday');
+        expect(period('2026-03-09T12:00:00')).toBe('Previous 7 days');
+        expect(period('2026-03-08T12:00:00')).toBe('Previous 30 days');
+    });
+
+    test('names the month beyond 30 days, with the year once it differs', () => {
+        expect(period('2026-02-01T12:00:00')).toBe('February');
+        expect(period('2025-12-01T12:00:00')).toBe('December 2025');
     });
 });
 

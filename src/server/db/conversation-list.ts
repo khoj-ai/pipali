@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '.';
+import { Conversation } from './schema';
 import { containsTerm, matchSnippet, type ConversationSearch } from '../../shared/conversation-search';
 
 /** How much of a chat's opening message stands in for the title it does not have */
@@ -20,6 +21,11 @@ export interface ConversationListRow {
     reasoning: string | null;
     match_message?: string | null;
 }
+
+type DriverRow = Omit<ConversationListRow, 'created_at' | 'updated_at'> & { created_at: string; updated_at: string };
+
+// A raw query skips the columns' mapping, so its timestamps arrive as bare UTC wall time
+const asDate = (timestamp: string) => Conversation.updatedAt.mapFromDriverValue(timestamp) as Date;
 
 const likePattern = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
 
@@ -140,7 +146,10 @@ export function runInSearchLane<T>(search: () => Promise<T>, signal?: AbortSigna
 
 /** The listed conversations, or none when `signal` aborted before the search ran */
 export async function listConversationRows(userId: number, search?: ConversationSearch, signal?: AbortSignal): Promise<ConversationListRow[] | undefined> {
-    const run = async () => (await db.execute(conversationListQuery(userId, search))).rows as unknown as ConversationListRow[];
+    const run = async () => {
+        const { rows } = await db.execute<DriverRow>(conversationListQuery(userId, search));
+        return rows.map(row => ({ ...row, created_at: asDate(row.created_at), updated_at: asDate(row.updated_at) }));
+    };
     return search ? runInSearchLane(run, signal) : run();
 }
 

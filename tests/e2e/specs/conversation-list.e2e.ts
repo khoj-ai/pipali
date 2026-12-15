@@ -18,6 +18,7 @@ interface ListedConversation {
     isActive: boolean;
     isAutomation: boolean;
     isPinned: boolean;
+    parentConversationId: string | null;
     matchSnippet?: string;
 }
 
@@ -264,6 +265,79 @@ test.describe('Conversation List', () => {
         await page.keyboard.press('Enter');
         await expect(page.locator('.message-content', { hasText: 'Hello from the keyboard target.' })).toBeVisible();
         await expect(row.locator('.conversation-menu')).toBeHidden();
+    });
+
+    test('See all opens every chat grouped by day, from the list or the rail, and the arrow keys keep to the listed order', async ({ page }) => {
+        for (let i = 0; i < 6; i++) await haveConversation(page, `quick errand number ${i}`);
+        const dialog = page.getByRole('dialog', { name: 'All Chats' });
+
+        // The rail hides the list, so its See all is an icon there
+        await page.locator('.sidebar-collapse-btn').click();
+        await page.getByRole('button', { name: 'See all', exact: true }).click();
+        await expect(dialog.getByPlaceholder('Search chats')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await page.locator('.sidebar-collapse-btn').click();
+
+        const seeAll = page.locator('.all-chats-btn');
+        await expect(seeAll).toHaveText('See all');
+        await seeAll.click();
+        await expect(dialog.getByRole('group', { name: 'Today' })).toBeVisible();
+
+        const [, second] = (await listConversations(page)).filter(c => !c.parentConversationId);
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+
+        await expect(dialog).toBeHidden();
+        await expect.poll(() => new URL(page.url()).searchParams.get('conversationId')).toBe(second!.id);
+    });
+});
+
+test.describe('Sidebar away from UTC', () => {
+    test.use({ timezoneId: 'America/Los_Angeles' });
+
+    test('a chat\'s age counts from when it was last active, whatever the browser\'s timezone', async ({ page }) => {
+        await seedConversation(page, 'Harbour budget', ['hi', 'Hello.']);
+        await page.clock.setFixedTime(Date.now() + 3 * 60 * 60_000);
+        await page.goto('/');
+
+        const row = page.locator('aside.sidebar .conversation-item', { hasText: 'Harbour budget' });
+        await expect(row.locator('.conversation-age')).toHaveText('3h');
+    });
+});
+
+test.describe('Sidebar on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: { cookies: [], origins: [] } });
+
+    test('the drawer closes once a chat, a search result or a new chat is chosen in it', async ({ page }) => {
+        await seedConversation(page, 'Ferry times', ['hi', 'Hello from the ferry times.']);
+        // Enough newer chats that the list ends in See all
+        for (let i = 0; i < 4; i++) await seedConversation(page, `Errand ${i}`, ['hi', 'Hello.']);
+        await seedConversation(page, 'Tide tables', ['hi', 'Hello from the tide tables.']);
+        await page.goto('/');
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+        const drawer = page.locator('aside.sidebar');
+        const openDrawer = async () => {
+            await page.locator('.header .sidebar-toggle').tap();
+            await expect(drawer).toHaveClass(/\bopen\b/);
+        };
+
+        await openDrawer();
+        await drawer.locator('.conversation-item', { hasText: 'Tide tables' }).tap();
+        await expect(drawer).not.toHaveClass(/\bopen\b/);
+        await expect(page.locator('.message-content', { hasText: 'Hello from the tide tables.' })).toBeVisible();
+
+        await openDrawer();
+        await drawer.locator('.all-chats-btn').tap();
+        await page.locator('.chat-modal-search input').fill('ferry');
+        await page.locator('.chat-modal-list .conversation-item', { hasText: 'Ferry times' }).tap();
+        await expect(drawer).not.toHaveClass(/\bopen\b/);
+        await expect(page.locator('.message-content', { hasText: 'Hello from the ferry times.' })).toBeVisible();
+
+        await openDrawer();
+        await drawer.getByRole('button', { name: 'Chat', exact: true }).tap();
+        await expect(drawer).not.toHaveClass(/\bopen\b/);
+        await expect(page.locator('.message-content')).toHaveCount(0);
     });
 });
 

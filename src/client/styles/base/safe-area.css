@@ -69,4 +69,9 @@
         padding-left: max(16px, env(safe-area-inset-left));
         padding-right: max(16px, env(safe-area-inset-right));
     }
+
+    /* Top-aligned here, so it meets the notch. */
+    .chat-modal-overlay {
+        padding-top: calc(12px + env(safe-area-inset-top));
+    }
 }

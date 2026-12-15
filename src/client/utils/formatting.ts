@@ -17,6 +17,11 @@ export function formatAttachedFilesBlock(filePaths: string[]): string {
     return `\n\n<attached_files>\n${filePaths.map(p => `- ${p}`).join('\n')}\n</attached_files>`;
 }
 
+function calendarDaysAgo(date: Date, now: Date): number {
+    const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    return Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+}
+
 /**
  * A soft stamp for when a message was sent: the time alone for today, the weekday
  * within the past week, and the date beyond that. All parts come from the locale, so
@@ -27,8 +32,7 @@ export function formatMessageTime(timestamp: string, locale?: string, now: Date 
     if (Number.isNaN(date.getTime())) return '';
 
     const time = date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
-    const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    const daysAgo = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+    const daysAgo = calendarDaysAgo(date, now);
 
     if (daysAgo === 0) return time;
     if (daysAgo > 0 && daysAgo < 7) return `${date.toLocaleDateString(locale, { weekday: 'short' })} ${time}`;
@@ -39,6 +43,78 @@ export function formatMessageTime(timestamp: string, locale?: string, now: Date 
         ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
     });
     return `${day}, ${time}`;
+}
+
+// Building an Intl formatter costs far more than formatting with one, and lists format every row on every render
+const intlFormatters = new Map<string, unknown>();
+function cachedFormatter<T>(key: string, build: () => T): T {
+    let formatter = intlFormatters.get(key) as T | undefined;
+    if (!formatter) {
+        formatter = build();
+        intlFormatters.set(key, formatter);
+    }
+    return formatter;
+}
+
+function formatDate(date: Date, locale: string | undefined, options: Intl.DateTimeFormatOptions): string {
+    const key = `date|${locale}|${JSON.stringify(options)}`;
+    return cachedFormatter(key, () => new Intl.DateTimeFormat(locale, options)).format(date);
+}
+
+const AGE_UNITS = [
+    { unit: 'minute', minutes: 1, below: 60 },
+    { unit: 'hour', minutes: 60, below: 24 * 60 },
+    { unit: 'day', minutes: 24 * 60, below: 7 * 24 * 60 },
+    { unit: 'week', minutes: 7 * 24 * 60, below: 28 * 24 * 60 },
+] as const;
+
+/**
+ * How long ago a conversation was last active, as briefly as the locale writes it: now,
+ * then minutes, hours, days and weeks, then the date. All parts come from the locale.
+ */
+export function formatConversationAge(timestamp: string, locale?: string, now: Date = new Date()): string {
+    const date = new Date(timestamp);
+    const minutesAgo = Math.floor((now.getTime() - date.getTime()) / 60_000);
+    if (Number.isNaN(minutesAgo)) return '';
+    if (minutesAgo < 1) {
+        return cachedFormatter(`now|${locale}`, () => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }))
+            .format(0, 'second');
+    }
+
+    for (const { unit, minutes, below } of AGE_UNITS) {
+        if (minutesAgo < below) {
+            return cachedFormatter(`${unit}|${locale}`, () =>
+                new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow' }),
+            ).format(Math.floor(minutesAgo / minutes));
+        }
+    }
+    return formatDate(date, locale, date.getFullYear() === now.getFullYear()
+        ? { month: 'short', day: 'numeric' }
+        : { month: 'short', year: 'numeric' });
+}
+
+export type RecentPeriod = 'today' | 'yesterday' | 'previous7Days' | 'previous30Days';
+
+/**
+ * The heading a conversation falls under in a newest-first list: a recent period, named
+ * by `labels`, or the month for anything older, named by the locale.
+ */
+export function conversationPeriod(
+    timestamp: string,
+    labels: Record<RecentPeriod, string>,
+    locale?: string,
+    now: Date = new Date(),
+): string {
+    const date = new Date(timestamp);
+    const daysAgo = calendarDaysAgo(date, now);
+    if (daysAgo <= 0) return labels.today;
+    if (daysAgo === 1) return labels.yesterday;
+    if (daysAgo < 7) return labels.previous7Days;
+    if (daysAgo < 30) return labels.previous30Days;
+    return formatDate(date, locale, {
+        month: 'long',
+        ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+    });
 }
 
 /**
