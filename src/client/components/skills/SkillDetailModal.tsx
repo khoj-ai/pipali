@@ -141,6 +141,7 @@ export function SkillDetailModal({ skill, onClose, onDeleted, onUpdated }: Skill
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
+                e.preventDefault();
                 if (confirming) {
                     setConfirming(null);
                 } else {

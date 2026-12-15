@@ -232,4 +232,37 @@ test.describe('Conversation List', () => {
         const snippet = page.locator('.chat-modal-list .conversation-match-snippet');
         await expect(snippet.locator('mark')).toHaveText([alder, hawthorn]);
     });
+
+    test('a task finishing leaves the chats search where it is being typed', async ({ page }) => {
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.sendMessage('analyze the harbour data');
+        await chatPage.waitForProcessing();
+
+        await page.keyboard.press('ControlOrMeta+o');
+        const search = page.locator('.chat-modal-search input');
+        await search.pressSequentially('harb');
+        await chatPage.waitForIdle();
+        await page.keyboard.type('our');
+
+        await expect(search).toBeFocused();
+        await expect(search).toHaveValue('harbour');
+        await expect(chatPage.inputTextarea).toHaveValue('');
+    });
+
+    test('the keyboard opens a chat from its row, and its actions from the actions button', async ({ page }) => {
+        const target = await seedConversation(page, 'Keyboard target', ['hi', 'Hello from the keyboard target.']);
+        await new ChatPage(page).goto();
+        const row = page.locator('.conversations-list .conversation-item', { hasText: 'Keyboard target' });
+
+        await row.locator('.menu-btn').focus();
+        await page.keyboard.press('Enter');
+        await expect(row.locator('.conversation-menu')).toBeVisible();
+        expect(new URL(page.url()).searchParams.get('conversationId')).not.toBe(target);
+
+        await row.focus();
+        await page.keyboard.press('Enter');
+        await expect(page.locator('.message-content', { hasText: 'Hello from the keyboard target.' })).toBeVisible();
+        await expect(row.locator('.conversation-menu')).toBeHidden();
+    });
 });

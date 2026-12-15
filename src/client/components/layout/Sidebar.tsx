@@ -289,13 +289,6 @@ export function Sidebar({
         }
     };
 
-    const handleConversationKeyDown = (id: string, e: React.KeyboardEvent) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelectConversation(id);
-        }
-    };
-
     const handleSelectConversation = (id: string) => {
         onSelectConversation(id);
         setOpenConversationMenuId(null);
@@ -412,14 +405,22 @@ export function Sidebar({
             ? assistantMsg.content
             : (liveState?.latestReasoning ?? conv.latestReasoning);
         const isSelected = inModal && index === selectedIndex;
+        const select = () => inModal ? handleModalSelectConversation(conv.id) : handleSelectConversation(conv.id);
 
         return (
             <div
                 key={conv.id}
                 className={`conversation-item ${currentConversationId === conv.id ? 'active' : ''} ${isActive ? 'has-active-task' : ''} ${isSelected ? 'keyboard-selected' : ''}`}
-                onClick={() => inModal ? handleModalSelectConversation(conv.id) : handleSelectConversation(conv.id)}
+                onClick={select}
                 onMouseEnter={() => inModal && index !== undefined && setSelectedIndex(index)}
-                onKeyDown={(e) => handleConversationKeyDown(conv.id, e)}
+                onKeyDown={(e) => {
+                    // Keys on the row's own buttons and menu are theirs
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        select();
+                    }
+                }}
                 role="button"
                 tabIndex={inModal ? -1 : 0}
                 aria-label={t('sidebar.openConversation', { title: conv.title })}

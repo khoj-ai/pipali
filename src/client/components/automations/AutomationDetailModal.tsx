@@ -207,6 +207,7 @@ export function AutomationDetailModal({
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
+                e.preventDefault();
                 if (showDeleteConfirm) {
                     setShowDeleteConfirm(false);
                 } else if (isEditing) {

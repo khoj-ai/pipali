@@ -188,7 +188,10 @@ export const MessageItem = memo(function MessageItem({ message, platformFrontend
                             rows={Math.min(12, draft.split('\n').length + 1)}
                             onChange={e => setDraft(e.target.value)}
                             onKeyDown={e => {
-                                if (e.key === 'Escape') setDraft(null);
+                                if (e.key === 'Escape') {
+                                    e.preventDefault();
+                                    setDraft(null);
+                                }
                                 if (e.key === 'Enter' && !e.shiftKey && !IS_TOUCH) {
                                     e.preventDefault();
                                     saveEdit();

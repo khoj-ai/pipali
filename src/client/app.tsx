@@ -802,19 +802,20 @@ const App = () => {
     }, [isConnected, isProcessing, conversationId, stop]);
     stopResearchRef.current = stopResearch;
 
-    // Global Escape key listener for stopping research
+    // Escape stops the running task. A dialog or editor that handles an Escape itself
+    // prevents its default, and the key is spent there.
     useEffect(() => {
-        const handleGlobalKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && isProcessing && isConnected && conversationId) {
+        const handleEscape = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            if (isProcessing && isConnected && conversationId) {
                 e.preventDefault();
-                e.stopPropagation();
                 stopResearch();
                 textareaRef.current?.focus();
             }
         };
 
-        window.addEventListener('keydown', handleGlobalKeyDown);
-        return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+        window.addEventListener('keydown', handleEscape);
+        return () => window.removeEventListener('keydown', handleEscape);
     }, [isProcessing, isConnected, conversationId, stopResearch]);
 
     // Global Cmd/Ctrl+F listener for find in page
