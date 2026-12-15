@@ -3,7 +3,9 @@
  *
  * The sidebar's list and its search, read straight from the endpoint that serves them.
  * Each conversation contributes one preview and one search hit, both looked up per
- * conversation rather than by reading every step of every conversation.
+ * conversation rather than by reading every step of every conversation. A search finds
+ * every word of the query anywhere in a conversation, or the conversation a pasted id or
+ * link names.
  */
 
 import { test, expect, type Page } from '@playwright/test';
@@ -34,6 +36,28 @@ async function haveConversation(page: Page, message: string): Promise<string> {
     const conversationId = await page.evaluate(() => new URL(window.location.href).searchParams.get('conversationId'));
     expect(conversationId).toBeTruthy();
     return conversationId!;
+}
+
+/** Seed a conversation where the user and agent take turns saying `messages`, and return its id. */
+async function seedConversation(page: Page, title: string, messages: string[]): Promise<string> {
+    const response = await page.request.post('/api/conversations/import/atif', {
+        data: {
+            title,
+            atifData: JSON.stringify({
+                schema_version: 'ATIF-v1.4',
+                session_id: `search-${crypto.randomUUID()}`,
+                agent: { name: 'pipali', version: '1.0.0', model_name: 'test-model' },
+                steps: messages.map((message, i) => ({
+                    step_id: i + 1,
+                    timestamp: '2024-01-01T10:00:00Z',
+                    source: i % 2 ? 'agent' : 'user',
+                    message,
+                })),
+            }),
+        },
+    });
+    expect(response.ok()).toBe(true);
+    return (await response.json()).conversationId;
 }
 
 /** Say something more in the conversation already open. */
@@ -100,5 +124,84 @@ test.describe('Conversation List', () => {
         await haveConversation(page, 'quick word about the ferry');
 
         expect(await listConversations(page, `nothing-matches-${Date.now()}`)).toEqual([]);
+    });
+
+    test('finds every word wherever it was said, a quoted phrase only as written', async ({ page }) => {
+        const n = Date.now();
+        const [alder, birch] = [`alder${n}`, `birch${n}`];
+        const conversationId = await seedConversation(page, 'Garden plans', [
+            `planting ${alder} by the fence`, 'Sounds good.', `then ${birch} near the pond`,
+        ]);
+
+        const found = await listConversations(page, `${birch.toUpperCase()} ${alder}`);
+        expect(found.map(c => c.id)).toEqual([conversationId]);
+        expect(found[0]!.matchSnippet).toBe(`planting ${alder} by the fence`);
+
+        expect(await listConversations(page, `"${alder} ${birch}"`)).toEqual([]);
+        expect(await listConversations(page, `${alder} missing${Date.now()}`)).toEqual([]);
+    });
+
+    test('ranks every word in the title, then the title and one message, then words spread apart', async ({ page }) => {
+        const n = Date.now();
+        const [alder, birch] = [`alder${n}`, `birch${n}`];
+        const titled = await seedConversation(page, `Plan for ${birch} and ${alder}`, ['hi', 'Hello.']);
+        const titleAndMessage = await seedConversation(page, `Plan for ${alder}`, [
+            `the ${alder} plan`, 'Noted.', `and the ${birch} too`,
+        ]);
+        const oneMessage = await seedConversation(page, 'Garden', ['hi', `Plant ${alder} beside the ${birch}.`]);
+        const spread = await seedConversation(page, 'Garden', [`about ${alder}`, 'Sure.', `and ${birch}`]);
+
+        const found = await listConversations(page, `${alder} ${birch}`);
+
+        // Seeded oldest first, so only the ranking puts `titled` ahead; newest leads within a rank
+        expect(found.map(c => c.id)).toEqual([titled, oneMessage, titleAndMessage, spread]);
+        expect(found[0]!.matchSnippet).toBeUndefined();
+        expect(found[1]!.matchSnippet).toBe(`Plant ${alder} beside the ${birch}.`);
+        // The snippet shows the word the title does not
+        expect(found[2]!.matchSnippet).toBe(`and the ${birch} too`);
+    });
+
+    test('an untitled chat ranks and picks its snippet by the title it shows, its opening message', async ({ page }) => {
+        const n = Date.now();
+        const [alder, hawthorn] = [`alder${n}`, `hawthorn${n}`];
+        const opensWithBoth = await haveConversation(page, `quick note on ${alder} and ${hawthorn}`);
+        const saysBothLater = await haveConversation(page, 'quick unrelated opener');
+        await say(page, `quick follow up on ${alder} and ${hawthorn}`);
+        const opensWithOne = await haveConversation(page, `quick note on ${alder}`);
+        await say(page, `quick follow up on ${hawthorn}`);
+
+        const found = await listConversations(page, `${alder} ${hawthorn}`);
+
+        // Newest first would put the chat opening with both words last
+        expect(found.map(c => c.id)).toEqual([opensWithBoth, opensWithOne, saysBothLater]);
+        expect(found[0]!.title).toBe(`quick note on ${alder} and ${hawthorn}`);
+        expect(found[0]!.matchSnippet).toBeUndefined();
+        // The snippet shows the word its title lacks, from the message that has it
+        expect(found[1]!.matchSnippet).toBe(`quick follow up on ${hawthorn}`);
+        expect(found[2]!.matchSnippet).toBe(`quick follow up on ${alder} and ${hawthorn}`);
+    });
+
+    test('a deleted message no longer finds its chat', async ({ page }) => {
+        const needle = `rowan${Date.now()}`;
+        const conversationId = await seedConversation(page, 'Orchard', ['hi', 'Hello.', `a word on ${needle}`, 'Noted.']);
+        expect((await listConversations(page, needle)).map(c => c.id)).toEqual([conversationId]);
+
+        const response = await page.request.delete(`/api/conversations/${conversationId}/messages/3?role=user`);
+        expect(response.ok()).toBe(true);
+
+        expect(await listConversations(page, needle)).toEqual([]);
+    });
+
+    test('a conversation id or link finds that conversation, then those that mention it', async ({ page }) => {
+        const target = await seedConversation(page, 'Survey results', ['hi', 'Hello.']);
+        const mentioning = await seedConversation(page, 'Follow up', ['hi', `Continued in pipali://chat/${target}.`]);
+        await seedConversation(page, 'Unrelated', ['hi', 'Hello.']);
+
+        for (const query of [target, `pipali://chat/${target}`]) {
+            const found = await listConversations(page, query);
+            expect(found.map(c => c.id)).toEqual([target, mentioning]);
+            expect(found[0]!.matchSnippet).toBeUndefined();
+            expect(found[1]!.matchSnippet).toContain(target);
+        }
     });
 });
