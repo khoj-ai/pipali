@@ -266,3 +266,121 @@ test.describe('Conversation List', () => {
         await expect(row.locator('.conversation-menu')).toBeHidden();
     });
 });
+
+/** The active find match's text, and whether every scroller around it shows it */
+function activeFindMatch(page: Page) {
+    return page.evaluate(() => {
+        const [range] = [...(CSS.highlights.get('page-find-active') ?? [])] as Range[];
+        if (!range) return null;
+        const rect = range.getBoundingClientRect();
+        let visible = rect.width > 0;
+        for (let el = range.startContainer.parentElement; el; el = el.parentElement) {
+            const { overflowX, overflowY } = getComputedStyle(el);
+            if (!/auto|scroll|hidden/.test(overflowX + overflowY)) continue;
+            const box = el.getBoundingClientRect();
+            visible &&= rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1 && rect.left >= box.left - 1 && rect.right <= box.right + 1;
+        }
+        return { text: range.toString(), visible };
+    });
+}
+
+/** Search the chats dialog and open the result titled `title`. */
+async function openSearchResult(page: Page, query: string, title: string) {
+    await page.keyboard.press('ControlOrMeta+o');
+    await page.locator('.chat-modal-search input').fill(query);
+    const result = page.locator('.chat-modal-list .conversation-item', { hasText: title });
+    await result.click();
+}
+
+/** Turns long enough that the conversation opens scrolled away from its first messages */
+const longTurns = (topic: string) => Array.from({ length: 16 }, (_, i) =>
+    i % 2 ? `On ${topic}, ${'some lengthy detail. '.repeat(40)}` : `more on ${topic}`);
+
+test.describe('Find from search', () => {
+    test('opening a result carries the whole search into find and lands where its words meet', async ({ page }) => {
+        const n = Date.now();
+        const [alder, hawthorn] = [`alder${n}`, `hawthorn${n}`];
+        await seedConversation(page, 'Garden', [
+            `Is ${alder} hardy?`, 'Yes.', ...longTurns('soil'), `Plant ${alder} beside the ${hawthorn}.`, 'Done.', ...longTurns('water'),
+        ]);
+        await new ChatPage(page).goto();
+
+        await openSearchResult(page, `${hawthorn} ${alder}`, 'Garden');
+
+        await expect(page.locator('.find-input')).toHaveValue(`${hawthorn} ${alder}`);
+        // Every word is a match; the one that opens their meeting is active
+        await expect(page.locator('.find-count')).toHaveText('2 of 3');
+        await expect.poll(() => activeFindMatch(page)).toEqual({ text: alder, visible: true });
+    });
+
+    test('each search opened replaces the find and lands again, even in the open conversation', async ({ page }) => {
+        const n = Date.now();
+        const [rowan, elm] = [`rowan${n}`, `elm${n}`];
+        await seedConversation(page, 'Orchard', [`a ${rowan} question`, 'Sure.', ...longTurns('pruning')]);
+        await seedConversation(page, 'Hedges', [`a ${rowan} hedge`, 'Sure.', ...longTurns('fencing'), `then ${elm}`, 'Sure.', ...longTurns('mulch')]);
+        await new ChatPage(page).goto();
+
+        await openSearchResult(page, rowan, 'Orchard');
+        await expect.poll(() => activeFindMatch(page)).toEqual({ text: rowan, visible: true });
+
+        await openSearchResult(page, rowan, 'Hedges');
+        await expect(page.locator('.message-content', { hasText: `a ${rowan} hedge` })).toBeVisible();
+        await expect.poll(() => activeFindMatch(page)).toEqual({ text: rowan, visible: true });
+
+        await openSearchResult(page, elm, 'Hedges');
+        await expect(page.locator('.find-input')).toHaveValue(elm);
+        await expect.poll(() => activeFindMatch(page)).toEqual({ text: elm, visible: true });
+    });
+
+    test('reaches a match in a code block wider than the zoomed page', async ({ page }) => {
+        const n = Date.now();
+        const call = `pine${n}()`;
+        await seedConversation(page, 'Snippets', [
+            'show code', 'Sure.', ...longTurns('setup'), 'the long line?', `Here:\n\n\`\`\`\n${'x = 1; '.repeat(80)}${call}\n\`\`\`\n`, ...longTurns('teardown'),
+        ]);
+        await new ChatPage(page).goto();
+        for (let i = 0; i < 3; i++) await page.keyboard.press('ControlOrMeta+=');
+
+        await openSearchResult(page, `pine${n}`, 'Snippets');
+
+        await expect.poll(() => activeFindMatch(page)).toEqual({ text: `pine${n}`, visible: true });
+    });
+
+    test('a title match opens without find, closing one a search left open', async ({ page }) => {
+        const n = Date.now();
+        await seedConversation(page, 'Orchard', ['hi', `a word on yew${n}`]);
+        await seedConversation(page, `Quince notes ${n}`, ['hi', 'Hello.']);
+        await new ChatPage(page).goto();
+
+        await openSearchResult(page, `yew${n}`, 'Orchard');
+        await expect(page.locator('.find-in-page-bar')).toBeVisible();
+
+        await openSearchResult(page, `quince notes ${n}`, `Quince notes ${n}`);
+        await expect(page.locator('.message-content', { hasText: 'Hello.' })).toBeVisible();
+        await expect(page.locator('.find-in-page-bar')).toBeHidden();
+    });
+
+    test('Escape closes find from anywhere and returns to the composer before it stops a task', async ({ page }) => {
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.sendMessage('run a pausable analysis');
+        await chatPage.waitForProcessing();
+
+        await page.keyboard.press('ControlOrMeta+f');
+        await page.locator('.find-input').fill('analysis');
+        // Focus leaves the bar; Cmd/Ctrl+F brings it back with the query selected
+        await page.locator('.message-content').first().click();
+        await page.keyboard.press('ControlOrMeta+f');
+        await expect(page.locator('.find-input')).toBeFocused();
+        await expect(page.locator('.find-input')).toHaveValue('analysis');
+
+        await page.locator('.message-content').first().click();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.find-in-page-bar')).toBeHidden();
+        await expect(chatPage.inputTextarea).toBeFocused();
+        expect(await chatPage.isProcessing()).toBe(true);
+
+        await page.keyboard.press('Escape');
+        await expect(chatPage.inputTextarea).toHaveAttribute('placeholder', /stopped/i);
+    });
+});

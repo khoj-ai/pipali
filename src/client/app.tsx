@@ -53,7 +53,7 @@ import { AutomationsPage } from "./components/automations";
 import { McpToolsPage } from "./components/mcp-tools";
 import { SettingsPage } from "./components/settings";
 import { LoginPage } from "./components/auth";
-import { FindInPage } from "./components/FindInPage";
+import { FindInPage, type FindRequest } from "./components/FindInPage";
 import { FileViewerPanel } from "./components/file-viewer";
 import { getRandomBillingMessage } from "./components/billing";
 import type { AutomationPendingConfirmation } from "./types/automations";
@@ -136,14 +136,15 @@ const App = () => {
 
     // Pending confirmations from automations
     const [automationConfirmations, setAutomationConfirmations] = useState<AutomationPendingConfirmation[]>([]);
-    // Find in page state
-    const [showFindInPage, setShowFindInPage] = useState(false);
-    const [findInPageQuery, setFindInPageQuery] = useState<string | undefined>(undefined);
+    // Find in page is open while it has a request
+    const [findRequest, setFindRequest] = useState<FindRequest | null>(null);
+    const findRequestCountRef = useRef(0);
+    // A conversation search carried into the conversation it opened, found once its messages show
+    const [pendingFind, setPendingFind] = useState<{ query: string; conversationId: string } | null>(null);
     // A fresh request object per open, so a second link into the open file lands again
     const [viewer, setViewer] = useState<FileViewerRequest | null>(null);
     const viewerPath = viewer?.path ?? null;
     const openInViewer = useCallback<OpenInViewer>((path, target = null) => setViewer({ path, target }), []);
-    const pendingHighlightRef = useRef<{ term: string; conversationId: string } | undefined>(undefined);
     // Billing alerts state
     const [billingAlerts, setBillingAlerts] = useState<BillingAlert[]>([]);
     const [platformFrontendUrl, setPlatformFrontendUrl] = useState<string>('https://pipali.ai');
@@ -802,12 +803,24 @@ const App = () => {
     }, [isConnected, isProcessing, conversationId, stop]);
     stopResearchRef.current = stopResearch;
 
-    // Escape stops the running task. A dialog or editor that handles an Escape itself
-    // prevents its default, and the key is spent there.
+    const openFind = useCallback((query?: string) => {
+        setFindRequest({ query, id: ++findRequestCountRef.current });
+    }, []);
+
+    const closeFind = useCallback(() => {
+        setFindRequest(null);
+        textareaRef.current?.focus();
+    }, [textareaRef]);
+
+    // Escape closes find in page, else stops the running task. A dialog or editor that
+    // handles an Escape itself prevents its default, and the key is spent there.
     useEffect(() => {
         const handleEscape = (e: KeyboardEvent) => {
             if (e.key !== 'Escape' || e.defaultPrevented) return;
-            if (isProcessing && isConnected && conversationId) {
+            if (findRequest) {
+                e.preventDefault();
+                closeFind();
+            } else if (isProcessing && isConnected && conversationId) {
                 e.preventDefault();
                 stopResearch();
                 textareaRef.current?.focus();
@@ -816,33 +829,30 @@ const App = () => {
 
         window.addEventListener('keydown', handleEscape);
         return () => window.removeEventListener('keydown', handleEscape);
-    }, [isProcessing, isConnected, conversationId, stopResearch]);
+    }, [findRequest, closeFind, isProcessing, isConnected, conversationId, stopResearch]);
 
-    // Global Cmd/Ctrl+F listener for find in page
+    // Cmd/Ctrl+F opens find in page, or refocuses it when already open
     useEffect(() => {
         const handleFindShortcut = (e: KeyboardEvent) => {
             if (e.key === 'f' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
                 e.preventDefault();
-                setShowFindInPage(prev => !prev);
+                openFind();
             }
         };
 
         window.addEventListener('keydown', handleFindShortcut);
         return () => window.removeEventListener('keydown', handleFindShortcut);
-    }, []);
+    }, [openFind]);
 
-    // Open FindInPage with highlight term after conversation messages render
     useEffect(() => {
-        const pending = pendingHighlightRef.current;
-        if (pending && pending.conversationId === conversationId && messages.length > 0) {
-            pendingHighlightRef.current = undefined;
-            // Wait for DOM to render messages before triggering search
-            requestAnimationFrame(() => {
-                setFindInPageQuery(pending.term);
-                setShowFindInPage(true);
-            });
+        if (!pendingFind) return;
+        if (pendingFind.conversationId !== conversationId) {
+            setPendingFind(null);
+        } else if (messages.length > 0) {
+            setPendingFind(null);
+            openFind(pendingFind.query);
         }
-    }, [messages.length, conversationId]);
+    }, [pendingFind, conversationId, messages.length, openFind]);
 
     // Global Cmd/Ctrl+R listener for page reload in desktop app
     useEffect(() => {
@@ -1308,7 +1318,11 @@ const App = () => {
         return () => window.removeEventListener('popstate', restoreFromHistory);
     }, [setChatConversationId, clearConversation, syncSelectedModelForConversation]);
 
-    const selectConversation = (id: string, highlightTerm?: string) => {
+    /**
+     * `find` carries a conversation search into the conversation it opened; null closes any
+     * find a previous search left open.
+     */
+    const selectConversation = (id: string, find?: string | null) => {
         setCurrentPage('chat');
         if (conversationId) {
             syncConversationState(conversationId, messages);
@@ -1318,9 +1332,11 @@ const App = () => {
         clearStopped(id);
         conversationIdRef.current = id;
         setChatConversationId(id);
-        // Store highlight term to open FindInPage once messages render
-        if (highlightTerm) {
-            pendingHighlightRef.current = { term: highlightTerm, conversationId: id };
+        if (find) {
+            setPendingFind({ query: find, conversationId: id });
+        } else if (find === null) {
+            setPendingFind(null);
+            setFindRequest(null);
         }
 
         // Sync model dropdown from cached model ID immediately; history fetch will reconcile.
@@ -1985,11 +2001,13 @@ const App = () => {
                 />
 
 
-                <FindInPage
-                    isOpen={showFindInPage}
-                    onClose={() => { setShowFindInPage(false); setFindInPageQuery(undefined); textareaRef.current?.focus(); }}
-                    initialQuery={findInPageQuery}
-                />
+                {findRequest && (
+                    <FindInPage
+                        request={findRequest}
+                        contentKey={currentPage === 'chat' ? messages : currentPage}
+                        onClose={closeFind}
+                    />
+                )}
 
                 <ApproveBrowserDialog />
             </div>

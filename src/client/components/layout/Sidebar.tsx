@@ -63,7 +63,8 @@ interface SidebarProps {
     billingAlerts?: BillingAlert[];
     platformFrontendUrl?: string;
     onNewChat: () => void;
-    onSelectConversation: (id: string, highlightTerm?: string) => void;
+    /** `find` carries a search into the conversation; null closes any find a previous search left open */
+    onSelectConversation: (id: string, find?: string | null) => void;
     onDeleteConversation: (id: string, e: React.MouseEvent) => void;
     onCopyConversationLink: (id: string) => void;
     onCopyConversationChat: (id: string) => void;
@@ -296,11 +297,13 @@ export function Sidebar({
     };
 
     const handleModalSelectConversation = (id: string) => {
-        // Pass search query as highlight term if full-text search matched in message content
-        const term = searchQuery.trim();
-        const conv = (searchResults ?? conversations).find(c => c.id === id);
-        const hasMessageMatch = conv?.matchSnippet;
-        onSelectConversation(id, hasMessageMatch ? term : undefined);
+        // A result that matched in its messages opens with the search found in them. One whose
+        // title holds every term is a quick switch, and a lookup by id or link finds the chat,
+        // not text in it. Read from the title, this holds before the server's results arrive.
+        const query = searchQuery.trim();
+        const title = filteredConversations.find(c => c.id === id)?.title;
+        const matchedInMessages = !search.conversationId && !search.terms.every(term => containsTerm(title, term));
+        onSelectConversation(id, !query ? undefined : matchedInMessages ? query : null);
         setShowAllChatsModal(false);
         setSearchQuery('');
         setSelectedIndex(0);

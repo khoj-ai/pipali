@@ -1,223 +1,110 @@
-// Find in page component with Cmd/Ctrl+F support
+// Find in page component with Cmd/Ctrl+F support.
+//
+// Cross conversation search also opens this when jump into a conversation for search.
+// Searches for words in any order, "quoted phrases" as written, consistent with global search.
+// Matches are Ranges, so the page's DOM is never rewritten.
 
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FindBar } from './FindBar';
+import { parseConversationSearch } from '../../shared/conversation-search';
+import { clearMatches, findTermRanges, paintMatches, scrollToRange } from '../utils/find-matches';
+
+const PAGE_FIND_HIGHLIGHT = 'page-find';
+
+export interface FindRequest {
+    /** The query to find; none keeps the one in the bar */
+    query?: string;
+    /** New for every request, so asking again refocuses the bar and lands on the best match */
+    id: number;
+}
 
 interface FindInPageProps {
-    isOpen: boolean;
+    request: FindRequest;
+    /** Changes whenever the page's content may have, so its matches are found again */
+    contentKey: unknown;
     onClose: () => void;
-    containerSelector?: string; // CSS selector for the container to search in
-    initialQuery?: string; // Pre-fill the search query (e.g. from chat switcher search)
+    containerSelector?: string;
 }
 
-interface MatchInfo {
-    node: Text;
-    startIndex: number;
-    endIndex: number;
+interface Found {
+    root: Element;
+    ranges: Range[];
+    index: number;
+    /** Bring the active match into view */
+    reveal: boolean;
 }
 
-export function FindInPage({ isOpen, onClose, containerSelector = '.main-content', initialQuery }: FindInPageProps) {
+export function FindInPage({ request, contentKey, onClose, containerSelector = '.main-content' }: FindInPageProps) {
     const { t } = useTranslation();
-    const [query, setQuery] = useState('');
-    const [matches, setMatches] = useState<MatchInfo[]>([]);
-    const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
-    const highlightClass = 'find-highlight';
-    const activeHighlightClass = 'find-highlight-active';
+    const [query, setQuery] = useState(request.query ?? '');
+    const [found, setFound] = useState<Found | null>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    // A new query lands on its best match as soon as there is one, which may be only once the
+    // conversation it opened has loaded. Content changing after that keeps the reader's place.
+    const landingRef = useRef(true);
 
-    // Clear all highlights
-    const clearHighlights = useCallback(() => {
-        const container = document.querySelector(containerSelector);
-        if (!container) return;
+    useEffect(() => {
+        if (request.query !== undefined) setQuery(request.query);
+        landingRef.current = true;
+        inputRef.current?.focus();
+        inputRef.current?.select();
+    }, [request]);
 
-        // Remove highlight spans and restore original text
-        const highlights = container.querySelectorAll(`.${highlightClass}`);
-        highlights.forEach(highlight => {
-            const parent = highlight.parentNode;
-            if (parent) {
-                parent.replaceChild(document.createTextNode(highlight.textContent || ''), highlight);
-                parent.normalize(); // Merge adjacent text nodes
-            }
-        });
-    }, [containerSelector, highlightClass]);
-
-    // Find and highlight matches
-    const findMatches = useCallback((searchQuery: string) => {
-        clearHighlights();
-
-        if (!searchQuery.trim()) {
-            setMatches([]);
-            setCurrentMatchIndex(0);
-            return;
-        }
-
-        const container = document.querySelector(containerSelector);
-        if (!container) return;
-
-        const foundMatches: MatchInfo[] = [];
-        const searchLower = searchQuery.toLowerCase();
-
-        // Walk through text nodes
-        const walker = document.createTreeWalker(
-            container,
-            NodeFilter.SHOW_TEXT,
-            {
-                acceptNode: (node) => {
-                    // Skip script and style tags
-                    const parent = node.parentElement;
-                    if (parent && (parent.tagName === 'SCRIPT' || parent.tagName === 'STYLE')) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    // Skip empty text nodes
-                    if (!node.textContent?.trim()) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-                    return NodeFilter.FILTER_ACCEPT;
-                }
-            }
-        );
-
-        let node: Text | null;
-        while ((node = walker.nextNode() as Text | null)) {
-            const text = node.textContent || '';
-            const textLower = text.toLowerCase();
-            let startIndex = 0;
-
-            while ((startIndex = textLower.indexOf(searchLower, startIndex)) !== -1) {
-                foundMatches.push({
-                    node,
-                    startIndex,
-                    endIndex: startIndex + searchQuery.length
-                });
-                startIndex += searchQuery.length;
-            }
-        }
-
-        // Highlight matches (in reverse order to preserve indices)
-        const processedNodes = new Set<Text>();
-
-        // Group matches by node
-        const matchesByNode = new Map<Text, MatchInfo[]>();
-        for (const match of foundMatches) {
-            const existing = matchesByNode.get(match.node) || [];
-            existing.push(match);
-            matchesByNode.set(match.node, existing);
-        }
-
-        // Process each node
-        matchesByNode.forEach((nodeMatches, textNode) => {
-            if (processedNodes.has(textNode)) return;
-            processedNodes.add(textNode);
-
-            const text = textNode.textContent || '';
-            const fragment = document.createDocumentFragment();
-            let lastIndex = 0;
-
-            // Sort matches by start index
-            nodeMatches.sort((a, b) => a.startIndex - b.startIndex);
-
-            for (const match of nodeMatches) {
-                // Add text before match
-                if (match.startIndex > lastIndex) {
-                    fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.startIndex)));
-                }
-
-                // Add highlighted match
-                const highlight = document.createElement('mark');
-                highlight.className = highlightClass;
-                highlight.textContent = text.slice(match.startIndex, match.endIndex);
-                fragment.appendChild(highlight);
-
-                lastIndex = match.endIndex;
-            }
-
-            // Add remaining text
-            if (lastIndex < text.length) {
-                fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
-            }
-
-            // Replace original node with fragment
-            textNode.parentNode?.replaceChild(fragment, textNode);
-        });
-
-        setMatches(foundMatches);
-        setCurrentMatchIndex(foundMatches.length > 0 ? 0 : -1);
-    }, [containerSelector, clearHighlights, highlightClass]);
-
-    // Update active highlight
-    const updateActiveHighlight = useCallback((index: number) => {
-        const container = document.querySelector(containerSelector);
-        if (!container) return;
-
-        // Remove active class from all
-        const allHighlights = container.querySelectorAll(`.${highlightClass}`);
-        allHighlights.forEach(h => h.classList.remove(activeHighlightClass));
-
-        // Add active class to current
-        if (index >= 0 && index < allHighlights.length) {
-            const activeHighlight = allHighlights[index];
-            activeHighlight?.classList.add(activeHighlightClass);
-            activeHighlight?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-    }, [containerSelector, highlightClass, activeHighlightClass]);
-
-    // Navigate to next match
-    const goToNextMatch = useCallback(() => {
-        if (matches.length === 0) return;
-        const nextIndex = (currentMatchIndex + 1) % matches.length;
-        setCurrentMatchIndex(nextIndex);
-        updateActiveHighlight(nextIndex);
-    }, [matches.length, currentMatchIndex, updateActiveHighlight]);
-
-    // Navigate to previous match
-    const goToPreviousMatch = useCallback(() => {
-        if (matches.length === 0) return;
-        const prevIndex = currentMatchIndex <= 0 ? matches.length - 1 : currentMatchIndex - 1;
-        setCurrentMatchIndex(prevIndex);
-        updateActiveHighlight(prevIndex);
-    }, [matches.length, currentMatchIndex, updateActiveHighlight]);
-
-    // Handle input change with debounce
     useEffect(() => {
         const timer = setTimeout(() => {
-            findMatches(query);
+            const root = document.querySelector(containerSelector);
+            const terms = parseConversationSearch(query).terms;
+            if (!root || terms.length === 0) {
+                setFound(null);
+                return;
+            }
+            const { ranges, best } = findTermRanges(root, terms);
+            const landing = landingRef.current && ranges.length > 0;
+            if (landing) landingRef.current = false;
+            setFound(previous => {
+                // Ranges follow their text as the page changes, so the active match is kept by
+                // where it is rather than its index, which shifts when earlier messages load
+                const was = previous?.ranges[previous.index];
+                const kept = was ? ranges.findIndex(range => range.startContainer === was.startContainer && range.startOffset === was.startOffset) : -1;
+                return {
+                    root,
+                    ranges,
+                    index: landing ? best : kept >= 0 ? kept : Math.min(previous?.index ?? 0, Math.max(0, ranges.length - 1)),
+                    reveal: landing,
+                };
+            });
         }, 150);
         return () => clearTimeout(timer);
-    }, [query, findMatches]);
+    }, [query, contentKey, request, containerSelector]);
 
-    // Update active highlight when index changes
     useEffect(() => {
-        if (matches.length > 0) {
-            updateActiveHighlight(currentMatchIndex);
-        }
-    }, [currentMatchIndex, matches.length, updateActiveHighlight]);
+        if (!found) return;
+        const active = found.ranges[found.index];
+        paintMatches(found.root, found.ranges, active, PAGE_FIND_HIGHLIGHT);
+        if (active && found.reveal) scrollToRange(active, found.root);
+        return () => clearMatches(found.root, PAGE_FIND_HIGHLIGHT);
+    }, [found]);
 
-    // Pre-fill with initialQuery when opened, reset when closed
-    useEffect(() => {
-        if (isOpen) {
-            if (initialQuery) {
-                setQuery(initialQuery);
-            }
-        } else {
-            clearHighlights();
-            setQuery('');
-            setMatches([]);
-            setCurrentMatchIndex(0);
-        }
-    }, [isOpen, clearHighlights, initialQuery]);
-
-    if (!isOpen) return null;
+    const total = found?.ranges.length ?? 0;
+    const step = (by: number) => setFound(current => current && current.ranges.length > 0
+        ? { ...current, index: (current.index + by + current.ranges.length) % current.ranges.length, reveal: true }
+        : current);
 
     return (
         <FindBar
             query={query}
-            onQueryChange={setQuery}
+            onQueryChange={(next) => {
+                landingRef.current = true;
+                setQuery(next);
+            }}
             placeholder={t('findInPage.placeholder')}
-            current={currentMatchIndex}
-            total={matches.length}
-            onNext={goToNextMatch}
-            onPrevious={goToPreviousMatch}
+            current={found?.index ?? 0}
+            total={total}
+            onNext={() => step(1)}
+            onPrevious={() => step(-1)}
             onClose={onClose}
+            inputRef={inputRef}
         />
     );
 }

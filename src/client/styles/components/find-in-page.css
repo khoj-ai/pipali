@@ -109,18 +109,15 @@
     color: var(--color-error);
 }
 
-/* Highlight styles - applied to matched text in the page */
-.find-highlight {
-    background: var(--color-warning-bg);
+/* Find matches, painted over the text without wrapping it (see utils/find-matches.ts) */
+::highlight(page-find) {
+    background-color: var(--color-warning-bg);
     color: var(--color-warning-text);
-    border-radius: 2px;
-    padding: 0 1px;
 }
 
-.find-highlight-active {
-    background: var(--color-warning);
+::highlight(page-find-active) {
+    background-color: var(--color-warning);
     color: white;
-    box-shadow: 0 0 0 2px var(--color-warning);
 }
 
 /* Responsive adjustments */
