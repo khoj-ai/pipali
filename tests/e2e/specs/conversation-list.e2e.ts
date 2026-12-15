@@ -204,4 +204,32 @@ test.describe('Conversation List', () => {
             expect(found[1]!.matchSnippet).toContain(target);
         }
     });
+
+    test('pasting a chat link into the chats search opens that conversation', async ({ page }) => {
+        const chatPage = new ChatPage(page);
+        const target = await seedConversation(page, 'Linked survey', ['hi', 'Answering from the linked conversation.']);
+        await seedConversation(page, 'Another chat', ['hi', 'Hello.']);
+        await chatPage.goto();
+
+        await page.keyboard.press('ControlOrMeta+o');
+        await page.locator('.chat-modal-search input').fill(`pipali://chat/${target}`);
+        await expect(page.locator('.chat-modal-list .conversation-item')).toHaveCount(1);
+        await page.keyboard.press('Enter');
+
+        await expect(page).toHaveURL(new RegExp(`conversationId=${target}`));
+        await expect(page.locator('.message-content:has-text("Answering from the linked conversation.")')).toBeVisible();
+    });
+
+    test('a result highlights where its words were said', async ({ page }) => {
+        const chatPage = new ChatPage(page);
+        const n = Date.now();
+        const [alder, hawthorn] = [`alder${n}`, `hawthorn${n}`];
+        await seedConversation(page, 'Garden', ['hi', `Plant ${alder} beside the ${hawthorn}.`]);
+        await chatPage.goto();
+
+        await page.keyboard.press('ControlOrMeta+o');
+        await page.locator('.chat-modal-search input').fill(`${hawthorn} ${alder}`);
+        const snippet = page.locator('.chat-modal-list .conversation-match-snippet');
+        await expect(snippet.locator('mark')).toHaveText([alder, hawthorn]);
+    });
 });

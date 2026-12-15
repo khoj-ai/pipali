@@ -8,12 +8,19 @@ import { useTheme } from '../../hooks';
 import { BillingAlertBanner } from '../billing';
 import { Logo } from './Logo';
 import { apiFetch } from '../../utils/api';
+import { containsTerm, parseConversationSearch, termsPattern } from '../../../shared/conversation-search';
 
 import { MOD_KEY } from '../../utils/platform';
 import { openInBrowser } from '../../utils/tauri';
 import { useTranslation } from 'react-i18next';
 
 const MAX_VISIBLE_CHATS = 5;
+
+function Highlighted({ text, pattern }: { text: string; pattern: RegExp | undefined }) {
+    if (!pattern) return <>{text}</>;
+    // `pattern` captures its match, so matches land at the odd indices
+    return <>{text.split(pattern).map((part, i) => i % 2 ? <mark key={i}>{part}</mark> : part)}</>;
+}
 
 /**
  * Generate a Gravatar URL from an email address.
@@ -162,10 +169,10 @@ export function Sidebar({
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // Reset selected index when search query changes or modal opens
+    // Reset selected index when the list it points into changes
     useEffect(() => {
         setSelectedIndex(0);
-    }, [searchQuery, showAllChatsModal]);
+    }, [searchQuery, searchResults, showAllChatsModal]);
 
     // Scroll selected item into view
     useEffect(() => {
@@ -235,7 +242,8 @@ export function Sidebar({
                 if (e instanceof DOMException && e.name === 'AbortError') return;
                 console.error('Search failed', e);
             } finally {
-                setIsSearching(false);
+                // A search the next keystroke replaced leaves the spinner to its replacement
+                if (!controller.signal.aborted) setIsSearching(false);
             }
         }, 300);
 
@@ -245,16 +253,17 @@ export function Sidebar({
         };
     }, [searchQuery]);
 
+    const search = parseConversationSearch(searchQuery);
+    const searchPattern = termsPattern(search.terms);
+
     // Filter conversations: use server results when available, else client-side filter
     const filteredConversations = (() => {
-        const trimmed = searchQuery.trim();
-        if (!trimmed) return conversations;
+        if (!searchQuery.trim()) return conversations;
         if (searchResults) return searchResults;
         // Instant client-side filter while waiting for server results
-        return conversations.filter(conv =>
-            conv.title.toLowerCase().includes(trimmed.toLowerCase()) ||
-            conv.preview?.toLowerCase().includes(trimmed.toLowerCase())
-        );
+        return conversations.filter(conv => conv.id === search.conversationId || search.terms.every(term =>
+            containsTerm(conv.title, term) || containsTerm(conv.preview, term)
+        ));
     })();
 
     // Split conversations into visible (first 5) and hidden (rest)
@@ -446,10 +455,13 @@ export function Sidebar({
                         />
                     ) : (
                         <>
-                            <span className="conversation-title">{conv.title}</span>
-                            {/* Match snippet from full-text search */}
+                            <span className="conversation-title">
+                                <Highlighted text={conv.title} pattern={inModal ? searchPattern : undefined} />
+                            </span>
                             {conv.matchSnippet ? (
-                                <span className="conversation-match-snippet">{conv.matchSnippet}</span>
+                                <span className="conversation-match-snippet">
+                                    <Highlighted text={conv.matchSnippet} pattern={searchPattern} />
+                                </span>
                             ) : (isActive || isCompleted || hasPendingConfirmation) && latestReasoning ? (
                                 <span className="conversation-subtitle">
                                     {(() => {

@@ -504,9 +504,18 @@
 .conversation-match-snippet {
     font-size: 11px;
     color: var(--color-text-muted);
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+}
+
+.conversation-item mark {
+    background: var(--color-warning-bg);
+    color: var(--color-warning-text);
+    border-radius: 2px;
 }
 
 .conversation-rename-input {
