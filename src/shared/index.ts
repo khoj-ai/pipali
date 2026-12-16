@@ -74,6 +74,9 @@ export function isAgentAnswer(step: { source: string; tool_calls?: unknown[] } |
     return step?.source === 'agent' && !step.tool_calls?.length;
 }
 
+/** The platform model that picks a model for each new conversation */
+export const PLATFORM_AUTO_MODEL = 'pipali:auto';
+
 /**
  * How much of a routine's earlier runs its next run is given. Every mode keeps the
  * whole conversation on screen; only what the model is sent differs.

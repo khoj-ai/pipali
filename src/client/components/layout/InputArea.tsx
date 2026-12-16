@@ -12,6 +12,7 @@ import { formatFileSize } from '../../utils/formatting';
 import { localImageSrc } from '../../utils/markdown';
 import { getApiBaseUrl } from '../../utils/api';
 import { isTauri } from '../../utils/tauri';
+import { PLATFORM_AUTO_MODEL } from '../../../shared';
 import { useTranslation } from 'react-i18next';
 
 interface InputAreaProps {
@@ -58,6 +59,11 @@ function getFileIcon(fileName: string) {
     if (SPREADSHEET_EXTS.includes(ext)) return <FileSpreadsheet size={20} />;
     if (TEXT_EXTS.includes(ext)) return <FileText size={20} />;
     return <File size={20} />;
+}
+
+/** Auto gets a slot of its own, whatever tier the platform lists it under */
+function modelGroup(model: ChatModelInfo): 'auto' | 'flagship' | 'balanced' | 'lite' | 'other' {
+    return model.name === PLATFORM_AUTO_MODEL ? 'auto' : model.tier ?? 'other';
 }
 
 export function InputArea({
@@ -294,21 +300,18 @@ export function InputArea({
                                             </div>
                                         ) : (
                                             ([
+                                                ['auto', null],
                                                 ['flagship', t('inputArea.tierFlagship')],
                                                 ['balanced', t('inputArea.tierBalanced')],
                                                 ['lite', t('inputArea.tierLite')],
                                                 ['other', t('inputArea.tierOther')],
-                                            ] as const).map(([tierKey, tierLabel]) => {
-                                                const tierModels = models.filter(m =>
-                                                    tierKey === 'other'
-                                                        ? m.tier !== 'flagship' && m.tier !== 'balanced' && m.tier !== 'lite'
-                                                        : m.tier === tierKey
-                                                );
-                                                if (tierModels.length === 0) return null;
+                                            ] as const).map(([groupKey, groupLabel]) => {
+                                                const groupModels = models.filter(m => modelGroup(m) === groupKey);
+                                                if (groupModels.length === 0) return null;
                                                 return (
-                                                    <div key={tierKey} className="model-tier-group">
-                                                        <div className="model-tier-header">{tierLabel}</div>
-                                                        {tierModels.map(model => {
+                                                    <div key={groupKey} className="model-tier-group">
+                                                        {groupLabel && <div className="model-tier-header">{groupLabel}</div>}
+                                                        {groupModels.map(model => {
                                                             const isSelected = selectedModel?.id === model.id;
                                                             return (
                                                                 <button
