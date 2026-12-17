@@ -239,6 +239,13 @@
       "when": 1797370815606,
       "tag": "0033_conversation_search",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797533150511,
+      "tag": "0034_chat_model_platform_key",
+      "breakpoints": true
     }
   ]
 }

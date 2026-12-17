@@ -171,6 +171,8 @@ export const ChatModel = pgTable('chat_model', {
     // Model supports native tool search with deferred tool loading
     supportsToolSearch: boolean('supports_tool_search').default(false).notNull(),
     aiModelApiId: integer('ai_model_api_id').references(() => AiModelApi.id, { onDelete: 'cascade' }),
+    // A platform model's identity, kept when the platform renames it
+    platformKey: text('platform_key'),
     // Token Cost (USD) for Usage Tracking
     inputCostPerMillion: real('input_cost_per_million'),
     outputCostPerMillion: real('output_cost_per_million'),

@@ -390,6 +390,25 @@ export async function getPlatformUserInfo(): Promise<PlatformUserInfo | null> {
 }
 
 /**
+ * Pair each platform model with the synced row it updates: the row with its key, else
+ * one with its name. Keys pair first, so a renamed model keeps its own row. Returns
+ * the paired rows by model index, and the rows no model claimed.
+ */
+export function matchPlatformModels<Row extends { name: string; platformKey: string | null }>(
+    rows: Row[],
+    models: { id: string; key?: string }[],
+): { matches: (Row | undefined)[]; unmatched: Row[] } {
+    const unmatched = [...rows];
+    const claim = (isMatch: (row: Row) => boolean) => {
+        const index = unmatched.findIndex(isMatch);
+        return index >= 0 ? unmatched.splice(index, 1)[0] : undefined;
+    };
+    const matches = models.map(model => model.key === undefined ? undefined : claim(row => row.platformKey === model.key));
+    models.forEach((model, i) => { matches[i] ??= claim(row => row.name === model.id); });
+    return { matches, unmatched };
+}
+
+/**
  * Sync platform models to the app's local database
  * This sets up Pipali Platform as an AI provider and adds available models
  */
@@ -436,8 +455,9 @@ export async function syncPlatformModels(): Promise<void> {
         }
 
         const data = await response.json();
-        const platformModels = (data.models || []) as Array<{
+        const listedModels = (data.models || []) as Array<{
             id: string;
+            key?: string;
             name: string;
             modelType: 'openai' | 'anthropic' | 'google';
             visionEnabled: boolean;
@@ -450,6 +470,8 @@ export async function syncPlatformModels(): Promise<void> {
             costTier: '$' | '$$' | '$$$';
             recommended: boolean;
         }>;
+        // Requests name a model by its id, so entries sharing one are one model here
+        const platformModels = listedModels.filter((model, i) => listedModels.findIndex(m => m.id === model.id) === i);
 
         // Check if Pipali provider already exists
         const [existingProvider] = await db
@@ -496,98 +518,50 @@ export async function syncPlatformModels(): Promise<void> {
             .from(ChatModel)
             .where(eq(ChatModel.aiModelApiId, providerId));
 
-        const existingModelNames = new Set(existingModels.map(m => m.name));
-        const platformModelNames = new Set(platformModels.map(m => m.id));
-
-        // Add new models and update existing ones. The platform returns models
-        // ordered by priority, so the array index is the display order we persist
-        // for a stable, priority-sorted selector.
+        // Add new models and update existing ones in place, so selections of them
+        // survive. The platform returns models ordered by priority, so the array
+        // index is the display order we persist for a stable, priority-sorted selector.
+        const { matches, unmatched } = matchPlatformModels(existingModels, platformModels);
         let addedCount = 0;
         let updatedCount = 0;
         for (const [sortOrder, model] of platformModels.entries()) {
-            const modelType = model.modelType;
-            const visionEnabled = model.visionEnabled;
-            const useResponsesApi = model.useResponsesApi;
-            const supportsToolSearch = model.supportsToolSearch ?? false;
-            const friendlyName = model.name || model.id;
-            const inputCostPerMillion = model.inputCostPerMillion ?? null;
-            const outputCostPerMillion = model.outputCostPerMillion ?? null;
-            const tier = model.tier;
-            const tagline = model.tagline;
-            const costTier = model.costTier;
-            const recommended = model.recommended;
-
-            if (!existingModelNames.has(model.id)) {
-                await db.insert(ChatModel).values({
-                    name: model.id,
-                    friendlyName,
-                    modelType,
-                    visionEnabled,
-                    useResponsesApi,
-                    supportsToolSearch,
-                    inputCostPerMillion,
-                    outputCostPerMillion,
-                    tier,
-                    tagline,
-                    costTier,
-                    recommended,
-                    sortOrder,
-                    aiModelApiId: providerId,
-                });
+            const values = {
+                name: model.id,
+                platformKey: model.key ?? null,
+                friendlyName: model.name || model.id,
+                modelType: model.modelType,
+                visionEnabled: model.visionEnabled,
+                useResponsesApi: model.useResponsesApi,
+                supportsToolSearch: model.supportsToolSearch ?? false,
+                inputCostPerMillion: model.inputCostPerMillion ?? null,
+                outputCostPerMillion: model.outputCostPerMillion ?? null,
+                tier: model.tier,
+                tagline: model.tagline,
+                costTier: model.costTier,
+                recommended: model.recommended,
+                sortOrder,
+            };
+            const existingModel = matches[sortOrder];
+            if (!existingModel) {
+                await db.insert(ChatModel).values({ ...values, aiModelApiId: providerId });
                 addedCount++;
-            } else {
-                // Update existing model with latest platform values
-                const existingModel = existingModels.find(m => m.name === model.id);
-                if (existingModel) {
-                    const hasChanges =
-                        existingModel.friendlyName !== friendlyName ||
-                        existingModel.modelType !== modelType ||
-                        existingModel.visionEnabled !== visionEnabled ||
-                        existingModel.useResponsesApi !== useResponsesApi ||
-                        existingModel.supportsToolSearch !== supportsToolSearch ||
-                        existingModel.inputCostPerMillion !== inputCostPerMillion ||
-                        existingModel.outputCostPerMillion !== outputCostPerMillion ||
-                        existingModel.tier !== tier ||
-                        existingModel.tagline !== tagline ||
-                        existingModel.costTier !== costTier ||
-                        existingModel.recommended !== recommended ||
-                        existingModel.sortOrder !== sortOrder;
-
-                    if (hasChanges) {
-                        await db.update(ChatModel)
-                            .set({
-                                friendlyName,
-                                modelType,
-                                visionEnabled,
-                                useResponsesApi,
-                                supportsToolSearch,
-                                inputCostPerMillion,
-                                outputCostPerMillion,
-                                tier,
-                                tagline,
-                                costTier,
-                                recommended,
-                                sortOrder,
-                                updatedAt: new Date()
-                            })
-                            .where(eq(ChatModel.id, existingModel.id));
-                        updatedCount++;
-                    }
-                }
+            } else if (Object.entries(values).some(([field, value]) => existingModel[field as keyof typeof values] !== value)) {
+                await db.update(ChatModel)
+                    .set({ ...values, updatedAt: new Date() })
+                    .where(eq(ChatModel.id, existingModel.id));
+                updatedCount++;
             }
         }
 
         // Remove models that are no longer available on the platform
         let removedCount = 0;
-        for (const existingModel of existingModels) {
-            if (!platformModelNames.has(existingModel.name)) {
-                // Nullify conversation references so they fall back to user's default model
-                await db.update(Conversation)
-                    .set({ chatModelId: null })
-                    .where(eq(Conversation.chatModelId, existingModel.id));
-                await db.delete(ChatModel).where(eq(ChatModel.id, existingModel.id));
-                removedCount++;
-            }
+        for (const existingModel of unmatched) {
+            // Nullify conversation references so they fall back to user's default model
+            await db.update(Conversation)
+                .set({ chatModelId: null })
+                .where(eq(Conversation.chatModelId, existingModel.id));
+            await db.delete(ChatModel).where(eq(ChatModel.id, existingModel.id));
+            removedCount++;
         }
 
         if (addedCount > 0 || removedCount > 0 || updatedCount > 0) {

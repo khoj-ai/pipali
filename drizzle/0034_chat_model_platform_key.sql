@@ -1,0 +1,1 @@
+ALTER TABLE "chat_model" ADD COLUMN "platform_key" text;
