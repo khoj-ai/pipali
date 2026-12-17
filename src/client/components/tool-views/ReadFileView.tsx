@@ -2,7 +2,7 @@
 // Shows file content with line numbers in a scrollable box
 
 import { FileText, Image } from 'lucide-react';
-import { parseMultimodalContent } from '../../utils/toolStatus';
+import { imageSrc, parseMultimodalContent } from '../../utils/toolStatus';
 
 interface ReadFileViewProps {
     result: string;
@@ -18,14 +18,15 @@ export function ReadFileView({ result, filePath }: ReadFileViewProps) {
 
     if (multimodal) {
         const imageContent = multimodal.find(c => c.type === 'image');
+        const src = imageContent && imageSrc(imageContent);
 
         return (
             <div className="thought-read">
                 <div className="read-file-header"><Image size={12} /> {filename}</div>
-                {imageContent?.data && imageContent.mime_type && (
+                {src && (
                     <div className="read-file-image">
                         <img
-                            src={`data:${imageContent.mime_type};base64,${imageContent.data}`}
+                            src={src}
                             alt={filename}
                         />
                     </div>

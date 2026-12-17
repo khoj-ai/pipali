@@ -1,7 +1,7 @@
 // Generic tool result view for the thoughts section
 // Shows tool output in a scrollable box for tools without specialized views
 
-import { parseMultimodalContent } from '../../utils/toolStatus';
+import { imageSrc, parseMultimodalContent } from '../../utils/toolStatus';
 
 interface ToolResultViewProps {
     result: string;
@@ -16,16 +16,16 @@ export function ToolResultView({ result, toolName }: ToolResultViewProps) {
     const multimodal = parseMultimodalContent(result);
     if (multimodal) {
         const textItems = multimodal.filter(c => c.type === 'text');
-        const imageItems = multimodal.filter(c => c.type === 'image' && c.data && c.mime_type);
+        const imageSrcs = multimodal.filter(c => c.type === 'image').map(imageSrc).filter(src => src !== undefined);
         const textContent = textItems.map(c => c.text).filter(Boolean).join('\n');
 
         return (
             <div className="thought-tool-result">
                 <div className="tool-result-header">{headerText}</div>
-                {imageItems.map((img, idx) => (
+                {imageSrcs.map((src, idx) => (
                     <div key={idx} className="read-file-image">
                         <img
-                            src={`data:${img.mime_type};base64,${img.data}`}
+                            src={src}
                             alt={`${headerText} image`}
                         />
                     </div>
