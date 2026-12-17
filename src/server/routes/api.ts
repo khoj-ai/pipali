@@ -1,6 +1,7 @@
 import os from 'os';
 import path from 'path';
 import { Hono, type Context } from 'hono';
+import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
 import { zValidator, buildOpenApiSpec } from './openapi';
@@ -165,7 +166,7 @@ const historyQuerySchema = z.object({
     view: z.enum(['chat']).optional().describe('chat: only what the chat shows, with images as links to fetch'),
 });
 
-api.get('/chat/:conversationId/history', zValidator('query', historyQuerySchema), async (c) => {
+api.get('/chat/:conversationId/history', zValidator('query', historyQuerySchema), compress(), async (c) => {
     const conversationId = c.req.param('conversationId');
     // validate uuid
     try {
@@ -212,7 +213,7 @@ const conversationsQuerySchema = z.object({
     q: z.string().optional().describe('Words and "quoted phrases" a conversation\'s title or messages all contain, or a conversation id or pipali://chat link'),
 });
 
-api.get('/conversations', zValidator('query', conversationsQuerySchema), async (c) => {
+api.get('/conversations', zValidator('query', conversationsQuerySchema), compress(), async (c) => {
     const [adminUser] = await db.select().from(User).where(eq(User.email, getDefaultUser().email));
     if (!adminUser) {
         return c.json({ error: 'User not found' }, 404);
