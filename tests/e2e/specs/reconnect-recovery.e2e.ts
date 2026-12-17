@@ -8,6 +8,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { ChatPage } from '../helpers/page-objects';
+import { Selectors } from '../helpers/selectors';
 
 type SocketControls = { __dropSocket: () => void; __restoreSocket: () => void };
 
@@ -68,4 +69,39 @@ test('a run that finished while the socket was down appears on reconnect', async
     // No reload and no conversation switch: reconnecting alone has to surface the finished run
     await chatPage.waitForAssistantResponse();
     expect(await chatPage.getLastAssistantMessage()).toContain('Slow analysis completed successfully.');
+});
+
+test('a run interrupted while the socket was down stops showing as running on reconnect', async ({ page }) => {
+    const chatPage = new ChatPage(page);
+    await installSocketControls(page);
+    await chatPage.goto();
+    await chatPage.startNewChat();
+    await chatPage.waitForConnection();
+
+    await chatPage.sendMessage(`run a pausable analysis [e2e-${Date.now()}]`);
+    await chatPage.waitForProcessing();
+    await chatPage.waitForThoughts();
+    const conversationId = await chatPage.waitForConversationId();
+
+    await page.evaluate(() => (window as unknown as SocketControls).__dropSocket());
+
+    // Another client interrupts, so the run this page last saw ends with nobody here to hear it
+    const other = new ChatPage(await page.context().newPage());
+    await other.gotoConversation(conversationId);
+    await other.waitForConnection();
+    await other.sendMessage('run a very slow follow up');
+    // The follow up's own run has started once it, not the queued message, comes last
+    await expect(other.page.locator(Selectors.message).last().locator(Selectors.streamingIndicator)).toBeVisible();
+
+    // Reconnecting re-reads history and observes the follow up's run
+    const historyLoaded = page.waitForResponse(res => res.url().includes(`/api/chat/${conversationId}/history`));
+    const observed = page.waitForEvent('websocket').then(ws =>
+        ws.waitForEvent('framereceived', frame => String(frame.payload).includes('"observe_status"')));
+    await page.evaluate(() => (window as unknown as SocketControls).__restoreSocket());
+    await Promise.all([historyLoaded, observed]);
+    await expect(chatPage.userMessages).toHaveCount(2);
+
+    // Counted once both have rendered: a poll would pass on the moment before the second spinner
+    await page.waitForTimeout(1000);
+    expect(await page.locator(Selectors.streamingIndicator).count()).toBe(1);
 });

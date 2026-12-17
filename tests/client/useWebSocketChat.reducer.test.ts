@@ -397,6 +397,34 @@ test('RUN_STARTED clears the isQueued flag on the matched user message and inser
     expect(next.messages[userIdx + 1]?.stableId).toBe(queuedRunId);
 });
 
+// A soft interrupt or a wake by background work starts the next run, and a client that was
+// away for the previous run's end hears of it live or by observing on reconnect.
+for (const type of ['RUN_STARTED', 'OBSERVE_ACTIVE_RUN'] as const) {
+    test(`${type} ends a previous run whose end the client missed`, () => {
+        const conversationId = 'c1';
+        const missedRun: Message = {
+            id: 'run-1',
+            stableId: 'run-1',
+            role: 'assistant',
+            content: '',
+            isStreaming: true,
+            thoughts: [{ id: 't1', type: 'thought', content: 'thinking...' }],
+        };
+        const state = makeState({
+            conversationId,
+            messages: [missedRun],
+            conversationState: { isProcessing: true, isStopped: false, isCompleted: false, messages: [missedRun] },
+        });
+
+        const next = __test__.chatReducer(state, { type, conversationId, runId: 'run-2', clientMessageId: 'cm-2' });
+
+        const streaming = next.messages.filter(m => m.isStreaming).map(m => m.stableId);
+        expect(streaming).toEqual(['run-2']);
+        // What the missed run showed stays on screen
+        expect(next.messages.find(m => m.stableId === 'run-1')?.thoughts).toHaveLength(1);
+    });
+}
+
 // Cover all reasons: error/disconnect leave the queue unrecoverable, same UX cleanup as user_stop.
 for (const reason of ['user_stop', 'error', 'disconnect'] as const) {
     test(`RUN_STOPPED (${reason}) clears isQueued flags on user messages`, () => {

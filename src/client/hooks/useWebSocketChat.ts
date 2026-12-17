@@ -328,11 +328,11 @@ function settleStreamedThoughts(thoughts: Thought[] | undefined): Thought[] | un
         .map(t => (t.isStreaming ? { ...t, isStreaming: false } : t));
 }
 
-function stopAllStreamingAssistants(messages: Message[]): Message[] {
+function stopAllStreamingAssistants(messages: Message[], exceptRunId?: string): Message[] {
     let changed = false;
     const endedAt = new Date().toISOString();
     const next = messages.map(m => {
-        if (m.role !== 'assistant') return m;
+        if (m.role !== 'assistant' || m.stableId === exceptRunId) return m;
         // Callers may already have cleared isStreaming while settling content,
         // so streamed thoughts are checked independently.
         const thoughts = settleStreamedThoughts(m.thoughts);
@@ -353,6 +353,14 @@ function dropEmptyStreamingPlaceholders(messages: Message[], keepRunId?: string)
         return hasContent || hasThoughts;
     });
     return next.length === messages.length ? messages : next;
+}
+
+/**
+ * A conversation runs one run at a time, so any other run still streaming when one starts
+ * is one whose end this client missed, such as while its connection was down.
+ */
+function endOtherRuns(messages: Message[], runId: string): Message[] {
+    return stopAllStreamingAssistants(dropEmptyStreamingPlaceholders(messages, runId), runId);
 }
 
 function appendRunErrorMessage(messages: Message[], runId: string, error: string, refusal?: RefusalInfo): Message[] {
@@ -692,19 +700,20 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 }
             }
 
+            messages = endOtherRuns(messages, runId);
             conversationStates.set(conversationId, {
                 isProcessing: true,
                 isStopped: false,
                 isCompleted: false,
                 latestReasoning: existing?.latestReasoning,
-                messages: dropEmptyStreamingPlaceholders(messages, runId),
+                messages,
             });
 
             return {
                 ...state,
                 runStatus: isCurrentConversation ? 'running' : state.runStatus,
                 currentRunId: isCurrentConversation ? runId : state.currentRunId,
-                messages: isCurrentConversation ? dropEmptyStreamingPlaceholders(messages, runId) : state.messages,
+                messages: isCurrentConversation ? messages : state.messages,
                 conversationStates,
             };
         }
@@ -1458,6 +1467,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                     updatedMessages = [...baseMessages, assistant];
                 }
             }
+            if (runId) updatedMessages = endOtherRuns(updatedMessages, runId);
 
             const prevMessages = existing?.messages || (isCurrentConversation ? state.messages : []);
             const didChangeMessages = updatedMessages !== prevMessages;
