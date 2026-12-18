@@ -18,7 +18,6 @@ export interface ConversationListRow {
     preview: string | null;
     /** The title the list shows: the stored one, else the opening message's preview */
     shown_title: string;
-    reasoning: string | null;
     match_message?: string | null;
 }
 
@@ -51,29 +50,14 @@ function listColumns(where: SQL, joins: SQL = sql``) {
         WHERE ${where}`;
 }
 
-const reasoningLookup = sql`
-    LEFT JOIN LATERAL (
-        SELECT s.step->>'reasoning_content' AS reasoning
-        FROM conversation_step s
-        WHERE s.conversation_id = l.id
-          AND s.source = 'agent'
-          AND s.step->>'reasoning_content' <> ''
-        ORDER BY s.step_id DESC
-        LIMIT 1
-    ) reasoning ON true`;
-
 /**
- * One row per conversation, with the preview and reasoning line the sidebar shows, newest
- * first or ranked by `search`. The preview and reasoning are each a single step, found through
- * the primary key on (conversation_id, step_id) rather than by reading the conversation's steps.
+ * One row per conversation, with the preview the sidebar shows, newest first or ranked by
+ * `search`. The preview is a single step, found through the primary key on
+ * (conversation_id, step_id) rather than by reading the conversation's steps.
  */
 export function conversationListQuery(userId: number, search?: ConversationSearch): SQL {
     if (!search) {
-        return sql`
-            WITH l AS (${listColumns(sql`c.user_id = ${userId}`)})
-            SELECT l.*, reasoning.reasoning
-            FROM l ${reasoningLookup}
-            ORDER BY l.updated_at DESC`;
+        return sql`${listColumns(sql`c.user_id = ${userId}`)} ORDER BY c.updated_at DESC`;
     }
 
     const patterns = search.terms.map(likePattern);
@@ -114,11 +98,10 @@ export function conversationListQuery(userId: number, search?: ConversationSearc
             WHERE score > 0
             ORDER BY h.conversation_id, score DESC, h.step_id ASC
         )
-        SELECT l.*, reasoning.reasoning, m.message AS match_message
+        SELECT l.*, m.message AS match_message
         FROM l
         LEFT JOIN best b ON b.conversation_id = l.id
         LEFT JOIN conversation_search m ON m.conversation_id = b.conversation_id AND m.step_id = b.step_id
-        ${reasoningLookup}
         -- The named conversation, then every term in the shown title, then the title and one
         -- message between them, then terms spread across the conversation
         ORDER BY

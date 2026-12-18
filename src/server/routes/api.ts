@@ -199,11 +199,8 @@ api.get('/conversations', zValidator('query', conversationsQuerySchema), async (
     if (!rows) return c.body(null, 204);
 
     const result = rows.map(conv => {
-        // A running conversation reports its own reasoning; a settled one is read back
-        // from the last step that recorded any.
+        // Only a running conversation shows its reasoning, and it holds that in memory
         const sessionStatus = getActiveStatus(conv.id);
-        const latestReasoning = sessionStatus?.latestReasoning
-            ?? conv.reasoning?.split('\n')[0]?.replace(/^\*\*|\*\*$/g, '').slice(0, 80);
         const { title, preview, matchSnippet } = shownConversation(conv, search);
 
         return {
@@ -217,7 +214,7 @@ api.get('/conversations', zValidator('query', conversationsQuerySchema), async (
             isAutomation: !!conv.automation_id,
             parentConversationId: conv.parent_conversation_id,
             isPinned: conv.is_pinned,
-            latestReasoning,
+            latestReasoning: sessionStatus?.latestReasoning,
             ...(matchSnippet !== undefined && { matchSnippet }),
         };
     });
