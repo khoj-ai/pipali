@@ -93,3 +93,32 @@ export async function runMaintenanceMigrations() {
         }
     }
 }
+
+/**
+ * Gather the query planner's statistics for each table that has none or has grown by a tenth
+ * since they were gathered, the point at which Postgres's autovacuum would. PGlite runs no
+ * autovacuum, so without this the planner guesses at table sizes and value spreads.
+ */
+export async function refreshPlannerStatistics() {
+    try {
+        const { rows } = await db.execute<{ name: string }>(sql`
+            SELECT c.relname AS name
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            CROSS JOIN LATERAL (SELECT pg_relation_size(c.oid) / current_setting('block_size')::int AS pages) size
+            WHERE n.nspname = 'public' AND c.relkind = 'r'
+              -- Plans over a few pages come out the same with or without statistics
+              AND size.pages > 8
+              AND (size.pages > c.relpages * 1.1
+                   OR NOT EXISTS (SELECT 1 FROM pg_statistic s WHERE s.starelid = c.oid))
+        `);
+        if (rows.length === 0) return;
+
+        const tables = rows.map(row => row.name);
+        const started = performance.now();
+        await db.execute(sql`ANALYZE ${sql.join(tables.map(table => sql.identifier(table)), sql`, `)}`);
+        log.info({ tables, ms: Math.round(performance.now() - started) }, 'Refreshed planner statistics');
+    } catch (error) {
+        log.warn({ err: error }, 'Refreshing planner statistics failed; queries keep their current plans.');
+    }
+}
