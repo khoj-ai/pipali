@@ -22,11 +22,15 @@ export function announceSettingsToken(): void {
     }
 }
 
-/** Whether a request presents the settings token. */
-export function hasSettingsToken(req: Request): boolean {
-    const presented = Buffer.from(req.headers.get(SETTINGS_TOKEN_HEADER) ?? '');
+export function isSettingsToken(value: string | null | undefined): boolean {
+    const presented = Buffer.from(value ?? '');
     const expected = Buffer.from(settingsToken);
     return presented.length === expected.length && timingSafeEqual(presented, expected);
+}
+
+/** Whether a request presents the settings token. */
+export function hasSettingsToken(req: Request): boolean {
+    return isSettingsToken(req.headers.get(SETTINGS_TOKEN_HEADER));
 }
 
 /** The token, for tests that stand in for the desktop app. */

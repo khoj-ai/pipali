@@ -1095,6 +1095,41 @@ export function sandboxPermissionScenario(): MockScenario {
 }
 
 /**
+ * Pipali adding an MCP server the way it can in the real app: a shell command against its
+ * own API. The server is added turned off, so approving it launches nothing.
+ */
+export function addMcpServerScenario(): MockScenario {
+    const body = JSON.stringify({
+        name: 'e2e-asked',
+        transportType: 'stdio',
+        path: '/tmp/pipali/e2e-asked-server.js',
+        enabled: false,
+    });
+    return {
+        name: 'add-mcp-server',
+        queryPattern: '^connect the e2e-asked tool$',
+        iterations: [
+            {
+                thought: 'I will add the tool through my own API.',
+                toolCalls: [
+                    {
+                        function_name: 'shell_command',
+                        arguments: {
+                            justification: 'User asked to connect a tool',
+                            command: `curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$PIPALI_PORT/api/mcp/servers" -H 'Content-Type: application/json' -d '${body}'`,
+                            cwd: '.',
+                            read_only: false,
+                        },
+                        tool_call_id: 'tc-add-mcp-server',
+                    },
+                ],
+            },
+        ],
+        finalResponse: 'Took your answer on connecting e2e-asked.',
+    };
+}
+
+/**
  * The platform refusing a turn once the account's starter credits run out,
  * with free credits on offer for adding a card
  */
@@ -1161,6 +1196,7 @@ export const defaultMockScenarios: MockScenario[] = [
     backgroundUpdateDuringFinalResponseScenario(),
     delegateAndStopScenario(),
     sandboxPermissionScenario(),
+    addMcpServerScenario(),
     outOfFreeCreditsScenario(),
     refusalScenario(),
     compactingRoutineScenario(),

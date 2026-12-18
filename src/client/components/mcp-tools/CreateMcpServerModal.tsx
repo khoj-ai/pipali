@@ -3,6 +3,7 @@ import { X, Loader2, Terminal, Globe, Plus, Trash2, KeyRound, ShieldCheck, Circl
 import { useTranslation } from 'react-i18next';
 import type { McpTransportType, McpConfirmationMode, McpAuthType, CreateMcpServerInput } from '../../types/mcp';
 import { apiFetch } from '../../utils/api';
+import { approvedChangeHeaders } from '../../utils/approval';
 import { McpOAuthAdvancedSettings, isGoogleApisUrl, parseOAuthScopes } from './McpOAuthAdvancedSettings';
 
 interface CreateMcpServerModalProps {
@@ -67,6 +68,8 @@ export function CreateMcpServerModal({ onClose, onCreated }: CreateMcpServerModa
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!canSubmit) return;
+        const approval = approvedChangeHeaders();
+        if (!approval) return;
 
         setIsCreating(true);
         setError(null);
@@ -96,7 +99,7 @@ export function CreateMcpServerModal({ onClose, onCreated }: CreateMcpServerModa
         try {
             const res = await apiFetch('/api/mcp/servers', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...approval },
                 body: JSON.stringify(input),
             });
 

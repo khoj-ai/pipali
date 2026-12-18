@@ -3,7 +3,7 @@
  * file tools ask by.
  */
 
-import { test, expect, describe } from 'bun:test';
+import { test, expect, describe, afterEach } from 'bun:test';
 import os from 'os';
 import path from 'path';
 import { SandboxManager, VENDORED_SRT_WIN_EXE } from '@anthropic-ai/sandbox-runtime';
@@ -23,6 +23,7 @@ import {
     SANDBOX_TEMP_DIR,
     type PathStyle,
 } from '../../../src/server/sandbox';
+import { getSensitivePathReason, isSensitivePath } from '../../../src/server/security';
 
 const WINDOWS: PathStyle = { path: path.win32, home: 'C:\\Users\\alice', caseInsensitive: true };
 const LINUX: PathStyle = { path: path.posix, home: '/home/alice', caseInsensitive: false };
@@ -40,6 +41,47 @@ describe('default policy', () => {
         }
         // sandbox-runtime rejects a bare wildcard domain
         expect(config.allowedDomains).not.toContain('*');
+    });
+});
+
+describe("Pipali's database", () => {
+    const previousDb = process.env.POSTGRES_DB;
+    const pipaliFile = path.join(os.homedir(), '.pipali', 'skills', 'notes', 'SKILL.md');
+
+    afterEach(async () => {
+        process.env.POSTGRES_DB = previousDb;
+        await initializeSandboxWithConfig({ ...getDefaultConfig(), enabled: false });
+    });
+
+    test('is protected where the app keeps it on each platform, and where this server keeps it', async () => {
+        const moved = path.join(os.tmpdir(), 'pipali-moved-data', 'db');
+        process.env.POSTGRES_DB = moved;
+        for (const platform of ['darwin', 'linux', 'win32'] as const) {
+            expect(getDefaultConfig(platform).deniedReadPaths).toEqual(expect.arrayContaining([
+                '~/Library/Application Support/pipali/db', '~/.local/share/pipali/db', '~/AppData/Roaming/pipali/db', moved,
+            ]));
+        }
+
+        await initializeSandboxWithConfig({ ...getDefaultConfig(), enabled: false });
+        const dbFile = path.join(moved, 'base', '1', '1259');
+        expect(isPathDeniedForRead(dbFile)).toBe(true);
+        expect(isSensitivePath(dbFile)).toBe(true);
+        expect(getSensitivePathReason(dbFile)).toContain("Pipali's database");
+        expect(isSensitivePath('~/Library/Application Support/pipali/db/PG_VERSION')).toBe(true);
+        expect(isPathDeniedForRead(pipaliFile)).toBe(false);
+        expect(isPathWithinAllowedWrite(pipaliFile)).toBe(true);
+    });
+
+    test('moved over a folder commands write to, is left readable rather than cut that folder off', async () => {
+        for (const dir of [os.homedir(), path.join(os.homedir(), '.pipali')]) {
+            process.env.POSTGRES_DB = dir;
+            expect(getDefaultConfig().deniedReadPaths).not.toContain(dir);
+            await initializeSandboxWithConfig({ ...getDefaultConfig(), enabled: false });
+            expect(isPathDeniedForRead(pipaliFile)).toBe(false);
+        }
+
+        process.env.POSTGRES_DB = 'memory://';
+        expect(getDefaultConfig().deniedReadPaths.filter(p => p.includes('memory'))).toEqual([]);
     });
 });
 

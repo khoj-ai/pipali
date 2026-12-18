@@ -99,10 +99,8 @@ export async function writeFile(
         const skipConfirmation = isPathWithinAllowedWrite(absolutePath) && isPathWithinAllowedWrite(target);
         const shownPath = target === path.resolve(absolutePath) ? file_path : target;
 
-        // Request user confirmation if:
-        // 1. Path is NOT within allowed write directories, AND
-        // 2. Confirmation context is provided
-        if (!skipConfirmation && options?.confirmationContext) {
+        // A write outside the allowed write directories is asked about
+        if (!skipConfirmation) {
             const lineCount = contentToWrite.split('\n').length;
             const byteSize = Buffer.byteLength(contentToWrite, 'utf-8');
             const action = exists ? 'overwrite' : 'create';
@@ -110,7 +108,7 @@ export async function writeFile(
             const confirmResult = await requestOperationConfirmation(
                 'write_file',
                 shownPath,
-                options.confirmationContext,
+                options?.confirmationContext,
                 {
                     toolName: 'write_file',
                     toolArgs: { file_path, content: `[${lineCount} lines, ${byteSize} bytes]` },

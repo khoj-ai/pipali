@@ -8,6 +8,9 @@ interface McpOAuthAdvancedSettingsProps {
     onOAuthClientIdChange: (value: string) => void;
     oauthClientSecret: string;
     onOAuthClientSecretChange: (value: string) => void;
+    /** A secret is saved, so an empty field keeps it */
+    oauthClientSecretSaved?: boolean;
+    onOAuthClientSecretRemove?: () => void;
     oauthScopesText: string;
     onOAuthScopesTextChange: (value: string) => void;
 }
@@ -32,6 +35,8 @@ export function McpOAuthAdvancedSettings({
     onOAuthClientIdChange,
     oauthClientSecret,
     onOAuthClientSecretChange,
+    oauthClientSecretSaved,
+    onOAuthClientSecretRemove,
     oauthScopesText,
     onOAuthScopesTextChange,
 }: McpOAuthAdvancedSettingsProps) {
@@ -65,8 +70,13 @@ export function McpOAuthAdvancedSettings({
                             type="password"
                             value={oauthClientSecret}
                             onChange={(e) => onOAuthClientSecretChange(e.target.value)}
-                            placeholder={t('mcpTools.oauthClientSecretPlaceholder')}
+                            placeholder={t(oauthClientSecretSaved ? 'mcpTools.savedSecretPlaceholder' : 'mcpTools.oauthClientSecretPlaceholder')}
                         />
+                        {oauthClientSecretSaved && onOAuthClientSecretRemove && (
+                            <button type="button" className="btn-text" onClick={onOAuthClientSecretRemove}>
+                                {t('mcpTools.removeSavedSecret')}
+                            </button>
+                        )}
                     </div>
 
                     <div className="form-group">

@@ -494,3 +494,13 @@ export const PushSubscription = pgTable('push_subscription', {
     lastNotifiedAt: timestamp('last_notified_at'),
     ...dbBaseModel,
 });
+
+// A browser the user let answer Pipali's questions. Only a hash of its token is kept, so
+// reading this table yields nothing that answers.
+export const Approver = pgTable('approver', {
+    id: serial('id').primaryKey(),
+    tokenHash: text('token_hash').notNull().unique(),
+    // Shown in Settings so a browser can be recognised and removed.
+    label: text('label').notNull(),
+    ...dbBaseModel,
+});

@@ -15,11 +15,11 @@ import automations from './automations';
 import mcp from './mcp';
 import auth from './auth';
 import push from './push';
+import approvers from './approvers';
 import files from './files';
 
 import { getDefaultUser } from '../utils';
 import { atifConversationService } from '../processor/conversation/atif/atif.service';
-import { runResearchToCompletion } from '../processor/research-runner';
 import { getActiveStatus } from '../sessions';
 import { transcribeAudio, synthesizeSpeech, summarizeForSpeech, VoiceUnavailableError } from '../voice';
 import { PlatformAuthError } from '../http/platform-fetch';
@@ -33,7 +33,8 @@ import { syncPlatformModels, syncPlatformWebTools } from '../auth';
 import { createChildLogger } from '../logger';
 import { IS_COMPILED_BINARY, EMBEDDED_CHANGELOG } from '../embedded-assets';
 import { getBus } from '../events/conversation-event-bus';
-import { stopConversationRun } from '../events/conversation-runs';
+import { startConversationRun, stopConversationRun } from '../events/conversation-runs';
+import type { RunCompleteMessage, RunStoppedMessage } from './ws/message-types';
 import { getServer } from '../server-instance';
 import {
     getSandboxConfig,
@@ -47,7 +48,8 @@ import {
     setUpWindowsSandbox,
 } from '../sandbox';
 import { confirmSandboxChange } from '../sandbox/permission-change';
-import { SETTINGS_TOKEN_HEADER } from '../../shared';
+import { UNAPPLIED_CHANGE_STATUS } from '../events/own-change';
+import { APPROVAL_TOKEN_HEADER, SETTINGS_TOKEN_HEADER } from '../../shared';
 
 const log = createChildLogger({ component: 'api' });
 
@@ -61,7 +63,7 @@ api.use('*', cors({
         return isAllowedOrigin(origin, c.req.header('Host')) ? origin : null;
     },
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization', SETTINGS_TOKEN_HEADER],
+    allowHeaders: ['Content-Type', 'Authorization', SETTINGS_TOKEN_HEADER, APPROVAL_TOKEN_HEADER],
     credentials: true,
 }));
 
@@ -115,73 +117,46 @@ const schema = z.object({
     conversationId: z.uuid().optional(),
 });
 
+/**
+ * Send a message and wait for the reply, for scripts with no socket to watch a run on.
+ *
+ * The run goes through the conversation's bus like every other, so what needs the user's
+ * approval is put to them in the app.
+ */
 api.post('/chat', zValidator('json', schema), async (c) => {
     const { message, conversationId } = c.req.valid('json');
 
-    log.info(`\n${'='.repeat(60)}`);
-    log.info(`💬 New message received`);
-    log.info(`Query: "${message.slice(0, 100)}${message.length > 100 ? '...' : ''}"`);
-    log.info(`Conversation: ${conversationId || 'new'}`);
-
-    // Get the user
     const [user] = await db.select().from(User).where(eq(User.email, getDefaultUser().email));
-    if (!user) {
-        log.error(`❌ User not found: ${getDefaultUser().email}`);
-        return c.json({ error: 'User not found' }, 404);
-    }
-    log.info(`User: ${user.email} (id: ${user.id})`);
+    if (!user) return c.json({ error: 'User not found' }, 404);
 
-    // Get the user's selected model
-    const chatModelWithApi = await getDefaultChatModel(user);
-    if (chatModelWithApi) {
-        log.info(`🤖 Model: ${chatModelWithApi.chatModel.name} (${chatModelWithApi.chatModel.modelType})`);
-        log.info(`Provider: ${chatModelWithApi.aiModelApi?.name || 'Unknown'}`);
-    } else {
-        log.warn(`⚠️ No chat model configured`);
+    if (!await getDefaultChatModel(user)) {
         return c.json({ error: 'No chat model configured. Please configure an AI provider.' }, 500);
     }
 
-    // Get or create conversation BEFORE starting research
-    let conversation;
     if (conversationId) {
-        const results = await db.select().from(Conversation).where(eq(Conversation.id, conversationId));
-        conversation = results[0];
-    } else {
-        // Create new conversation at the start
-        const modelName = chatModelWithApi?.chatModel.name || 'unknown';
-        conversation = await atifConversationService.createConversation(
-            user,
-            'pipali-agent',
-            '1.0.0',
-            modelName
-        );
+        const [conversation] = await db.select().from(Conversation).where(eq(Conversation.id, conversationId));
+        if (!conversation) return c.json({ error: 'Conversation not found' }, 404);
     }
 
-    // Ensure conversation was created
-    if (!conversation) {
-        return c.json({ error: 'Failed to create or find conversation' }, 500);
+    const run = await startConversationRun({ user, message, conversationId });
+    if (run.queued) return c.json({ conversationId: run.conversationId, queued: true }, 202);
+
+    const bus = getBus(run.conversationId);
+    if (!bus) return c.json({ error: 'The run ended before it could be followed', conversationId: run.conversationId }, 500);
+
+    waitOnUser(c);
+    const ended = await new Promise<RunCompleteMessage | RunStoppedMessage>(resolve => {
+        const unsubscribe = bus.subscribe(event => {
+            if (event.type !== 'run_complete' && event.type !== 'run_stopped') return;
+            unsubscribe();
+            resolve(event);
+        });
+    });
+
+    if (ended.type === 'run_stopped') {
+        return c.json({ error: ended.error ?? `The run stopped: ${ended.reason}`, conversationId: run.conversationId }, 500);
     }
-
-    // Run research using shared runner
-    log.info(`🔬 Starting research...`);
-
-    const result = await runResearchToCompletion({
-        conversationId: conversation.id,
-        user,
-        userMessage: message,
-    });
-
-    log.info(`✅ Research complete`);
-    log.info(`Iterations: ${result.iterationCount}`);
-    log.info(`Response length: ${result.response.length} chars`);
-    log.info(`Conversation ID: ${conversation.id}`);
-    log.info(`${'='.repeat(60)}\n`);
-
-    return c.json({
-        response: result.response,
-        conversationId: conversation.id,
-        iterations: result.iterationCount
-    });
+    return c.json({ response: ended.data.response, conversationId: run.conversationId });
 });
 
 api.get('/chat/:conversationId/history', async (c) => {
@@ -1013,14 +988,6 @@ const sandboxSettingsSchema = z.object({
     allowLocalBinding: z.boolean().optional(),
 });
 
-/** What a change the user did not approve answers with. */
-const UNAPPLIED_CHANGE_STATUS = {
-    declined: 403,
-    unanswered: 408,
-    unreachable: 409,
-    outdated: 409,
-} as const;
-
 api.put('/user/sandbox', zValidator('json', sandboxSettingsSchema), async (c) => {
     try {
         const body = c.req.valid('json');
@@ -1200,6 +1167,9 @@ api.route('/auth', auth);
 
 // Mount the Web Push router
 api.route('/push', push);
+
+// Mount the browsers approved to answer for the user
+api.route('/approvers', approvers);
 
 // Local files: inline images and viewer content
 api.route('/files', files);

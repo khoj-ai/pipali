@@ -219,11 +219,11 @@ export async function shellCommand(
 
     // Request user confirmation if using direct mode (not sandboxed)
     // When using sandbox, security is enforced by the OS - skip confirmation
-    if (!useSandbox && options?.confirmationContext) {
+    if (!useSandbox) {
         const confirmResult = await requestOperationConfirmation(
             'execute_command',
             workingDir,
-            options.confirmationContext,
+            options?.confirmationContext,
             {
                 toolName: 'shell_command',
                 toolArgs: {

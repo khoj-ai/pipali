@@ -2,9 +2,24 @@ import { useState, useEffect, useRef } from 'react';
 import { X, Loader2, Trash2, Save, Play, Terminal, Globe, Plus, AlertCircle, CheckCircle, KeyRound, ShieldCheck, CircleSlash } from 'lucide-react';
 import type { McpServerInfo, McpTransportType, McpConfirmationMode, McpAuthType, McpToolInfo, UpdateMcpServerInput } from '../../types/mcp';
 import { apiFetch } from '../../utils/api';
+import { approvedChangeHeaders } from '../../utils/approval';
 import { countEnabledTools, isToolEnabled, selectOnly, toggleTool } from '../../utils/mcp-tools';
 import { useTranslation } from 'react-i18next';
 import { McpOAuthAdvancedSettings, isGoogleApisUrl, parseOAuthScopes } from './McpOAuthAdvancedSettings';
+
+type EnvVar = { key: string; value: string; saved: boolean };
+
+/** A saved secret's field starts empty: typed text replaces it, and an empty one keeps it */
+const secretUpdate = (value: string, saved: boolean) => value || (saved ? undefined : null);
+
+/** The env to send, where null keeps a variable's saved value */
+function envUpdate(envVars: EnvVar[]): Record<string, string | null> {
+    const env: Record<string, string | null> = {};
+    for (const { key, value, saved } of envVars) {
+        if (key.trim()) env[key.trim()] = saved && !value ? null : value;
+    }
+    return env;
+}
 
 interface McpServerDetailModalProps {
     server: McpServerInfo;
@@ -16,18 +31,17 @@ interface McpServerDetailModalProps {
 export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: McpServerDetailModalProps) {
     const [description, setDescription] = useState(server.description || '');
     const [transportType, setTransportType] = useState<McpTransportType>(server.transportType);
-    const [authType, setAuthType] = useState<McpAuthType>(server.authType ?? (server.apiKey ? 'bearer' : 'none'));
+    const [authType, setAuthType] = useState<McpAuthType>(server.authType ?? (server.hasApiKey ? 'bearer' : 'none'));
     const [path, setPath] = useState(server.path);
-    const [apiKey, setApiKey] = useState(server.apiKey || '');
+    const [apiKey, setApiKey] = useState('');
     const [oauthClientId, setOAuthClientId] = useState(server.oauthClientId || '');
-    const [oauthClientSecret, setOAuthClientSecret] = useState(server.oauthClientSecret || '');
+    const [oauthClientSecret, setOAuthClientSecret] = useState('');
+    const [oauthClientSecretSaved, setOAuthClientSecretSaved] = useState(server.hasOAuthClientSecret);
     const [oauthScopesText, setOAuthScopesText] = useState((server.oauthScopes || []).join('\n'));
     const [isAdvancedOpen, setIsAdvancedOpen] = useState(() => isGoogleApisUrl(server.path));
     const [confirmationMode, setConfirmationMode] = useState<McpConfirmationMode>(server.confirmationMode);
-    const [envVars, setEnvVars] = useState<Array<{ key: string; value: string }>>(() => {
-        if (!server.env) return [];
-        return Object.entries(server.env).map(([key, value]) => ({ key, value }));
-    });
+    const [envVars, setEnvVars] = useState<EnvVar[]>(() =>
+        Object.keys(server.env ?? {}).map(key => ({ key, value: '', saved: true })));
     const [enabledToolsSet, setEnabledToolsSet] = useState<Set<string>>(() => {
         return new Set(server.enabledTools || []);
     });
@@ -50,23 +64,20 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
     const hasChanges = (() => {
         if (description !== (server.description || '')) return true;
         if (transportType !== server.transportType) return true;
-        if (authType !== (server.authType ?? (server.apiKey ? 'bearer' : 'none'))) return true;
+        if (authType !== (server.authType ?? (server.hasApiKey ? 'bearer' : 'none'))) return true;
         if (path !== server.path) return true;
-        if (authType === 'bearer' && apiKey !== (server.apiKey || '')) return true;
+        if (authType === 'bearer' && apiKey) return true;
         if (oauthClientId !== (server.oauthClientId || '')) return true;
-        if (oauthClientSecret !== (server.oauthClientSecret || '')) return true;
+        if (oauthClientSecret || oauthClientSecretSaved !== server.hasOAuthClientSecret) return true;
         if (parseOAuthScopes(oauthScopesText).join('\n') !== (server.oauthScopes || []).join('\n')) return true;
         if (confirmationMode !== server.confirmationMode) return true;
 
-        // Check env vars
-        const currentEnv: Record<string, string> = {};
-        for (const { key, value } of envVars) {
-            if (key.trim()) currentEnv[key.trim()] = value;
-        }
+        // Env vars change when one is added, removed, renamed or given a new value
+        const currentEnv = envUpdate(envVars);
         const serverEnv = server.env || {};
         if (Object.keys(currentEnv).length !== Object.keys(serverEnv).length) return true;
         for (const [key, value] of Object.entries(currentEnv)) {
-            if (serverEnv[key] !== value) return true;
+            if (value !== null || !(key in serverEnv)) return true;
         }
 
         // Check enabled tools
@@ -108,7 +119,7 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
     }, [server.authType, server.oauthStatus, t]);
 
     const handleAddEnvVar = () => {
-        setEnvVars([...envVars, { key: '', value: '' }]);
+        setEnvVars([...envVars, { key: '', value: '', saved: false }]);
     };
 
     const handleRemoveEnvVar = (index: number) => {
@@ -120,6 +131,8 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
         const envVar = newEnvVars[index];
         if (envVar) {
             envVar[field] = value;
+            // A saved value belongs to its name, so a renamed variable needs a value of its own
+            if (field === 'key') envVar.saved = false;
             setEnvVars(newEnvVars);
         }
     };
@@ -129,25 +142,22 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
 
     const handleSave = async () => {
         if (!hasChanges) return;
+        const approval = approvedChangeHeaders();
+        if (!approval) return;
 
         setIsSaving(true);
         setError(null);
-
-        const env: Record<string, string> = {};
-        for (const { key, value } of envVars) {
-            if (key.trim()) env[key.trim()] = value;
-        }
 
         const input: UpdateMcpServerInput = {
             description: description || undefined,
             transportType,
             path,
             authType: transportType === 'http' ? authType : 'none',
-            apiKey: transportType === 'http' && authType === 'bearer' ? apiKey || undefined : undefined,
+            apiKey: transportType === 'http' && authType === 'bearer' ? secretUpdate(apiKey, server.hasApiKey) : undefined,
             oauthClientId: transportType === 'http' ? oauthClientId : undefined,
-            oauthClientSecret: transportType === 'http' ? oauthClientSecret : undefined,
+            oauthClientSecret: transportType === 'http' ? secretUpdate(oauthClientSecret, oauthClientSecretSaved) : undefined,
             oauthScopes: transportType === 'http' ? parseOAuthScopes(oauthScopesText) : undefined,
-            env: Object.keys(env).length > 0 ? env : undefined,
+            env: envUpdate(envVars),
             confirmationMode,
             enabledTools: Array.from(enabledToolsSet),
         };
@@ -155,7 +165,7 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
         try {
             const res = await apiFetch(`/api/mcp/servers/${server.id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...approval },
                 body: JSON.stringify(input),
             });
 
@@ -382,7 +392,7 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
                                             type="password"
                                             value={apiKey}
                                             onChange={(e) => setApiKey(e.target.value)}
-                                            placeholder={t('mcpTools.apiKeyPlaceholder')}
+                                            placeholder={t(server.hasApiKey ? 'mcpTools.savedSecretPlaceholder' : 'mcpTools.apiKeyPlaceholder')}
                                         />
                                     </div>
                                 )}
@@ -394,6 +404,11 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
                                     onOAuthClientIdChange={setOAuthClientId}
                                     oauthClientSecret={oauthClientSecret}
                                     onOAuthClientSecretChange={setOAuthClientSecret}
+                                    oauthClientSecretSaved={oauthClientSecretSaved}
+                                    onOAuthClientSecretRemove={() => {
+                                        setOAuthClientSecret('');
+                                        setOAuthClientSecretSaved(false);
+                                    }}
                                     oauthScopesText={oauthScopesText}
                                     onOAuthScopesTextChange={setOAuthScopesText}
                                 />
@@ -445,7 +460,7 @@ export function McpServerDetailModal({ server, onClose, onUpdated, onDeleted }: 
                                                 type="text"
                                                 value={envVar.value}
                                                 onChange={(e) => handleEnvVarChange(index, 'value', e.target.value)}
-                                                placeholder={t('mcpTools.envValuePlaceholder')}
+                                                placeholder={t(envVar.saved ? 'mcpTools.savedSecretPlaceholder' : 'mcpTools.envValuePlaceholder')}
                                                 className="env-var-value"
                                             />
                                             <button

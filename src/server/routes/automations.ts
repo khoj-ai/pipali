@@ -23,6 +23,7 @@ import {
     type TriggerConfig,
     type TriggerEventData,
 } from '../automation';
+import { requestMayApprove } from '../security/approvers';
 import { createChildLogger } from '../logger';
 import { MAX_ROUTINE_HISTORY_RUNS, ROUTINE_HISTORY_MODES } from '../../shared';
 
@@ -115,6 +116,10 @@ automations.get('/confirmations/pending', async (c) => {
 
 // Respond to a pending confirmation
 automations.post('/confirmations/:id/respond', zValidator('json', confirmationResponseSchema), async (c) => {
+    if (!await requestMayApprove(c.req.raw)) {
+        return c.json({ error: 'This client is not approved to answer for the user' }, 403);
+    }
+
     const id = c.req.param('id');
     try {
         z.uuid().parse(id);

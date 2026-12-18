@@ -15,6 +15,7 @@ import {
 } from '../../src/server/processor/confirmation';
 import { createRunHandle, getOrCreateBus, removeBus, type ConversationEvent } from '../../src/server/events/conversation-event-bus';
 import { createConfirmationCallback, handleConfirmationResponse } from '../../src/server/routes/ws/confirmation-manager';
+import { approvingContext } from './confirmation-context';
 
 describe('isShellFindCommand', () => {
     test('detects find as standalone command or after chain operators', () => {
@@ -79,7 +80,7 @@ describe.skipIf(process.platform === 'win32')('shell command timeouts', () => {
             read_only: false,
             execution_mode: 'direct',
             timeout,
-        });
+        }, { confirmationContext: approvingContext() });
         return { output: compiled, elapsedMs: Date.now() - startedAt };
     }
 

@@ -8,6 +8,8 @@ import { test, expect } from '@playwright/test';
 import { ChatPage, HomePage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
 import { stopAllActiveRunsFromHome } from '../helpers/cleanup';
+import { readApprovalToken } from '../fixtures/storage-state';
+import { APPROVAL_TOKEN_HEADER } from '../../../src/shared';
 
 test.describe('Confirmation Dialogs', () => {
     let chatPage: ChatPage;
@@ -214,5 +216,81 @@ test.describe('Confirmation Dialogs', () => {
         const finalCount = await chatPage.getMessageCount();
         expect(finalCount.user).toBe(2);
         expect(finalCount.assistant).toBe(2);
+    });
+});
+
+/**
+ * A script, or a command Pipali runs, can start a run over HTTP with no page open. What
+ * that run needs approval for is put to the user in the app, like any other run's.
+ */
+test.describe('A run started over the HTTP chat route', () => {
+    test('asks in the app before running a command, and replies once answered', async ({ page, request }) => {
+        const homePage = new HomePage(page);
+        await homePage.goto();
+        await homePage.waitForConnection();
+
+        const query = `run a shell command to list files [e2e-http-${Date.now()}]`;
+        const reply = request.post('/api/chat', { data: { message: query }, timeout: 45000 });
+
+        // The run shows up as a task waiting on the user, with its question in a toast
+        await homePage.waitForTaskWithTitle(query);
+        const toast = page.locator(Selectors.confirmationToast, { hasText: 'Confirm Command Execution' });
+        await expect(toast.first()).toBeVisible({ timeout: 15000 });
+
+        const noBtn = toast.first().locator('.toast-actions .toast-btn.danger');
+        await noBtn.evaluate((el: HTMLElement) => el.click());
+
+        const response = await reply;
+        expect(response.status()).toBe(200);
+        const body = await response.json();
+        expect(body.conversationId).toBeDefined();
+        expect(typeof body.response).toBe('string');
+
+        await stopAllActiveRunsFromHome(page);
+    });
+});
+
+/**
+ * Pipali's own commands reach its API from the same place this page does, so the server
+ * takes an answer only from a browser the user has approved with a code.
+ */
+test.describe('A browser the user has not approved', () => {
+    test.use({
+        storageState: {
+            cookies: [],
+            origins: [{
+                origin: 'http://127.0.0.1:6466',
+                localStorage: [{ name: 'pipali-sidebar-open', value: 'true' }],
+            }],
+        },
+    });
+
+    test('is asked for a code when it answers, and answers once approved', async ({ page, request }) => {
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.startNewChat();
+        await chatPage.waitForConnection();
+        await chatPage.sendMessage('run a shell command to list files');
+
+        await chatPage.clickConfirmationButton('yes');
+        const approval = page.locator('.approval-modal');
+        await expect(approval).toBeVisible();
+        // The question was not answered, and is still there
+        await expect(chatPage.confirmationDialog).toBeVisible();
+
+        // A code comes from a browser that can already answer
+        const shown = await request.post('/api/approvers/codes', {
+            headers: { [APPROVAL_TOKEN_HEADER]: await readApprovalToken() },
+        });
+        const { code } = await shown.json();
+
+        await approval.getByRole('textbox').fill(code);
+        await approval.getByRole('button', { name: 'Approve this browser' }).click();
+        await expect(approval).toBeHidden();
+
+        await chatPage.clickConfirmationButton('yes');
+        await chatPage.confirmationDialog.waitFor({ state: 'hidden', timeout: 15000 });
+        await chatPage.waitForAssistantResponse();
+        await chatPage.waitForIdle();
     });
 });

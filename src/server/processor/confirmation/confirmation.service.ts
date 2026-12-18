@@ -59,7 +59,8 @@ export type ConfirmableOperation =
     | 'read_sensitive_file'
     | 'grep_sensitive_path'
     | 'fetch_internal_url'
-    | 'change_sandbox_settings';
+    | 'change_sandbox_settings'
+    | 'change_mcp_server';
 
 /**
  * Get risk level based on operation and optional sub-type.
@@ -101,6 +102,7 @@ function getRiskLevel(
         grep_sensitive_path: 'medium',
         fetch_internal_url: 'medium',
         change_sandbox_settings: 'high',
+        change_mcp_server: 'high',
     };
 
     return defaultRiskLevels[operation];
@@ -117,6 +119,7 @@ const CONFIRMATION_TITLES: Record<ConfirmableOperation, string> = {
     grep_sensitive_path: 'Confirm Sensitive Path Search',
     fetch_internal_url: 'Confirm Internal Network Access',
     change_sandbox_settings: 'Confirm Permission Change',
+    change_mcp_server: 'Confirm Tool Change',
 };
 
 /**
@@ -158,45 +161,58 @@ export function createFileOperationConfirmation(
 }
 
 /**
- * Create a confirmation request for a change to Pipali's own sandbox permissions.
+ * Create a confirmation request for a change Pipali asked to make to itself.
  *
  * Yes or no only: a change that widens what Pipali may do unsupervised is exactly what
  * "don't ask again" would stop the user seeing.
- *
- * @param changes - What the change does, a line each, as describeSandboxChanges words it
  */
-export function createPermissionChangeConfirmation(changes: string[]): ConfirmationRequest {
+function createOwnChangeConfirmation(
+    operation: 'change_sandbox_settings' | 'change_mcp_server',
+    change: { asked: string; toolName: string; changes: string[]; yes: string; no: string },
+): ConfirmationRequest {
     return {
         requestId: crypto.randomUUID(),
         inputType: 'choice',
-        title: CONFIRMATION_TITLES.change_sandbox_settings,
+        title: CONFIRMATION_TITLES[operation],
         message: [
-            'Pipali asked to change its own sandbox permissions:',
+            change.asked,
             '',
-            ...changes.map(change => `- ${change}`),
+            ...change.changes.map(line => `- ${line}`),
             '',
             'Apply this change?',
         ].join('\n'),
-        summary: changes.join('; '),
-        operation: 'change_sandbox_settings',
-        context: { toolName: 'sandbox_settings', toolArgs: {}, riskLevel: 'high' },
+        summary: change.changes.join('; '),
+        operation,
+        context: { toolName: change.toolName, toolArgs: {}, riskLevel: 'high' },
         options: [
-            {
-                id: CONFIRMATION_OPTIONS.YES,
-                label: 'Yes',
-                description: 'Apply this permission change',
-                style: 'primary',
-            },
-            {
-                id: CONFIRMATION_OPTIONS.NO,
-                label: 'No',
-                description: 'Leave permissions as they are',
-                style: 'danger',
-            },
+            { id: CONFIRMATION_OPTIONS.YES, label: 'Yes', description: change.yes, style: 'primary' },
+            { id: CONFIRMATION_OPTIONS.NO, label: 'No', description: change.no, style: 'danger' },
         ],
         defaultOptionId: CONFIRMATION_OPTIONS.NO,
         timeoutMs: 0,
     };
+}
+
+/** @param changes - What the change does, a line each, as describeSandboxChanges words it */
+export function createPermissionChangeConfirmation(changes: string[]): ConfirmationRequest {
+    return createOwnChangeConfirmation('change_sandbox_settings', {
+        asked: 'Pipali asked to change its own sandbox permissions:',
+        toolName: 'sandbox_settings',
+        changes,
+        yes: 'Apply this permission change',
+        no: 'Leave permissions as they are',
+    });
+}
+
+/** @param changes - What the change does, a line each, as describeMcpServerChanges words it */
+export function createMcpServerChangeConfirmation(changes: string[]): ConfirmationRequest {
+    return createOwnChangeConfirmation('change_mcp_server', {
+        asked: 'Pipali asked to change the tools it is connected to:',
+        toolName: 'mcp_servers',
+        changes,
+        yes: 'Apply this tool change',
+        no: 'Leave tools as they are',
+    });
 }
 
 /**
@@ -299,19 +315,23 @@ export function processConfirmationResponse(
     };
 }
 
+/** What a tool is told when its operation needs approval and its run cannot ask for it */
+const NO_WAY_TO_ASK = "This needs the user's approval, and this run has no way to ask them.";
+
 /**
  * Request confirmation for an operation
  *
  * @param operation - The type of operation
  * @param filePath - Path to the affected file
- * @param context - Confirmation context with callback and preferences
+ * @param context - Confirmation context with callback and preferences. A run with none
+ *                  has no way to ask, and the operation is refused
  * @param details - Additional details about the operation
  * @returns ConfirmationResult with approval status
  */
 export async function requestOperationConfirmation(
     operation: ConfirmableOperation,
     filePath: string,
-    context: ConfirmationContext,
+    context: ConfirmationContext | undefined,
     details: {
         toolName: string;
         toolArgs: Record<string, unknown>;
@@ -322,6 +342,15 @@ export async function requestOperationConfirmation(
         commandInfo?: CommandExecutionInfo;
     }
 ): Promise<ConfirmationResult> {
+    if (!context) {
+        return {
+            approved: false,
+            selectedOption: CONFIRMATION_OPTIONS.NO,
+            skipFutureConfirmations: false,
+            denialReason: NO_WAY_TO_ASK,
+        };
+    }
+
     const request = createFileOperationConfirmation(operation, filePath, details);
 
     if (!requiresConfirmation(request, context.preferences)) {

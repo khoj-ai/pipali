@@ -7,6 +7,7 @@ import { CreateMcpServerModal } from './CreateMcpServerModal';
 import { McpServerDetailModal } from './McpServerDetailModal';
 import { McpToolsEmpty } from './McpToolsEmpty';
 import { apiFetch } from '../../utils/api';
+import { approvedChangeHeaders } from '../../utils/approval';
 
 export function McpToolsPage() {
     const { t } = useTranslation();
@@ -82,6 +83,9 @@ export function McpToolsPage() {
     };
 
     const handleToggleServerEnabled = async (server: McpServerInfo, enabled: boolean) => {
+        const approval = approvedChangeHeaders();
+        if (!approval) return;
+
         setTogglingServerIds((current) => new Set(current).add(server.id));
         setServers((current) => current.map((item) =>
             item.id === server.id ? { ...item, enabled } : item
@@ -90,7 +94,7 @@ export function McpToolsPage() {
         try {
             const res = await apiFetch(`/api/mcp/servers/${server.id}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...approval },
                 body: JSON.stringify({ enabled }),
             });
 

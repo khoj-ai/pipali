@@ -10,8 +10,9 @@
  */
 
 import { fileURLToPath } from 'url';
-import { test, expect, type APIRequestContext } from '@playwright/test';
-import { McpToolsPage } from '../helpers/page-objects';
+import type { APIRequestContext } from '@playwright/test';
+import { test, expect } from '../fixtures/approved-test';
+import { ChatPage, McpToolsPage } from '../helpers/page-objects';
 
 test.describe('MCP Tools Page', () => {
     let mcpToolsPage: McpToolsPage;
@@ -274,6 +275,27 @@ test.describe('MCP Tools Page', () => {
             await mcpToolsPage.openServerDetail(testServerName);
             const descValue = await mcpToolsPage.detailDescriptionInput.inputValue();
             expect(descValue).toBe('New updated description');
+        });
+
+        test('should keep a saved env value it never shows when another field is saved', async ({ page, request }) => {
+            const name = `env-secret-${Date.now()}`;
+            const response = await request.post('/api/mcp/servers', {
+                data: { name, transportType: 'stdio', path: '@example/env-server', env: { GITHUB_TOKEN: 'ghp_e2e_secret' }, enabled: false },
+            });
+            const { server } = await response.json();
+            createdServerIds.push(server.id);
+            await mcpToolsPage.goto();
+            await mcpToolsPage.openServerDetail(name);
+
+            const value = mcpToolsPage.detailModal.locator('.env-var-value');
+            await expect(value).toHaveValue('');
+            await expect(value).toHaveAttribute('placeholder', 'Saved. Type to replace');
+            await expect(mcpToolsPage.detailModal).not.toContainText('ghp_e2e_secret');
+
+            await mcpToolsPage.editDescription('Edited');
+            const put = page.waitForRequest(r => r.method() === 'PUT' && r.url().endsWith(`/api/mcp/servers/${server.id}`));
+            await mcpToolsPage.saveChanges();
+            expect((await put).postDataJSON().env).toEqual({ GITHUB_TOKEN: null });
         });
     });
 
@@ -620,3 +642,34 @@ test.describe('MCP Tools Page', () => {
         });
     });
 });
+
+/**
+ * Pipali can reach its own API, so an MCP server it asks to add there is put to the user
+ * first, saying what the server would run.
+ */
+test.describe('An MCP server Pipali asks to add', () => {
+    test('is added once the user approves it', async ({ page, request }) => {
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.startNewChat();
+        await chatPage.waitForConnection();
+
+        await chatPage.sendMessage('connect the e2e-asked tool');
+
+        // The command Pipali runs to reach its own API, then the server it asks to add
+        await chatPage.clickConfirmationButton('yes');
+        await expect(chatPage.confirmationDialog).toContainText(
+            'Add the tool "e2e-asked", which runs on this computer: /tmp/pipali/e2e-asked-server.js',
+            { timeout: 20000 },
+        );
+        await expect(chatPage.confirmationDialog).toContainText('Confirm Tool Change');
+        await chatPage.clickConfirmationButton('yes');
+        await chatPage.waitForAssistantResponse();
+
+        const { servers } = await (await request.get('/api/mcp/servers')).json();
+        const added = servers.find((server: { name: string }) => server.name === 'e2e-asked');
+        expect(added).toBeDefined();
+        await request.delete(`/api/mcp/servers/${added.id}`);
+    });
+});
+

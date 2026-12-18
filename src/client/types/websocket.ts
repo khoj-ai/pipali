@@ -85,6 +85,7 @@ export type ConfirmationResponseCommand = {
     conversationId: string;
     runId: string;
     data: ConfirmationResponse;
+    credential: string;
 };
 
 export type ObserveCommand = {

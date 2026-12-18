@@ -20,11 +20,12 @@ export interface McpServerInfo {
     path: string;
     authType: McpAuthType;
     oauthStatus: McpOAuthStatus;
-    apiKey?: string;
+    hasApiKey: boolean;
     oauthClientId?: string | null;
-    oauthClientSecret?: string | null;
+    hasOAuthClientSecret: boolean;
     oauthScopes?: string[] | null;
-    env?: Record<string, string>;
+    /** Variable names only. The server never sends their values */
+    env?: Record<string, null> | null;
     confirmationMode: McpConfirmationMode;
     enabled: boolean;
     enabledTools?: string[];  // When null/empty, all tools enabled; otherwise only listed tools
@@ -80,16 +81,17 @@ export interface CreateMcpServerInput {
     enabled?: boolean;
 }
 
+/** A secret left out is kept and null clears it. A null env value keeps that variable's saved value */
 export interface UpdateMcpServerInput {
     description?: string;
     transportType?: McpTransportType;
     path?: string;
     authType?: McpAuthType;
-    apiKey?: string;
+    apiKey?: string | null;
     oauthClientId?: string;
-    oauthClientSecret?: string;
+    oauthClientSecret?: string | null;
     oauthScopes?: string[];
-    env?: Record<string, string>;
+    env?: Record<string, string | null>;
     confirmationMode?: McpConfirmationMode;
     enabled?: boolean;
     enabledTools?: string[];

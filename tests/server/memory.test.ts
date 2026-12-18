@@ -26,6 +26,7 @@ import {
 import { parseFrontmatter } from '../../src/shared/frontmatter';
 import { writeFile } from '../../src/server/processor/actor/write_file';
 import { editFile } from '../../src/server/processor/actor/edit_file';
+import { approvingContext } from './confirmation-context';
 
 describe('memory', () => {
     const testDir = path.join(os.tmpdir(), 'memory-tests');
@@ -485,11 +486,14 @@ The fact itself.`;
     });
 
     describe('provenance on writes', () => {
+        // The test folders are outside the allowed write folders, where a write asks first
+        const writing = (conversationId: string) => ({ conversationId, confirmationContext: approvingContext() });
+
         test('write_file stamps a memory and leaves other files alone', async () => {
             const memoryPath = path.join(testDir, 'written.md');
             await writeFile(
                 { file_path: memoryPath, content: '---\ndescription: A written memory\n---\n\nBody.\n' },
-                { conversationId: 'conv-write' },
+                writing('conv-write'),
             );
             const stamped = parseFrontmatter(await Bun.file(memoryPath).text());
             expect(stamped?.fields.origin_conversation_id).toBe('conv-write');
@@ -497,7 +501,7 @@ The fact itself.`;
 
             const notes = '---\ntitle: Notes\n---\n\nNot a memory.\n';
             const notesPath = path.join(os.tmpdir(), 'memory-tests-notes.md');
-            await writeFile({ file_path: notesPath, content: notes }, { conversationId: 'conv-write' });
+            await writeFile({ file_path: notesPath, content: notes }, writing('conv-write'));
             expect(await Bun.file(notesPath).text()).toBe(notes);
             await fs.rm(notesPath, { force: true });
         });
@@ -507,7 +511,7 @@ The fact itself.`;
 
             const result = await writeFile(
                 { file_path: memoryPath, content: '---\ntype: feedback\n---\n\nA fact nobody can find.\n' },
-                { conversationId: 'conv-write' },
+                writing('conv-write'),
             );
 
             expect(result.compiled).toContain('no description');
@@ -518,12 +522,12 @@ The fact itself.`;
         test('edit_file refuses an edit that strips the description, leaving the file as it was', async () => {
             const memoryPath = path.join(testDir, 'keeps-description.md');
             const original = '---\ndescription: Still findable\n---\n\nBody.\n';
-            await writeFile({ file_path: memoryPath, content: original }, { conversationId: 'conv-create' });
+            await writeFile({ file_path: memoryPath, content: original }, writing('conv-create'));
             const before = await Bun.file(memoryPath).text();
 
             const result = await editFile(
                 { file_path: memoryPath, old_string: 'description: Still findable\n', new_string: '' },
-                { conversationId: 'conv-edit' },
+                writing('conv-edit'),
             );
 
             expect(result.compiled).toContain('no description');
@@ -534,7 +538,7 @@ The fact itself.`;
             const memoryPath = path.join(testDir, 'edited.md');
             await writeFile(
                 { file_path: memoryPath, content: '---\ndescription: An edited memory\n---\n\nOld body.\n' },
-                { conversationId: 'conv-create' },
+                writing('conv-create'),
             );
             const created = parseFrontmatter(await Bun.file(memoryPath).text())!;
 
@@ -543,7 +547,7 @@ The fact itself.`;
             await Bun.sleep(2);
             await editFile(
                 { file_path: memoryPath, old_string: 'Old body.', new_string: 'New body.' },
-                { conversationId: 'conv-edit' },
+                writing('conv-edit'),
             );
             const edited = parseFrontmatter(await Bun.file(memoryPath).text())!;
 

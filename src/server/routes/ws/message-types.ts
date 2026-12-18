@@ -55,6 +55,8 @@ export interface ConfirmationResponseCommand {
     conversationId: string;
     runId: string;
     data: ConfirmationResponse;
+    /** What lets this client answer for the user. A socket cannot carry it as a header. */
+    credential?: string;
 }
 
 /**
@@ -220,6 +222,18 @@ export interface ConfirmationResolvedMessage {
 }
 
 /**
+ * An answer this client sent was not taken, because it is not approved to answer.
+ * Sent only to that client; the confirmation is still waiting.
+ */
+export interface ConfirmationRefusedMessage {
+    type: 'confirmation_refused';
+    conversationId: string;
+    data: {
+        requestId: string;
+    };
+}
+
+/**
  * Message deleted (by any client/device)
  * Used to synchronize deletions across multiple observers without forcing a full history reload.
  */
@@ -318,6 +332,7 @@ export type ServerMessage =
     | StepEndMessage
     | ConfirmationRequestMessage
     | ConfirmationResolvedMessage
+    | ConfirmationRefusedMessage
     | MessageDeletedMessage
     | UserStepSavedMessage
     | CompactionMessage

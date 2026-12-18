@@ -61,8 +61,8 @@ started them. Read one with `inspect_task`, or pull just the parts you need from
 |--------|----------|-------------|
 | GET | `/mcp/servers` | List all MCP servers with connection status |
 | GET | `/mcp/servers/:id` | Get server details |
-| POST | `/mcp/servers` | Add MCP server (see schema below) |
-| PUT | `/mcp/servers/:id` | Update server config (partial schema) |
+| POST | `/mcp/servers` | Add MCP server (see schema below). The user sees what it runs and approves it before it is added |
+| PUT | `/mcp/servers/:id` | Update server config (partial schema). The user sees the change and approves it before it applies |
 | DELETE | `/mcp/servers/:id` | Remove MCP server |
 | POST | `/mcp/servers/:id/test` | Test server connection |
 | GET | `/mcp/servers/:id/tools` | List tools provided by a server |
@@ -86,6 +86,13 @@ started them. Read one with `inspect_task`, or pull just the parts you need from
 - `path`: command to run (stdio) or URL (http). The command is called with bunx/uvx/no prefix, auto-inferred
 - `confirmationMode`: `"always"` (default), `"unsafe_only"`, or `"never"`
 - `enabledTools`: optional whitelist of tool names. Omit to enable all
+- Responses never carry secret values: `hasApiKey` and `hasOAuthClientSecret` say whether each is set, and `env` maps each variable name to null
+- In `PUT /api/mcp/servers/{id}`, a secret left out is kept, a string replaces it and null clears it. An `env` value of null keeps that variable's stored value, and a variable left out of `env` is removed
+
+An addition or change the user declines answers 403, one they leave unanswered 408, and 409
+means there was no live task to ask them from, or the server changed while they decided.
+The MCP servers are unchanged in each case. A change to `description` alone applies without
+asking. The same changes from the Tools page are theirs to make and apply without asking.
 
 ## Sandbox
 | Method | Endpoint | Description |

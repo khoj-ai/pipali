@@ -20,6 +20,7 @@ import { useReducer, useRef, useCallback, useEffect } from 'react';
 import type { Message, Thought, ConversationState, ConfirmationRequest, ConfirmationResponseAttachment, BillingError, AuthError } from '../types';
 import type { RefusalInfo } from '../../shared';
 import { preventIdleSleep, releaseIdleSleep } from '../utils/wake-lock';
+import { approvalRefused, getApprovalCredential, refreshApprovalCredential } from '../utils/approval';
 import { formatToolCallsForSidebar, generateUUID, generateDeterministicId } from '../utils/formatting';
 import { dropUnansweredReply, mergeHistoryWithLive, type ChatHistory } from '../utils/chat-messages';
 import { useReadableTextStream } from './useReadableTextStream';
@@ -1560,6 +1561,8 @@ interface ConfirmationResponseParams {
     optionId: string;
     guidance?: string;
     attachments?: ConfirmationResponseAttachment[];
+    /** What lets this client answer for the user */
+    credential: string;
 }
 
 function tryQueueConfirmationResponse(
@@ -1573,6 +1576,7 @@ function tryQueueConfirmationResponse(
             type: 'confirmation_response',
             conversationId: params.conversationId,
             runId: params.runId,
+            credential: params.credential,
             data: {
                 requestId: params.requestId,
                 selectedOptionId: params.optionId,
@@ -1842,6 +1846,11 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
                 onConfirmationRequestCb?.(message.data, convId, runId);
                 break;
 
+            // The question comes back in a confirmation_request of its own
+            case 'confirmation_refused':
+                approvalRefused();
+                break;
+
             case 'confirmation_resolved':
                 if (convId && typeof message.data?.requestId === 'string') {
                     dispatch({
@@ -1924,6 +1933,8 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
 
         ws.onopen = () => {
             dispatch({ type: 'CONNECTION_OPENED' });
+            // A new socket can mean a restarted server, which the desktop app's token follows
+            void refreshApprovalCredential();
         };
 
         ws.onclose = () => {
@@ -2046,6 +2057,11 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
         guidance?: string,
         attachments?: ConfirmationResponseAttachment[]
     ) => {
+        const credential = getApprovalCredential();
+        if (!credential) {
+            approvalRefused();
+            return false;
+        }
         return tryQueueConfirmationResponse(wsRef.current, {
             conversationId,
             runId,
@@ -2053,6 +2069,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
             optionId,
             guidance,
             attachments,
+            credential,
         }, () => {
             dispatch({ type: 'CONFIRMATION_RESPONDED', conversationId, requestId });
         });

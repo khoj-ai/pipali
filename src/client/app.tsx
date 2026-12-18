@@ -30,6 +30,7 @@ import { IS_TOUCH } from "./utils/platform";
 import { generateUUID, getToolCategory, formatAttachedFilesBlock, type ToolCategory } from "./utils/formatting";
 import { buildChatHistory } from "./utils/chat-messages";
 import { ensureServiceWorker } from "./utils/push";
+import { approvalHeaders, approvalRefused, getApprovalCredential, redeemApprovalLink, refreshApprovalCredential } from "./utils/approval";
 import { initNotifications, notifyConfirmationRequest, notifyTaskComplete, setNotificationClickHandler, setupNotificationClickListener, warmAudioContext } from "./utils/notifications";
 import { ConversationNavigationContext } from "./hooks/useConversationNavigation";
 import { FileViewerContext, type FileViewerRequest, type OpenInViewer } from "./hooks/useFileViewer";
@@ -45,6 +46,7 @@ import { parseDeepLink, onInAppDeepLink, conversationDeepLink } from "./utils/de
 import { Header, Sidebar, InputArea, PullToRefresh } from "./components/layout";
 import { MessageList } from "./components/messages";
 import { ToastContainer } from "./components/confirmation/ToastContainer";
+import { ApproveBrowserDialog } from "./components/approval";
 import { HomePage } from "./components/home";
 import { SkillsPage } from "./components/skills";
 import { AutomationsPage } from "./components/automations";
@@ -499,6 +501,8 @@ const App = () => {
         // In web mode, this fires immediately; in Tauri, it waits for the health check
         onSidecarReady(() => {
             fetchInitialData();
+            void refreshApprovalCredential();
+            void redeemApprovalLink();
 
             // Check URL for conversationId
             const params = new URLSearchParams(window.location.search);
@@ -967,6 +971,10 @@ const App = () => {
         guidance?: string,
         attachments?: ConfirmationResponseAttachment[]
     ) => {
+        if (!getApprovalCredential()) {
+            approvalRefused();
+            return;
+        }
         try {
             const body: {
                 selectedOptionId: string;
@@ -981,9 +989,10 @@ const App = () => {
             }
             const res = await apiFetch(`/api/automations/confirmations/${confirmationId}/respond`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...approvalHeaders() },
                 body: JSON.stringify(body),
             });
+            if (res.status === 403) approvalRefused();
             if (res.ok) {
                 // Remove from local state
                 setAutomationConfirmations(prev =>
@@ -1980,6 +1989,8 @@ const App = () => {
                     onClose={() => { setShowFindInPage(false); setFindInPageQuery(undefined); textareaRef.current?.focus(); }}
                     initialQuery={findInPageQuery}
                 />
+
+                <ApproveBrowserDialog />
             </div>
         </ErrorBoundary>
         </FileViewerContext.Provider>

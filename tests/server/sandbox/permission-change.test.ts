@@ -8,15 +8,10 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import api from '../../../src/server/routes/api';
-import {
-    clearAllBuses,
-    createRunHandle,
-    getOrCreateBus,
-    type ConversationEventBus,
-    type RunHandle,
-} from '../../../src/server/events/conversation-event-bus';
-import { createConfirmationCallback, resolveConfirmationOnBus } from '../../../src/server/routes/ws/confirmation-manager';
-import { CONFIRMATION_OPTIONS, createEmptyPreferences, type ConfirmationRequest } from '../../../src/server/processor/confirmation';
+import { clearAllBuses } from '../../../src/server/events/conversation-event-bus';
+import { resolveConfirmationOnBus } from '../../../src/server/routes/ws/confirmation-manager';
+import { CONFIRMATION_OPTIONS } from '../../../src/server/processor/confirmation';
+import { startRun } from '../confirmation-context';
 import { getDefaultConfig, getSandboxConfig, reloadSandboxConfig } from '../../../src/server/sandbox';
 import { describeSandboxChanges } from '../../../src/server/sandbox/permission-change';
 import { previewSandboxSettings } from '../../../src/server/sandbox/settings';
@@ -50,38 +45,6 @@ async function putSandboxSettings(
         body: JSON.stringify(body),
         signal: init.signal,
     }));
-}
-
-/** A run in flight, answering any confirmation it is shown with `answer`. */
-function startRun(answer?: typeof CONFIRMATION_OPTIONS[keyof typeof CONFIRMATION_OPTIONS]): {
-    bus: ConversationEventBus;
-    run: RunHandle;
-    asked: ConfirmationRequest[];
-    resolved: string[];
-} {
-    const bus = getOrCreateBus('conversation-under-test');
-    const run = createRunHandle('run-1', 'message-1', bus.conversationId);
-    run.confirmationContext = {
-        requestConfirmation: createConfirmationCallback(bus, bus.conversationId, run),
-        preferences: createEmptyPreferences(),
-    };
-    bus.activeRun = run;
-
-    const asked: ConfirmationRequest[] = [];
-    const resolved: string[] = [];
-    bus.subscribe(event => {
-        if (event.type === 'confirmation_resolved') resolved.push(event.data.requestId);
-        if (event.type !== 'confirmation_request') return;
-        asked.push(event.data);
-        if (!answer) return;
-        resolveConfirmationOnBus(bus, run, {
-            requestId: event.data.requestId,
-            selectedOptionId: answer,
-            timestamp: new Date().toISOString(),
-        });
-    });
-
-    return { bus, run, asked, resolved };
 }
 
 describe('sandbox permission changes', () => {

@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
+import { STORAGE_STATE_PATH } from './tests/e2e/fixtures/storage-state';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -37,15 +38,7 @@ export default defineConfig({
     use: {
         baseURL: BASE_URL,
 
-        // The app ships with the sidebar collapsed to an icon rail; expand it so
-        // specs can assert against the conversation list it contains.
-        storageState: {
-            cookies: [],
-            origins: [{
-                origin: BASE_URL,
-                localStorage: [{ name: 'pipali-sidebar-open', value: 'true' }],
-            }],
-        },
+        storageState: STORAGE_STATE_PATH,
 
         trace: 'on-first-retry',
         screenshot: 'only-on-failure',

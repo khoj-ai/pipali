@@ -7,6 +7,8 @@ import type {
 } from '../../src/server/processor/confirmation/confirmation.types';
 import { createPermissionChangeConfirmation } from '../../src/server/processor/confirmation';
 import { clearAllBuses, createRunHandle, getOrCreateBus } from '../../src/server/events/conversation-event-bus';
+import { settingsTokenForTesting } from '../../src/server/routes/settings-token';
+import { APPROVAL_CACHE_KEY, APPROVAL_CACHE_NAME, APPROVAL_TOKEN_HEADER } from '../../src/shared';
 
 /**
  * Only the HTTP boundary is stubbed. Everything under test — payload construction, the
@@ -322,7 +324,9 @@ describe('answering from a notification', () => {
         const source = await Bun.file('src/client/sw.js').text();
         const listeners: Record<string, ((event: unknown) => void)[]> = {};
         const shown: { title: string; options: Record<string, any> }[] = [];
-        const sent: { url: string; body: Record<string, unknown> }[] = [];
+        const sent: { url: string; body: Record<string, unknown>; credential?: string }[] = [];
+        // What the page keeps for its worker, under the names both sides read from src/shared
+        const kept = new Map([[`${APPROVAL_CACHE_NAME} ${APPROVAL_CACHE_KEY}`, 'approved-browser-token']]);
         let reply: { ok: boolean; status: number; body?: unknown } = { ok: true, status: 200, body: {} };
 
         const scope = {
@@ -332,9 +336,17 @@ describe('answering from a notification', () => {
             registration: {
                 showNotification: async (title: string, options: Record<string, unknown>) => { shown.push({ title, options }); },
             },
+            caches: {
+                open: async (name: string) => ({
+                    match: async (key: string) => {
+                        const token = kept.get(`${name} ${key}`);
+                        return token === undefined ? undefined : { text: async () => token };
+                    },
+                }),
+            },
         };
-        const fetchStub = async (url: string, init: { body: string }) => {
-            sent.push({ url, body: JSON.parse(init.body) });
+        const fetchStub = async (url: string, init: { body: string; headers: Record<string, string> }) => {
+            sent.push({ url, body: JSON.parse(init.body), credential: init.headers[APPROVAL_TOKEN_HEADER] });
             return { ok: reply.ok, status: reply.status, json: async () => reply.body };
         };
         new Function('self', 'fetch', source)(scope, fetchStub);
@@ -396,9 +408,11 @@ describe('answering from a notification', () => {
         sw.answersWith({ ok: true, status: 200, body: { ok: true, option: 'Looks done' } });
         await sw.tapButton(0);
 
+        // With the token the page left for it, without which the server takes no answer
         expect(sw.sent).toEqual([{
             url: '/api/push/confirm',
             body: { conversationId: 'conv-1', requestId: 'req-9', optionId: 'option_0' },
+            credential: 'approved-browser-token',
         }]);
     });
 
@@ -456,10 +470,13 @@ describe('the confirm route', () => {
         });
     }
 
-    function tap(body: Record<string, string>) {
+    function tap(body: Record<string, string>, credential: string | undefined = settingsTokenForTesting()) {
         return pushRoutes.request('/confirm', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                ...(credential ? { [APPROVAL_TOKEN_HEADER]: credential } : {}),
+            },
             body: JSON.stringify({ conversationId: CONVERSATION, requestId: 'req-9', ...body }),
         });
     }
@@ -477,6 +494,17 @@ describe('the confirm route', () => {
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ ok: true, option: 'No' });
         expect(answered?.selectedOptionId).toBe('no');
+    });
+
+    /** Pipali's own commands can post here too, so a tap counts only from an approved device. */
+    test('refuses a tap that carries no credential, leaving it waiting', async () => {
+        waitingOn(confirmation(YES_NO));
+
+        const response = await tap({ optionId: 'yes' }, '');
+
+        expect(response.status).toBe(403);
+        expect(answered).toBeUndefined();
+        expect(runHandle.pendingConfirmations.size).toBe(1);
     });
 
     /** "Don't ask again" never reaches a lock screen, so it cannot come back from one. */

@@ -12,6 +12,9 @@ import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import net from 'net';
 import type { MockScenario } from './mock-llm';
+import { APPROVAL_CODE_PARAM } from '../../../src/shared';
+
+const APPROVAL_LINK = new RegExp(`[?&]${APPROVAL_CODE_PARAM}=([A-Z0-9]+)`);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -33,6 +36,7 @@ export class TestServer {
     private logsDir: string;
     private requestLogPath: string;
     private mockScenarios: MockScenario[];
+    private approvalCode: string | undefined;
 
     constructor(config: TestServerConfig) {
         this.port = config.port;
@@ -119,6 +123,7 @@ export class TestServer {
 
         // Log server output for debugging
         this.process.stdout?.on('data', (data) => {
+            this.approvalCode ??= data.toString().match(APPROVAL_LINK)?.[1];
             console.log(`[Server] ${data.toString().trim()}`);
         });
 
@@ -134,6 +139,25 @@ export class TestServer {
             throw error;
         }
         console.log(`[TestServer] Ready on ${this.host}:${this.port}`);
+    }
+
+    /**
+     * Approve a browser to answer the server's confirmations, the way a person running it
+     * without the desktop app does: with the link it prints on starting.
+     */
+    async approveBrowser(): Promise<string> {
+        // The link is printed as the server starts listening, and can trail its first reply
+        for (let attempt = 0; attempt < 20 && !this.approvalCode; attempt++) {
+            await new Promise((r) => setTimeout(r, 100));
+        }
+        if (!this.approvalCode) throw new Error('Test server printed no approval link');
+        const response = await fetch(`http://${this.host}:${this.port}/api/approvers/redeem`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: this.approvalCode }),
+        });
+        if (!response.ok) throw new Error(`Test server refused its approval code: ${response.status}`);
+        return (await response.json() as { token: string }).token;
     }
 
     private async waitForReady(): Promise<void> {
