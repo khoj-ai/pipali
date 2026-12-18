@@ -426,6 +426,14 @@
     padding: 8px;
 }
 
+.conversations-list-header {
+    margin: 0;
+    padding: 8px 12px 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
 .conversation-item {
     display: flex;
     align-items: center;
@@ -468,8 +476,10 @@
     gap: 2px;
 }
 
+/* Muted, so a status colour stands out from the rows around it */
 .conversation-icon {
     flex-shrink: 0;
+    color: var(--color-text-muted);
 }
 
 .conversation-icon.running {
@@ -501,12 +511,30 @@
     opacity: 0.8;
 }
 
-.conversation-match-snippet {
+/* The opening message is context to scan past, so it keeps to one line */
+.conversation-preview {
     font-size: 11px;
     color: var(--color-text-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.conversation-match-snippet {
+    font-size: 11px;
+    color: var(--color-text-muted);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.conversation-item mark {
+    background: var(--color-warning-bg);
+    color: var(--color-warning-text);
+    border-radius: 2px;
 }
 
 .conversation-rename-input {
@@ -521,6 +549,17 @@
     outline: none;
 }
 
+/* At least as wide as the actions button, which sits over it */
+.conversation-age {
+    flex-shrink: 0;
+    min-width: 24px;
+    text-align: right;
+    font-size: 11px;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .conversation-menu-container {
     position: relative;
     display: flex;
@@ -528,7 +567,7 @@
 }
 
 .menu-btn {
-    opacity: 0;
+    display: flex;
     padding: 4px;
     background: transparent;
     border: none;
@@ -538,12 +577,29 @@
     transition: all var(--transition);
 }
 
-.conversation-item:hover .menu-btn {
-    opacity: 1;
-}
+/*
+ * Where there is hover, the actions button sits over the age and swaps in while the row
+ * is pointed at, focused or has its menu open. Without hover it stays beside the age.
+ */
+@media (hover: hover) {
+    .conversation-menu-container {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 12px;
+    }
 
-.conversation-item:focus-within .menu-btn {
-    opacity: 1;
+    .menu-btn {
+        opacity: 0;
+    }
+
+    .conversation-item:is(:hover, :focus-within, :has(.conversation-menu)) .menu-btn {
+        opacity: 1;
+    }
+
+    .conversation-item:is(:hover, :focus-within, :has(.conversation-menu)) .conversation-age {
+        visibility: hidden;
+    }
 }
 
 .menu-btn:hover {
@@ -625,31 +681,29 @@
     color: var(--color-text-muted);
 }
 
-/* See More Button */
-.see-more-btn {
+/* Opens the all-chats dialog when the list holds only the latest chats */
+.all-chats-btn {
     display: flex;
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    padding: 10px 12px;
-    margin-top: 4px;
+    padding: 8px 16px 8px 12px;
+    margin-top: 2px;
     background: transparent;
-    border: 1px dashed var(--color-border);
+    border: none;
     border-radius: var(--radius-md);
     font-size: 13px;
-    font-weight: 500;
-    color: var(--color-text-secondary);
+    color: var(--color-text-muted);
     cursor: pointer;
     transition: all var(--transition);
 }
 
-.see-more-btn:hover {
+.all-chats-btn:hover {
     background: var(--color-bg-muted);
-    border-color: var(--color-text-muted);
     color: var(--color-text);
 }
 
-.see-more-btn:focus-visible {
+.all-chats-btn:focus-visible {
     outline: 2px solid rgba(23, 23, 23, 0.25);
     outline-offset: 2px;
 }
@@ -678,7 +732,7 @@
     border-radius: var(--radius-lg);
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
     width: 100%;
-    max-width: 480px;
+    max-width: 560px;
     max-height: 70vh;
     display: flex;
     flex-direction: column;
@@ -782,23 +836,44 @@
     color: var(--color-text-muted);
 }
 
-/* Chat Modal List */
+/*
+ * A fixed height, shrinking only to fit a short window, so the dialog holds still as
+ * results narrow. Scroll padding keeps a row the keyboard moves to clear of the sticky
+ * group label.
+ */
 .chat-modal-list {
-    flex: 1;
+    flex: 0 1 440px;
+    min-height: 0;
     overflow-y: auto;
     padding: 8px;
-    min-height: 200px;
-    max-height: 400px;
+    scroll-padding-top: 32px;
+}
+
+.chat-modal-group-label {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 12px 4px;
+    background: var(--color-bg-elevated);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.chat-modal-group + .chat-modal-group {
+    margin-top: 6px;
 }
 
 .chat-modal-list .conversation-item {
     margin-bottom: 2px;
 }
 
+.chat-modal-list .conversation-title {
+    color: var(--color-text);
+}
+
 .chat-modal-list .conversation-item.keyboard-selected {
     background: var(--color-bg-muted);
-    outline: 1px solid var(--color-accent);
-    outline-offset: -1px;
 }
 
 .chat-modal-list .no-conversations {

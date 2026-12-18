@@ -35,6 +35,7 @@ export function CreateMcpServerModal({ onClose, onCreated }: CreateMcpServerModa
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
+                e.preventDefault();
                 onClose();
             }
         };

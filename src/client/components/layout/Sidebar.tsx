@@ -1,19 +1,34 @@
 // Sidebar with conversation list, collapsible to an icon rail
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { memo, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Loader2, MessageSquare, AlertCircle, CheckCircle, Plus, MoreVertical, Trash2, ChevronRight, Search, X, ScrollText, Clock, Hammer, Settings, LogOut, Shield, Sun, Moon, Monitor, Pencil, Pin, PinOff, Copy, Link, FileText, Gift, PanelLeft, PanelLeftClose } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import type { ConversationSummary, ConversationState, ConfirmationRequest, AuthStatus, BillingAlert } from '../../types';
 import { useTheme } from '../../hooks';
+import { useStableHandlers } from '../../hooks/useStableCallback';
 import { BillingAlertBanner } from '../billing';
 import { Logo } from './Logo';
 import { apiFetch } from '../../utils/api';
+import { conversationPeriod, formatConversationAge } from '../../utils/formatting';
+import { containsTerm, parseConversationSearch, termsPattern } from '../../../shared/conversation-search';
 
-import { MOD_KEY } from '../../utils/platform';
+import { IS_MAC, MOD_KEY } from '../../utils/platform';
 import { openInBrowser } from '../../utils/tauri';
 import { useTranslation } from 'react-i18next';
 
 const MAX_VISIBLE_CHATS = 5;
+
+/** The All Chats list renders this many more rows each time its end scrolls near */
+const MODAL_PAGE_SIZE = 50;
+
+/** Where responsive.css turns the sidebar into a drawer over the page */
+const DRAWER_QUERY = '(max-width: 768px)';
+
+function Highlighted({ text, pattern }: { text: string; pattern: RegExp | undefined }) {
+    if (!pattern) return <>{text}</>;
+    // `pattern` captures its match, so matches land at the odd indices
+    return <>{text.split(pattern).map((part, i) => i % 2 ? <mark key={i}>{part}</mark> : part)}</>;
+}
 
 /**
  * Generate a Gravatar URL from an email address.
@@ -43,6 +58,259 @@ function getUserInitial(name?: string, email?: string): string {
     return '?';
 }
 
+interface ConversationItemActions {
+    select: (id: string, inModal: boolean) => void;
+    hover: (modalIndex: number) => void;
+    toggleMenu: (id: string, e: React.MouseEvent, context: 'sidebar' | 'modal') => void;
+    toggleCopySubmenu: () => void;
+    startRename: (conv: ConversationSummary) => void;
+    changeRename: (title: string) => void;
+    submitRename: (id: string) => void;
+    cancelRename: () => void;
+    pin: (id: string, isPinned: boolean) => void;
+    copyLink: (id: string) => void;
+    copyChat: (id: string) => void;
+    copyRaw: (id: string) => void;
+    delete: (id: string, e: React.MouseEvent) => void;
+}
+
+interface ConversationItemProps {
+    conv: ConversationSummary;
+    /** Its place in the All Chats list. Rows in the sidebar itself have none */
+    modalIndex?: number;
+    isCurrent: boolean;
+    isSelected: boolean;
+    liveState?: ConversationState;
+    hasPendingConfirmation: boolean;
+    searchPattern?: RegExp;
+    age: string;
+    menuOpen: boolean;
+    showCopySubmenu: boolean;
+    isCopying: boolean;
+    /** The title being typed, while this row is renamed */
+    renameValue?: string;
+    renameInputRef: React.RefObject<HTMLInputElement | null>;
+    actions: ConversationItemActions;
+}
+
+/** A conversation in the sidebar or the All Chats list, redrawn only when its own props change */
+const ConversationItem = memo(function ConversationItem({
+    conv,
+    modalIndex,
+    isCurrent,
+    isSelected,
+    liveState,
+    hasPendingConfirmation,
+    searchPattern,
+    age,
+    menuOpen,
+    showCopySubmenu,
+    isCopying,
+    renameValue,
+    renameInputRef,
+    actions,
+}: ConversationItemProps) {
+    const { t } = useTranslation();
+    const inModal = modalIndex !== undefined;
+    const isActive = liveState?.isProcessing ?? conv.isActive ?? false;
+    const isCompleted = liveState?.isCompleted ?? false;
+    const isStopped = liveState ? !liveState.isProcessing && liveState.isStopped : false;
+    // For completed/stopped tasks, show the final response instead of intermediate reasoning
+    const assistantMsg = liveState?.messages.findLast(m => m.role === 'assistant');
+    const latestReasoning = (isCompleted || isStopped) && assistantMsg?.content
+        ? assistantMsg.content
+        : (liveState?.latestReasoning ?? conv.latestReasoning);
+    const select = () => actions.select(conv.id, inModal);
+
+    return (
+        <div
+            className={`conversation-item ${isCurrent ? 'active' : ''} ${isActive ? 'has-active-task' : ''} ${isSelected ? 'keyboard-selected' : ''}`}
+            onClick={select}
+            onMouseEnter={() => inModal && actions.hover(modalIndex)}
+            onKeyDown={(e) => {
+                // Keys on the row's own buttons and menu are theirs
+                if (e.target !== e.currentTarget) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    select();
+                }
+            }}
+            role={inModal ? 'option' : 'button'}
+            tabIndex={inModal ? -1 : 0}
+            aria-label={t('sidebar.openConversation', { title: conv.title })}
+            aria-selected={inModal ? isSelected : undefined}
+        >
+            {/* Activity indicator */}
+            {isActive && !hasPendingConfirmation ? (
+                <Loader2 size={16} className="conversation-icon running" />
+            ) : hasPendingConfirmation ? (
+                <AlertCircle size={16} className="conversation-icon needs-attention" />
+            ) : isCompleted ? (
+                <CheckCircle size={16} className="conversation-icon completed" />
+            ) : conv.isAutomation ? (
+                <Clock size={16} className="conversation-icon" />
+            ) : (
+                <MessageSquare size={16} className="conversation-icon" />
+            )}
+
+            <div className="conversation-info">
+                {renameValue !== undefined ? (
+                    <input
+                        ref={renameInputRef}
+                        className="conversation-rename-input"
+                        value={renameValue}
+                        onChange={(e) => actions.changeRename(e.target.value)}
+                        onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (e.key === 'Enter') actions.submitRename(conv.id);
+                            if (e.key === 'Escape') actions.cancelRename();
+                        }}
+                        onBlur={() => actions.submitRename(conv.id)}
+                        onClick={(e) => e.stopPropagation()}
+                    />
+                ) : (
+                    <>
+                        <span className="conversation-title">
+                            <Highlighted text={conv.title} pattern={searchPattern} />
+                        </span>
+                        {conv.matchSnippet ? (
+                            <span className="conversation-match-snippet">
+                                <Highlighted text={conv.matchSnippet} pattern={searchPattern} />
+                            </span>
+                        ) : (isActive || isCompleted || hasPendingConfirmation) && latestReasoning ? (
+                            <span className="conversation-subtitle">
+                                {(() => {
+                                    const firstLine = latestReasoning.split('\n')[0] ?? '';
+                                    return firstLine.length > 60
+                                        ? firstLine.slice(0, 60) + '...'
+                                        : firstLine;
+                                })()}
+                            </span>
+                        ) : inModal && conv.preview && conv.preview !== conv.title ? (
+                            <span className="conversation-preview">
+                                <Highlighted text={conv.preview} pattern={searchPattern} />
+                            </span>
+                        ) : null}
+                    </>
+                )}
+            </div>
+
+            {/* A running chat's status icon says more than when it last changed */}
+            <span className="conversation-age">
+                {!isActive && !hasPendingConfirmation && age}
+            </span>
+
+            <div className="conversation-menu-container">
+                <button
+                    className="menu-btn"
+                    onClick={(e) => actions.toggleMenu(conv.id, e, inModal ? 'modal' : 'sidebar')}
+                    aria-label={t('sidebar.conversationActions')}
+                >
+                    <MoreVertical size={16} />
+                </button>
+
+                {menuOpen && (
+                    <div className="conversation-menu" role="menu">
+                        <button
+                            className="conversation-menu-item"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                actions.startRename(conv);
+                            }}
+                            role="menuitem"
+                        >
+                            <Pencil size={14} />
+                            <span>{t('common.rename')}</span>
+                        </button>
+
+                        <button
+                            title={conv.isPinned ? t('sidebar.unpinFromHome') : t('sidebar.pinToHome')}
+                            className="conversation-menu-item"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                actions.pin(conv.id, !conv.isPinned);
+                            }}
+                            role="menuitem"
+                        >
+                            {conv.isPinned ? <PinOff size={14} /> : <Pin size={14} />}
+                            <span>{conv.isPinned ? t('sidebar.unpin') : t('sidebar.pin')}</span>
+                        </button>
+
+                        <div className={`conversation-menu-submenu-container ${showCopySubmenu ? 'open' : ''}`}>
+                            <button
+                                className="conversation-menu-item"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    actions.toggleCopySubmenu();
+                                }}
+                                role="menuitem"
+                            >
+                                <Copy size={14} />
+                                <span>{t('sidebar.copy')}</span>
+                                <ChevronRight size={12} className="submenu-arrow" />
+                            </button>
+                            <div className="conversation-submenu" role="menu">
+                                <button
+                                    className="conversation-menu-item"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        actions.copyLink(conv.id);
+                                    }}
+                                    role="menuitem"
+                                >
+                                    <Link size={14} />
+                                    <span>{t('sidebar.copyLink')}</span>
+                                </button>
+                                <button
+                                    className="conversation-menu-item"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        actions.copyChat(conv.id);
+                                    }}
+                                    disabled={isCopying}
+                                    role="menuitem"
+                                >
+                                    {isCopying ? (
+                                        <Loader2 size={14} className="spinning" />
+                                    ) : (
+                                        <MessageSquare size={14} />
+                                    )}
+                                    <span>{t('sidebar.copyMessages')}</span>
+                                </button>
+                                <button
+                                    className="conversation-menu-item"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        actions.copyRaw(conv.id);
+                                    }}
+                                    disabled={isCopying}
+                                    role="menuitem"
+                                >
+                                    {isCopying ? (
+                                        <Loader2 size={14} className="spinning" />
+                                    ) : (
+                                        <FileText size={14} />
+                                    )}
+                                    <span>{t('sidebar.copyTrace')}</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button
+                            className="conversation-menu-item danger"
+                            onClick={(e) => actions.delete(conv.id, e)}
+                            role="menuitem"
+                        >
+                            <Trash2 size={14} />
+                            <span>{t('common.delete')}</span>
+                        </button>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+});
+
 interface SidebarProps {
     isOpen: boolean;
     conversations: ConversationSummary[];
@@ -56,7 +324,8 @@ interface SidebarProps {
     billingAlerts?: BillingAlert[];
     platformFrontendUrl?: string;
     onNewChat: () => void;
-    onSelectConversation: (id: string, highlightTerm?: string) => void;
+    /** `find` carries a search into the conversation; null closes any find a previous search left open */
+    onSelectConversation: (id: string, find?: string | null) => void;
     onDeleteConversation: (id: string, e: React.MouseEvent) => void;
     onCopyConversationLink: (id: string) => void;
     onCopyConversationChat: (id: string) => void;
@@ -111,6 +380,7 @@ export function Sidebar({
     const [showUserMenu, setShowUserMenu] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedIndex, setSelectedIndex] = useState(0);
+    const [modalRowLimit, setModalRowLimit] = useState(MODAL_PAGE_SIZE);
     const [searchResults, setSearchResults] = useState<ConversationSummary[] | null>(null);
     const [isSearching, setIsSearching] = useState(false);
     const [renamingConversationId, setRenamingConversationId] = useState<string | null>(null);
@@ -123,7 +393,8 @@ export function Sidebar({
     const [changelogNotes, setChangelogNotes] = useState<string | null>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const { theme, setTheme, isDark } = useTheme();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const now = new Date();
 
     // Load Gravatar URL when user email is available but no profile picture
     const userEmail = authStatus?.user?.email;
@@ -162,17 +433,26 @@ export function Sidebar({
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // Reset selected index when search query changes or modal opens
-    useEffect(() => {
+    // A new list starts from its top, with its first page rendered. The reset happens while
+    // rendering, so the new list never renders as many rows as the old one had grown to.
+    const modalList = [searchQuery, searchResults, showAllChatsModal] as const;
+    const [shownModalList, setShownModalList] = useState(modalList);
+    if (modalList.some((value, i) => value !== shownModalList[i])) {
+        setShownModalList(modalList);
         setSelectedIndex(0);
-    }, [searchQuery, showAllChatsModal]);
+        setModalRowLimit(MODAL_PAGE_SIZE);
+    }
+    useEffect(() => {
+        listRef.current?.scrollTo({ top: 0 });
+    }, [searchQuery, searchResults, showAllChatsModal]);
 
     // Scroll selected item into view
     useEffect(() => {
         if (!showAllChatsModal || !listRef.current) return;
         const items = listRef.current.querySelectorAll('.conversation-item');
         const selectedItem = items[selectedIndex] as HTMLElement | undefined;
-        selectedItem?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        // Instant, as a smooth scroll restarting on every repeat of a held key falls behind it
+        selectedItem?.scrollIntoView({ block: 'nearest' });
     }, [selectedIndex, showAllChatsModal]);
 
     // Global keyboard shortcut: Cmd/Ctrl+O to toggle all chats modal
@@ -235,7 +515,8 @@ export function Sidebar({
                 if (e instanceof DOMException && e.name === 'AbortError') return;
                 console.error('Search failed', e);
             } finally {
-                setIsSearching(false);
+                // A search the next keystroke replaced leaves the spinner to its replacement
+                if (!controller.signal.aborted) setIsSearching(false);
             }
         }, 300);
 
@@ -245,16 +526,17 @@ export function Sidebar({
         };
     }, [searchQuery]);
 
+    const search = useMemo(() => parseConversationSearch(searchQuery), [searchQuery]);
+    const searchPattern = useMemo(() => termsPattern(search.terms), [search]);
+
     // Filter conversations: use server results when available, else client-side filter
     const filteredConversations = (() => {
-        const trimmed = searchQuery.trim();
-        if (!trimmed) return conversations;
+        if (!searchQuery.trim()) return conversations;
         if (searchResults) return searchResults;
         // Instant client-side filter while waiting for server results
-        return conversations.filter(conv =>
-            conv.title.toLowerCase().includes(trimmed.toLowerCase()) ||
-            conv.preview?.toLowerCase().includes(trimmed.toLowerCase())
-        );
+        return conversations.filter(conv => conv.id === search.conversationId || search.terms.every(term =>
+            containsTerm(conv.title, term) || containsTerm(conv.preview, term)
+        ));
     })();
 
     // Split conversations into visible (first 5) and hidden (rest)
@@ -266,39 +548,77 @@ export function Sidebar({
         ? [...topConversations.slice(0, MAX_VISIBLE_CHATS - 1), currentConv]
         : topConversations;
     const hasMoreChats = conversations.length > MAX_VISIBLE_CHATS;
-    const hiddenChatsCount = conversations.length - visibleConversations.length;
+
+    const modalRows = filteredConversations.slice(0, modalRowLimit);
+
+    // The sentinel after the last rendered row grows the list as it nears the visible end. It
+    // remounts with each growth, so a list still short of the end keeps growing.
+    const growModalRowsNearEnd = useCallback((sentinel: HTMLDivElement | null) => {
+        if (!sentinel) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry?.isIntersecting) setModalRowLimit(limit => limit + MODAL_PAGE_SIZE);
+        }, { root: sentinel.parentElement, rootMargin: '0px 0px 600px 0px' });
+        observer.observe(sentinel);
+        return () => observer.disconnect();
+    }, []);
+
+    // Browsing groups chats by when they were last active. Search results stay flat, so
+    // they read in whatever order the search ranks them.
+    const modalSections = (() => {
+        if (!showAllChatsModal) return [];
+        const isSearch = !!searchQuery.trim();
+        const periodLabels = {
+            today: t('sidebar.today'),
+            yesterday: t('sidebar.yesterday'),
+            previous7Days: t('sidebar.previous7Days'),
+            previous30Days: t('sidebar.previous30Days'),
+        };
+        const sections: { label?: string; start: number; items: ConversationSummary[] }[] = [];
+        modalRows.forEach((conv, index) => {
+            const label = isSearch ? undefined : conversationPeriod(conv.updatedAt, periodLabels, i18n.language, now);
+            const last = sections.at(-1);
+            if (last && last.label === label) last.items.push(conv);
+            else sections.push({ label, start: index, items: [conv] });
+        });
+        return sections;
+    })();
+
+    const closeConversationMenu = () => {
+        setOpenConversationMenuId(null);
+        setOpenMenuContext(null);
+    };
 
     const toggleConversationMenu = (id: string, e: React.MouseEvent, context: 'sidebar' | 'modal') => {
         e.stopPropagation();
         setShowCopySubmenu(false);
         if (openConversationMenuId === id && openMenuContext === context) {
-            setOpenConversationMenuId(null);
-            setOpenMenuContext(null);
+            closeConversationMenu();
         } else {
             setOpenConversationMenuId(id);
             setOpenMenuContext(context);
         }
     };
 
-    const handleConversationKeyDown = (id: string, e: React.KeyboardEvent) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelectConversation(id);
-        }
+    // A drawer covers the page it opens, so choosing somewhere to go closes it
+    const closeIfDrawer = () => {
+        if (window.matchMedia(DRAWER_QUERY).matches) onClose?.();
     };
 
     const handleSelectConversation = (id: string) => {
         onSelectConversation(id);
-        setOpenConversationMenuId(null);
-        setOpenMenuContext(null);
+        closeIfDrawer();
+        closeConversationMenu();
     };
 
     const handleModalSelectConversation = (id: string) => {
-        // Pass search query as highlight term if full-text search matched in message content
-        const term = searchQuery.trim();
-        const conv = (searchResults ?? conversations).find(c => c.id === id);
-        const hasMessageMatch = conv?.matchSnippet;
-        onSelectConversation(id, hasMessageMatch ? term : undefined);
+        // A result that matched in its messages opens with the search found in them. One whose
+        // title holds every term is a quick switch, and a lookup by id or link finds the chat,
+        // not text in it. Read from the title, this holds before the server's results arrive.
+        const query = searchQuery.trim();
+        const title = filteredConversations.find(c => c.id === id)?.title;
+        const matchedInMessages = !search.conversationId && !search.terms.every(term => containsTerm(title, term));
+        onSelectConversation(id, !query ? undefined : matchedInMessages ? query : null);
+        closeIfDrawer();
         setShowAllChatsModal(false);
         setSearchQuery('');
         setSelectedIndex(0);
@@ -330,6 +650,8 @@ export function Sidebar({
                 setSelectedIndex(prev =>
                     prev < filteredConversations.length - 1 ? prev + 1 : prev
                 );
+                // Arrows held down can outrun the scroll that grows the list
+                setModalRowLimit(limit => Math.max(limit, selectedIndex + 2));
                 break;
             case 'ArrowUp':
                 if (filteredConversations.length === 0) return;
@@ -350,8 +672,7 @@ export function Sidebar({
     const startRename = (conv: ConversationSummary) => {
         setRenamingConversationId(conv.id);
         setRenameValue(conv.title);
-        setOpenConversationMenuId(null);
-        setOpenMenuContext(null);
+        closeConversationMenu();
     };
 
     // Focus the rename input after it mounts
@@ -390,205 +711,59 @@ export function Sidebar({
         finishRename();
     };
 
+    const itemActions = useStableHandlers<ConversationItemActions>({
+        select: (id, inModal) => inModal ? handleModalSelectConversation(id) : handleSelectConversation(id),
+        hover: setSelectedIndex,
+        toggleMenu: toggleConversationMenu,
+        toggleCopySubmenu: () => setShowCopySubmenu(prev => !prev),
+        startRename,
+        changeRename: setRenameValue,
+        submitRename,
+        cancelRename,
+        pin: (id, isPinned) => { closeConversationMenu(); onPinConversation(id, isPinned); },
+        copyLink: (id) => { closeConversationMenu(); onCopyConversationLink(id); },
+        copyChat: (id) => { closeConversationMenu(); onCopyConversationChat(id); },
+        copyRaw: (id) => { closeConversationMenu(); onCopyConversationRaw(id); },
+        delete: (id, e) => { closeConversationMenu(); onDeleteConversation(id, e); },
+    });
+
     // Render a conversation item (reused in both sidebar and modal)
-    const renderConversationItem = (conv: ConversationSummary, inModal = false, index?: number) => {
-        const liveState = conversationStates.get(conv.id);
-        const isActive = liveState?.isProcessing ?? conv.isActive ?? false;
-        const hasPendingConfirmation = (pendingConfirmations.get(conv.id)?.length ?? 0) > 0;
-        const isCompleted = liveState?.isCompleted ?? false;
-        const isStopped = liveState ? !liveState.isProcessing && liveState.isStopped : false;
-        // For completed/stopped tasks, show the final response instead of intermediate reasoning
-        const assistantMsg = liveState?.messages.findLast(m => m.role === 'assistant');
-        const latestReasoning = (isCompleted || isStopped) && assistantMsg?.content
-            ? assistantMsg.content
-            : (liveState?.latestReasoning ?? conv.latestReasoning);
-        const isSelected = inModal && index === selectedIndex;
-
+    const renderConversationItem = (conv: ConversationSummary, modalIndex?: number) => {
+        const inModal = modalIndex !== undefined;
+        const menuOpen = openConversationMenuId === conv.id && openMenuContext === (inModal ? 'modal' : 'sidebar');
         return (
-            <div
+            <ConversationItem
                 key={conv.id}
-                className={`conversation-item ${currentConversationId === conv.id ? 'active' : ''} ${isActive ? 'has-active-task' : ''} ${isSelected ? 'keyboard-selected' : ''}`}
-                onClick={() => inModal ? handleModalSelectConversation(conv.id) : handleSelectConversation(conv.id)}
-                onMouseEnter={() => inModal && index !== undefined && setSelectedIndex(index)}
-                onKeyDown={(e) => handleConversationKeyDown(conv.id, e)}
-                role="button"
-                tabIndex={inModal ? -1 : 0}
-                aria-label={t('sidebar.openConversation', { title: conv.title })}
-                aria-selected={isSelected}
-            >
-                {/* Activity indicator */}
-                {isActive && !hasPendingConfirmation ? (
-                    <Loader2 size={16} className="conversation-icon running" />
-                ) : hasPendingConfirmation ? (
-                    <AlertCircle size={16} className="conversation-icon needs-attention" />
-                ) : isCompleted ? (
-                    <CheckCircle size={16} className="conversation-icon completed" />
-                ) : conv.isAutomation ? (
-                    <Clock size={16} className="conversation-icon" />
-                ) : (
-                    <MessageSquare size={16} className="conversation-icon" />
-                )}
-
-                <div className="conversation-info">
-                    {renamingConversationId === conv.id ? (
-                        <input
-                            ref={renameInputRef}
-                            className="conversation-rename-input"
-                            value={renameValue}
-                            onChange={(e) => setRenameValue(e.target.value)}
-                            onKeyDown={(e) => {
-                                e.stopPropagation();
-                                if (e.key === 'Enter') submitRename(conv.id);
-                                if (e.key === 'Escape') cancelRename();
-                            }}
-                            onBlur={() => submitRename(conv.id)}
-                            onClick={(e) => e.stopPropagation()}
-                        />
-                    ) : (
-                        <>
-                            <span className="conversation-title">{conv.title}</span>
-                            {/* Match snippet from full-text search */}
-                            {conv.matchSnippet ? (
-                                <span className="conversation-match-snippet">{conv.matchSnippet}</span>
-                            ) : (isActive || isCompleted || hasPendingConfirmation) && latestReasoning ? (
-                                <span className="conversation-subtitle">
-                                    {(() => {
-                                        const firstLine = latestReasoning.split('\n')[0] ?? '';
-                                        return firstLine.length > 60
-                                            ? firstLine.slice(0, 60) + '...'
-                                            : firstLine;
-                                    })()}
-                                </span>
-                            ) : null}
-                        </>
-                    )}
-                </div>
-
-                <div className="conversation-menu-container">
-                    <button
-                        className="menu-btn"
-                        onClick={(e) => toggleConversationMenu(conv.id, e, inModal ? 'modal' : 'sidebar')}
-                        aria-label={t('sidebar.conversationActions')}
-                    >
-                        <MoreVertical size={16} />
-                    </button>
-
-                    {openConversationMenuId === conv.id && openMenuContext === (inModal ? 'modal' : 'sidebar') && (
-                        <div className="conversation-menu" role="menu">
-                            <button
-                                className="conversation-menu-item"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    startRename(conv);
-                                }}
-                                role="menuitem"
-                            >
-                                <Pencil size={14} />
-                                <span>{t('common.rename')}</span>
-                            </button>
-
-                            <button
-                                title={conv.isPinned ? t('sidebar.unpinFromHome') : t('sidebar.pinToHome')}
-                                className="conversation-menu-item"
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    setOpenConversationMenuId(null);
-                                    setOpenMenuContext(null);
-                                    onPinConversation(conv.id, !conv.isPinned);
-                                }}
-                                role="menuitem"
-                            >
-                                {conv.isPinned ? <PinOff size={14} /> : <Pin size={14} />}
-                                <span>{conv.isPinned ? t('sidebar.unpin') : t('sidebar.pin')}</span>
-                            </button>
-
-                            <div className={`conversation-menu-submenu-container ${showCopySubmenu ? 'open' : ''}`}>
-                                <button
-                                    className="conversation-menu-item"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setShowCopySubmenu(prev => !prev);
-                                    }}
-                                    role="menuitem"
-                                >
-                                    <Copy size={14} />
-                                    <span>{t('sidebar.copy')}</span>
-                                    <ChevronRight size={12} className="submenu-arrow" />
-                                </button>
-                                <div className="conversation-submenu" role="menu">
-                                    <button
-                                        className="conversation-menu-item"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenConversationMenuId(null);
-                                            setOpenMenuContext(null);
-                                            onCopyConversationLink(conv.id);
-                                        }}
-                                        role="menuitem"
-                                    >
-                                        <Link size={14} />
-                                        <span>{t('sidebar.copyLink')}</span>
-                                    </button>
-                                    <button
-                                        className="conversation-menu-item"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenConversationMenuId(null);
-                                            setOpenMenuContext(null);
-                                            onCopyConversationChat(conv.id);
-                                        }}
-                                        disabled={copyingConversationId === conv.id}
-                                        role="menuitem"
-                                    >
-                                        {copyingConversationId === conv.id ? (
-                                            <Loader2 size={14} className="spinning" />
-                                        ) : (
-                                            <MessageSquare size={14} />
-                                        )}
-                                        <span>{t('sidebar.copyMessages')}</span>
-                                    </button>
-                                    <button
-                                        className="conversation-menu-item"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenConversationMenuId(null);
-                                            setOpenMenuContext(null);
-                                            onCopyConversationRaw(conv.id);
-                                        }}
-                                        disabled={copyingConversationId === conv.id}
-                                        role="menuitem"
-                                    >
-                                        {copyingConversationId === conv.id ? (
-                                            <Loader2 size={14} className="spinning" />
-                                        ) : (
-                                            <FileText size={14} />
-                                        )}
-                                        <span>{t('sidebar.copyTrace')}</span>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <button
-                                className="conversation-menu-item danger"
-                                onClick={(e) => {
-                                    setOpenConversationMenuId(null);
-                                    setOpenMenuContext(null);
-                                    onDeleteConversation(conv.id, e);
-                                }}
-                                role="menuitem"
-                            >
-                                <Trash2 size={14} />
-                                <span>{t('common.delete')}</span>
-                            </button>
-                        </div>
-                    )}
-                </div>
-            </div>
+                conv={conv}
+                modalIndex={modalIndex}
+                isCurrent={currentConversationId === conv.id}
+                isSelected={inModal && modalIndex === selectedIndex}
+                liveState={conversationStates.get(conv.id)}
+                hasPendingConfirmation={(pendingConfirmations.get(conv.id)?.length ?? 0) > 0}
+                searchPattern={inModal ? searchPattern : undefined}
+                age={formatConversationAge(conv.updatedAt, i18n.language, now)}
+                menuOpen={menuOpen}
+                showCopySubmenu={menuOpen && showCopySubmenu}
+                isCopying={copyingConversationId === conv.id}
+                renameValue={renamingConversationId === conv.id ? renameValue : undefined}
+                renameInputRef={renameInputRef}
+                actions={itemActions}
+            />
         );
     };
 
     // Collapsed rail buttons are icon-only, so their label moves to tooltip + accessible name
     const iconOnly = (label: string) => (isOpen ? {} : { title: label, 'aria-label': label });
+    // Shown whether or not the label is, so the shortcut can be learned from the button
+    const withShortcut = (label: string, key: string) => ({
+        ...iconOnly(label),
+        title: `${label} (${MOD_KEY}${key})`,
+        'aria-keyshortcuts': `${IS_MAC ? 'Meta' : 'Control'}+${key}`,
+    });
+    const goTo = (go?: () => void) => () => {
+        go?.();
+        closeIfDrawer();
+    };
     const toggleLabel = isOpen ? t('sidebar.collapseSidebar') : t('sidebar.expandSidebar');
 
     return (
@@ -625,25 +800,24 @@ export function Sidebar({
                 </div>
 
                 <div className="sidebar-nav">
-                    <button className="sidebar-nav-btn new-chat-btn" onClick={onNewChat} {...iconOnly(t('sidebar.newChat'))}>
+                    <button className="sidebar-nav-btn new-chat-btn" onClick={goTo(onNewChat)} {...withShortcut(t('sidebar.newChat'), 'N')}>
                         <Plus size={16} />
                         <span>{t('sidebar.newChat')}</span>
                     </button>
-
-                    {/* The conversation list is hidden in the rail, so surface the all-chats modal here instead */}
+                    {/* The rail hides the recent list and its See all, so it carries See all here */}
                     {!isOpen && (
                         <button
-                            className="sidebar-nav-btn"
+                            className="sidebar-nav-btn see-all-rail-btn"
                             onClick={() => setShowAllChatsModal(true)}
-                            {...iconOnly(t('sidebar.allChats'))}
+                            {...withShortcut(t('sidebar.seeAll'), 'O')}
                         >
                             <Search size={16} />
-                            <span>{t('sidebar.allChats')}</span>
+                            <span>{t('sidebar.seeAll')}</span>
                         </button>
                     )}
                     <button
                         className={`sidebar-nav-btn ${currentPage === 'skills' ? 'active' : ''}`}
-                        onClick={onGoToSkills}
+                        onClick={goTo(onGoToSkills)}
                         {...iconOnly(t('sidebar.skills'))}
                     >
                         <ScrollText size={16} />
@@ -651,7 +825,7 @@ export function Sidebar({
                     </button>
                     <button
                         className={`sidebar-nav-btn ${currentPage === 'automations' ? 'active' : ''}`}
-                        onClick={onGoToAutomations}
+                        onClick={goTo(onGoToAutomations)}
                         {...iconOnly(t('sidebar.routines'))}
                     >
                         <Clock size={16} />
@@ -659,7 +833,7 @@ export function Sidebar({
                     </button>
                     <button
                         className={`sidebar-nav-btn ${currentPage === 'mcp-tools' ? 'active' : ''}`}
-                        onClick={onGoToMcpTools}
+                        onClick={goTo(onGoToMcpTools)}
                         {...iconOnly(t('sidebar.tools'))}
                     >
                         <Hammer size={16} />
@@ -667,7 +841,7 @@ export function Sidebar({
                     </button>
                     <button
                         className={`sidebar-nav-btn ${currentPage === 'settings' ? 'active' : ''}`}
-                        onClick={onGoToSettings}
+                        onClick={goTo(onGoToSettings)}
                         {...iconOnly(t('sidebar.settings'))}
                     >
                         <Settings size={16} />
@@ -676,14 +850,18 @@ export function Sidebar({
                 </div>
 
                 <div className="conversations-list">
+                    {conversations.length > 0 && (
+                        <h2 className="conversations-list-header">{t('sidebar.recent')}</h2>
+                    )}
                     {visibleConversations.map(conv => renderConversationItem(conv))}
 
                     {hasMoreChats && (
                         <button
-                            className="see-more-btn"
+                            className="all-chats-btn"
                             onClick={() => setShowAllChatsModal(true)}
+                            {...withShortcut(t('sidebar.seeAll'), 'O')}
                         >
-                            <span>{t('sidebar.seeMore', { count: hiddenChatsCount })}</span>
+                            <span>{t('sidebar.seeAll')}</span>
                             <ChevronRight size={14} />
                         </button>
                     )}
@@ -851,6 +1029,9 @@ export function Sidebar({
                 >
                     <div
                         className="chat-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={t('sidebar.allChats')}
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="chat-modal-header">
@@ -887,13 +1068,23 @@ export function Sidebar({
                             )}
                         </div>
 
-                        <div className="chat-modal-list" ref={listRef} role="listbox">
+                        <div className="chat-modal-list" ref={listRef} role="listbox" aria-label={t('sidebar.allChats')}>
                             {filteredConversations.length > 0 ? (
-                                filteredConversations.map((conv, index) => renderConversationItem(conv, true, index))
+                                modalSections.map(section => (
+                                    <div key={section.start} className="chat-modal-group" role="group" aria-label={section.label}>
+                                        {section.label && (
+                                            <div className="chat-modal-group-label" aria-hidden="true">{section.label}</div>
+                                        )}
+                                        {section.items.map((conv, i) => renderConversationItem(conv, section.start + i))}
+                                    </div>
+                                ))
                             ) : (
                                 <div className="no-conversations">
                                     {searchQuery ? t('sidebar.noChatsMatch') : t('sidebar.noConversations')}
                                 </div>
+                            )}
+                            {modalRows.length < filteredConversations.length && (
+                                <div key={modalRows.length} ref={growModalRowsNearEnd} aria-hidden="true" />
                             )}
                         </div>
 

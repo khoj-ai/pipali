@@ -8,7 +8,7 @@ Query with `shell_command`, using the bundled `bun` or `uv` runtimes (both are a
 What follows is behavior the schemas do not show.
 
 ## Conversations
-- `GET /api/conversations?q=<term>` searches titles and messages
+- `GET /api/conversations?q=<query>`: words match in any order across turns (quote a phrase to match verbatim); an id or `pipali://chat/<id>` link returns that chat first, then chats mentioning it
 - `GET /api/chat/{conversationId}/history` holds the full message history and metadata like cost and tokens. It can be large
 - Delegated conversations have `parentConversationId` set to the conversation that started them. Read one with `inspect_task`, or pull just the parts you need from its history
 

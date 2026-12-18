@@ -1,4 +1,5 @@
-import { serial, text, timestamp, pgTable, pgEnum, uuid, boolean, integer, jsonb, real, primaryKey, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { serial, text, timestamp, pgTable, pgEnum, uuid, boolean, integer, jsonb, real, primaryKey, foreignKey, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { type ATIFAgent, type ATIFFinalMetrics, type ATIFStep, type ATIFStepSource, type ATIFTrajectory } from '../processor/conversation/atif/atif.types';
 import { type TriggerConfig, type TriggerEventData } from '../automation/types';
 import { type ConfirmationRequest } from '../processor/confirmation/confirmation.types';
@@ -249,6 +250,27 @@ export const ConversationStep = pgTable('conversation_step', {
     primaryKey({ columns: [table.conversationId, table.stepId] }),
     index('conversation_step_conversation_id_idx').on(table.conversationId),
     index('conversation_step_source_idx').on(table.source),
+]);
+
+/**
+ * The text conversation search reads: each step's message when a user wrote it or an agent
+ * answered with it, never a tool call or a compaction summary. Steps hold their tool output
+ * too, so search reads this instead of decompressing every step. A trigger on
+ * conversation_step keeps it in step with every write, and rows go with their step.
+ */
+export const ConversationSearch = pgTable('conversation_search', {
+    conversationId: uuid('conversation_id').notNull(),
+    stepId: integer('step_id').notNull(),
+    message: text('message').notNull(),
+    // Lowercased as ILIKE would, so a match is a plain LIKE. Stored uncompressed (see the
+    // migration), since decompressing and case folding are most of what a scan costs.
+    folded: text('folded').notNull().generatedAlwaysAs(sql`lower(message)`),
+}, (table) => [
+    primaryKey({ columns: [table.conversationId, table.stepId] }),
+    foreignKey({
+        columns: [table.conversationId, table.stepId],
+        foreignColumns: [ConversationStep.conversationId, ConversationStep.stepId],
+    }).onDelete('cascade').onUpdate('cascade'),
 ]);
 
 // Web Search Provider Configuration Schema

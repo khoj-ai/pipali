@@ -98,6 +98,12 @@
     .task-gallery {
         padding: 24px 16px;
     }
+
+    /* Top-aligned, so the on-screen keyboard leaves the search results in view */
+    .chat-modal-overlay {
+        align-items: flex-start;
+        padding: 12px;
+    }
 }
 
 /*
@@ -165,5 +171,21 @@
 
     .btn-text-sm {
         padding: 0 12px;
+    }
+
+    /*
+     * Beside the age here rather than over it, so the age holds no room for it. The row
+     * has height to spare but its title needs the width.
+     */
+    .conversation-age {
+        min-width: 0;
+    }
+
+    .menu-btn {
+        padding: 8px 6px;
+    }
+
+    .keyboard-hint {
+        display: none;
     }
 }

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { zValidator, buildOpenApiSpec } from './openapi';
 import { db, getDefaultChatModel } from '../db';
 import { Automation, Conversation } from '../db/schema';
-import { asc, eq, desc, and, sql } from 'drizzle-orm';
+import { asc, eq, desc, and } from 'drizzle-orm';
 import { AiModelApi, ChatModel, User, UserChatModel } from '../db/schema';
 import { isAllowedOrigin } from './origin-guard';
 import { hasSettingsToken } from './settings-token';
@@ -49,6 +49,8 @@ import {
 import { confirmSandboxChange } from '../sandbox/permission-change';
 import { UNAPPLIED_CHANGE_STATUS } from '../events/own-change';
 import { APPROVAL_TOKEN_HEADER, SETTINGS_TOKEN_HEADER } from '../../shared';
+import { parseConversationSearch } from '../../shared/conversation-search';
+import { listConversationRows, shownConversation } from '../db/conversation-list';
 
 const log = createChildLogger({ component: 'api' });
 
@@ -179,104 +181,8 @@ api.get('/chat/:conversationId/history', async (c) => {
     return c.json({ history, chatModelId: conversation.chatModelId });
 });
 
-// Get all conversations for the user (with optional full-text search via ?q=)
-/**
- * One row per conversation, with the preview and reasoning line the sidebar shows.
- *
- * Each of those is a single step, found through the primary key on
- * (conversation_id, step_id) rather than by reading the conversation's steps - or, as
- * this once did, every step every conversation ever recorded, to keep one per
- * conversation and throw the rest away. That scan grew with the whole history and ran
- * on the same thread as the agent loop.
- */
-function conversationListQuery(userId: number, searchPattern: string | undefined) {
-    const searching = searchPattern !== undefined;
-
-    // Steps a search looks through: what the user wrote and what the agent said back,
-    // never a tool call or a compaction summary.
-    const searchableStep = sql`(s.source = 'user' OR (s.source = 'agent' AND NOT s.step ? 'tool_calls'))
-        AND NOT coalesce(s.step->'extra' ? 'is_compaction', false)`;
-
-    const matchLookup = searching
-        ? sql`
-            LEFT JOIN LATERAL (
-                SELECT s.step->>'message' AS message
-                FROM conversation_step s
-                WHERE s.conversation_id = c.id
-                  AND s.step->>'message' ILIKE ${searchPattern}
-                  AND ${searchableStep}
-                ORDER BY s.step_id ASC
-                LIMIT 1
-            ) hit ON true`
-        : sql``;
-
-    return sql`
-        SELECT
-            c.id,
-            c.title,
-            c.created_at,
-            c.updated_at,
-            c.chat_model_id,
-            c.automation_id,
-            c.parent_conversation_id,
-            c.is_pinned,
-            preview.message_preview,
-            reasoning.reasoning
-            ${searching ? sql`, hit.message AS match_message` : sql``}
-        FROM conversation c
-        LEFT JOIN LATERAL (
-            SELECT s.message_preview
-            FROM conversation_step s
-            WHERE s.conversation_id = c.id
-              AND s.source = 'user'
-              AND NOT coalesce(s.step->'extra' ? 'is_compaction', false)
-            ORDER BY s.step_id ASC
-            LIMIT 1
-        ) preview ON true
-        LEFT JOIN LATERAL (
-            SELECT s.step->>'reasoning_content' AS reasoning
-            FROM conversation_step s
-            WHERE s.conversation_id = c.id
-              AND s.source = 'agent'
-              AND s.step->>'reasoning_content' <> ''
-            ORDER BY s.step_id DESC
-            LIMIT 1
-        ) reasoning ON true
-        ${matchLookup}
-        WHERE c.user_id = ${userId}
-        ${searching ? sql`AND (c.title ILIKE ${searchPattern} OR hit.message IS NOT NULL)` : sql``}
-        ORDER BY c.updated_at DESC
-    `;
-}
-
-interface ConversationListRow {
-    id: string;
-    title: string | null;
-    created_at: Date;
-    updated_at: Date;
-    chat_model_id: number | null;
-    automation_id: string | null;
-    parent_conversation_id: string | null;
-    is_pinned: boolean;
-    message_preview: string | null;
-    reasoning: string | null;
-    match_message?: string | null;
-}
-
-/** A snippet of the matched message, with enough either side to read it in context. */
-function matchSnippetFor(message: string | null | undefined, q: string): string | undefined {
-    if (!message) return undefined;
-    const matchIndex = message.toLowerCase().indexOf(q.toLowerCase());
-    if (matchIndex === -1) return undefined;
-
-    const contextRadius = 50;
-    const start = Math.max(0, matchIndex - contextRadius);
-    const end = Math.min(message.length, matchIndex + q.length + contextRadius);
-    return `${start > 0 ? '...' : ''}${message.slice(start, end)}${end < message.length ? '...' : ''}`;
-}
-
 const conversationsQuerySchema = z.object({
-    q: z.string().optional().describe('Search conversation titles and messages'),
+    q: z.string().optional().describe('Words and "quoted phrases" a conversation\'s title or messages all contain, or a conversation id or pipali://chat link'),
 });
 
 api.get('/conversations', zValidator('query', conversationsQuerySchema), async (c) => {
@@ -285,29 +191,21 @@ api.get('/conversations', zValidator('query', conversationsQuerySchema), async (
         return c.json({ error: 'User not found' }, 404);
     }
 
-    const q = c.req.valid('query').q?.trim();
-    const searchPattern = q ? `%${q.replace(/%/g, '\\%').replace(/_/g, '\\_')}%` : undefined;
+    const parsed = parseConversationSearch(c.req.valid('query').q ?? '');
+    const search = parsed.terms.length > 0 ? parsed : undefined;
 
-    const { rows } = await db.execute(conversationListQuery(adminUser.id, searchPattern));
+    const rows = await listConversationRows(adminUser.id, search, c.req.raw.signal);
+    // The client gave up on this search before it ran, so nobody reads the answer
+    if (!rows) return c.body(null, 204);
 
-    const result = (rows as unknown as ConversationListRow[]).map(conv => {
-        const preview = conv.message_preview?.slice(0, 100) ?? '';
-
-        // A running conversation reports its own reasoning; a settled one is read back
-        // from the last step that recorded any.
+    const result = rows.map(conv => {
+        // Only a running conversation shows its reasoning, and it holds that in memory
         const sessionStatus = getActiveStatus(conv.id);
-        const latestReasoning = sessionStatus?.latestReasoning
-            ?? conv.reasoning?.split('\n')[0]?.replace(/^\*\*|\*\*$/g, '').slice(0, 80);
-
-        // A title match is already visible, so only a match in the messages needs showing.
-        const shownTitle = conv.title || preview || '';
-        const matchSnippet = q && !shownTitle.toLowerCase().includes(q.toLowerCase())
-            ? matchSnippetFor(conv.match_message, q)
-            : undefined;
+        const { title, preview, matchSnippet } = shownConversation(conv, search);
 
         return {
             id: conv.id,
-            title: shownTitle || 'New conversation',
+            title,
             preview,
             createdAt: conv.created_at,
             updatedAt: conv.updated_at,
@@ -316,7 +214,7 @@ api.get('/conversations', zValidator('query', conversationsQuerySchema), async (
             isAutomation: !!conv.automation_id,
             parentConversationId: conv.parent_conversation_id,
             isPinned: conv.is_pinned,
-            latestReasoning,
+            latestReasoning: sessionStatus?.latestReasoning,
             ...(matchSnippet !== undefined && { matchSnippet }),
         };
     });
