@@ -30,7 +30,7 @@ Integrate Jira, Linear, Slack etc. via MCP. Pipali can create issues, post messa
 ### Use your favorite AI models
 Use the right AI model for the right task. Model access is provided through the Pipali Platform — Single Sign On, no API key setup needed.
 
-Prefer to bring your own key or run models locally? Pipali works with OpenAI, Anthropic and Gemini API keys, and with local, self-hosted models via Ollama or any OpenAI Responses API compatible server.
+Prefer to bring your own key or run models locally? Pipali works with any server that speaks the [Open Responses](https://www.openresponses.org) API: local model servers like Ollama or vLLM, OpenAI itself, or a multi-provider router like OpenRouter or LiteLLM in front of any other vendor.
 
 ### Run safely
 Pipali runs commands safely in a local sandbox that restricts file and network access. This reduces your confirmation fatigue while it works safely on your computer.
@@ -60,9 +60,10 @@ Commands that need broader access require your explicit approval. You can config
   No. Model access is provided via the Pipali Platform.
 
 - **Can I use my own API keys or local models?**<br />
-  Yes. Set any of these environment variables before starting Pipali:
-  - Local models (Ollama etc.): `OPENAI_BASE_URL` to your server's OpenAI compatible endpoint (e.g. `http://localhost:11434/v1` for Ollama) and `OPENAI_API_KEY` to any value. Its models are discovered automatically, or list them in `OPENAI_MODELS`
-  - Your own keys: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`
+  Yes, via any [Open Responses](https://www.openresponses.org) compatible server (e.g. OpenAI, Ollama, OpenRouter or LiteLLM — see [CONTRIBUTING.md](CONTRIBUTING.md#model-providers) for details). Set these environment variables before starting Pipali:
+  - `OPENAI_BASE_URL`: your server's endpoint, e.g. `http://localhost:11434/v1` for Ollama. Leave it unset to use OpenAI
+  - `OPENAI_API_KEY`: the server's API key, or any value for a local server that takes none
+  - `OPENAI_MODELS` (optional): comma-separated models to offer. By default they are discovered from the server's `/models` endpoint
   - Skip signing in to the Pipali Platform: `PIPALI_ANON_MODE=true`. Web search then needs your own `EXA_API_KEY` or `SERPER_DEV_API_KEY`
 
   Note: *Local models need a capable machine and a model that handles tool calls well.*

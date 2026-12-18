@@ -7,11 +7,10 @@ import { createChildLogger } from './logger';
 
 const log = createChildLogger({ component: 'init' });
 
-const defaultGeminiModels = ['gemini-3-pro-preview', 'gemini-2.5-flash'];
-const defaultOpenAIModels = ['gpt-5.2'];
-const defaultAnthropicModels = ['claude-opus-4-5-20251101', 'claude-sonnet-4-5-20250929', 'claude-haiku-4-5-20251001'];
+const defaultOpenAIModels = ['gpt-6.2-sol', 'gpt-6-luna'];
 
-async function setupChatModelProvider(providerName: string, modelType: 'openai' | 'google' | 'anthropic', apiKey: string, desiredModels: string[], visionEnabled: boolean, apiBaseUrl?: string) {
+/** Seed a direct Open Responses provider and reconcile its models against the desired set */
+async function setupChatModelProvider(providerName: string, apiKey: string, desiredModels: string[], apiBaseUrl?: string) {
     const baseUrl = apiBaseUrl ?? null;
     const [existingProvider] = await db.select().from(AiModelApi).where(eq(AiModelApi.name, providerName));
 
@@ -41,7 +40,7 @@ async function setupChatModelProvider(providerName: string, modelType: 'openai' 
 
     const toAdd = desiredModels.filter(name => !existing.has(name));
     for (const name of toAdd) {
-        await db.insert(ChatModel).values({ name, friendlyName: name, modelType, visionEnabled, aiModelApiId: providerId });
+        await db.insert(ChatModel).values({ name, friendlyName: name, modelType: 'openai', visionEnabled: true, aiModelApiId: providerId });
     }
 
     const toRemove = existingModels.filter(m => !desired.has(m.name));
@@ -57,7 +56,7 @@ async function setupChatModelProvider(providerName: string, modelType: 'openai' 
 }
 
 /**
- * Discover available models from an OpenAI-compatible /v1/models endpoint.
+ * Discover available models from an Open Responses server's /v1/models endpoint.
  * Returns null on failure so callers can skip reconcile instead of nuking existing rows.
  */
 async function listOpenAICompatibleModels(apiKey: string, apiBaseUrl?: string): Promise<string[] | null> {
@@ -85,7 +84,7 @@ export async function initializeDatabase() {
         });
     }
 
-    // 2. Reconcile env-var-driven chat model providers (re-runs on each boot so changes propagate)
+    // 2. Reconcile the env-var-driven Open Responses provider (re-runs on each boot so changes propagate)
     if (process.env.OPENAI_API_KEY) {
         const explicit = process.env.OPENAI_MODELS?.split(',').map(m => m.trim()).filter(Boolean);
         // Precedence: OPENAI_MODELS > /v1/models discovery (custom endpoints only) > built-in defaults.
@@ -99,16 +98,10 @@ export async function initializeDatabase() {
             models = defaultOpenAIModels;
         }
         if (models) {
-            await setupChatModelProvider('OpenAI', 'openai', process.env.OPENAI_API_KEY, models, true, process.env.OPENAI_BASE_URL);
+            await setupChatModelProvider('OpenAI', process.env.OPENAI_API_KEY, models, process.env.OPENAI_BASE_URL);
         } else {
             log.warn(`Skipping OpenAI provider reconcile: could not discover models from ${process.env.OPENAI_BASE_URL}. Set OPENAI_MODELS to override.`);
         }
-    }
-    if (process.env.GEMINI_API_KEY) {
-        await setupChatModelProvider('Google Gemini', 'google', process.env.GEMINI_API_KEY, defaultGeminiModels, true);
-    }
-    if (process.env.ANTHROPIC_API_KEY) {
-        await setupChatModelProvider('Anthropic', 'anthropic', process.env.ANTHROPIC_API_KEY, defaultAnthropicModels, true);
     }
 
     // 3. Setup default MCP servers
