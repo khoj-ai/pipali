@@ -10,6 +10,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { ChatPage } from '../helpers/page-objects';
+import { readRenders, resetRenders, trackRenders } from '../helpers/react-renders';
 
 interface ListedConversation {
     id: string;
@@ -290,6 +291,48 @@ test.describe('Conversation List', () => {
 
         await expect(dialog).toBeHidden();
         await expect.poll(() => new URL(page.url()).searchParams.get('conversationId')).toBe(second!.id);
+    });
+});
+
+test.describe('All Chats beyond the rows it first renders', () => {
+    test.beforeEach(async ({ page }) => {
+        await trackRenders(page);
+        for (let i = 0; i < 60; i++) await seedConversation(page, `Long list chat ${i}`, ['hi', 'Hello.']);
+        await new ChatPage(page).goto();
+        await page.waitForLoadState('networkidle');
+        await page.keyboard.press('ControlOrMeta+o');
+    });
+
+    test('scrolling and the arrow keys reach every chat, in the listed order', async ({ page }) => {
+        const list = page.locator('.chat-modal-list');
+        const rows = list.locator('.conversation-item');
+        const titles = (await listConversations(page)).filter(c => !c.parentConversationId).map(c => `Open conversation: ${c.title}`);
+
+        for (let i = 0; i < 55; i++) await page.keyboard.press('ArrowDown');
+        const selected = list.locator('.conversation-item.keyboard-selected');
+        await expect(selected).toHaveAttribute('aria-label', titles[55]!);
+        await expect(selected).toBeInViewport();
+
+        await expect(async () => {
+            await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+            expect(await rows.count()).toBe(titles.length);
+        }).toPass();
+        expect(await rows.evaluateAll(els => els.map(el => el.getAttribute('aria-label')))).toEqual(titles);
+    });
+
+    test('hovering or arrowing redraws only the rows the selection moves between', async ({ page }) => {
+        const rows = page.locator('.chat-modal-list .conversation-item');
+        await rows.nth(1).hover();
+
+        await resetRenders(page);
+        await rows.nth(2).hover();
+        await expect(rows.nth(2)).toHaveClass(/keyboard-selected/);
+        expect((await readRenders(page)).counts.ConversationItem).toBe(2);
+
+        await resetRenders(page);
+        await page.keyboard.press('ArrowDown');
+        await expect(rows.nth(3)).toHaveClass(/keyboard-selected/);
+        expect((await readRenders(page)).counts.ConversationItem).toBe(2);
     });
 });
 
