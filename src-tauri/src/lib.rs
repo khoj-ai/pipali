@@ -1,5 +1,6 @@
 mod commands;
 mod notification;
+mod presence;
 mod wake_lock;
 
 use std::sync::Mutex;
@@ -594,6 +595,8 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             notification::macos_init(&handle);
 
+            presence::watch(handle.clone());
+
             // Show app in dock immediately
             show_in_dock(&handle);
 
@@ -727,7 +730,8 @@ pub fn run() {
             commands::get_settings_token,
             wake_lock::acquire_wake_lock,
             wake_lock::release_wake_lock,
-            notification::send_notification
+            notification::send_notification,
+            presence::is_user_away
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

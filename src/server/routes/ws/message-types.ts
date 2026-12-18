@@ -78,13 +78,23 @@ export interface VoiceModeCommand {
     enabled: boolean;
 }
 
+/**
+ * Whether this client's user has stepped away. A client is away until it says otherwise,
+ * so one that cannot tell never holds phone pushes back.
+ */
+export interface PresenceCommand {
+    type: 'presence';
+    away: boolean;
+}
+
 export type ClientMessage =
     | MessageCommand
     | StopCommand
     | ForkCommand
     | ConfirmationResponseCommand
     | ObserveCommand
-    | VoiceModeCommand;
+    | VoiceModeCommand
+    | PresenceCommand;
 
 // ============================================================================
 // Server → Client Messages

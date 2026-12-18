@@ -56,17 +56,6 @@ describe('ConversationEventBus', () => {
         expect(received2).toHaveLength(1);
     });
 
-    test('hasSubscribers reflects current state', () => {
-        const bus = new ConversationEventBus('conv-1');
-        expect(bus.hasSubscribers()).toBe(false);
-
-        const unsub = bus.subscribe(() => {});
-        expect(bus.hasSubscribers()).toBe(true);
-
-        unsub();
-        expect(bus.hasSubscribers()).toBe(false);
-    });
-
     test('replay buffer returns recent events', () => {
         const bus = new ConversationEventBus('conv-1');
         // Keep bus alive by setting an active run

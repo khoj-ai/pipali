@@ -6,6 +6,7 @@ import { getDefaultUser } from '../utils';
 import { getOrCreateBus, getBus } from '../events/conversation-event-bus';
 import { executeRun } from '../events/run-executor';
 import { queueMessageOnActiveRun } from '../events/conversation-runs';
+import { removeClient, setClientAway } from '../events/presence';
 import type { ClientMessage } from './ws/message-types';
 import {
     MessageCommandHandler,
@@ -99,6 +100,9 @@ async function handleClientMessage(
             return;
         case 'voice_mode':
             await VoiceModeCommandHandler.execute(ctx, message);
+            return;
+        case 'presence':
+            setClientAway(ws, message.away === true);
             return;
         default:
             return;
@@ -211,10 +215,12 @@ export const websocketHandler = {
         log.info('Client connected');
         ws.subscribe('runs');
         getConnectionContext(ws);
+        setClientAway(ws, true);
     },
 
     close(ws: ServerWebSocket<WebSocketData>) {
         log.info('Client disconnected');
+        removeClient(ws);
         const ctx = activeConnections.get(ws);
         if (!ctx) return;
 

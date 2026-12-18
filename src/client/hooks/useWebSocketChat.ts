@@ -21,6 +21,7 @@ import type { Message, Thought, ConversationState, ConfirmationRequest, Confirma
 import type { RefusalInfo } from '../../shared';
 import { preventIdleSleep, releaseIdleSleep } from '../utils/wake-lock';
 import { approvalRefused, getApprovalCredential, refreshApprovalCredential } from '../utils/approval';
+import { watchAway } from '../utils/presence';
 import { formatToolCallsForSidebar, generateUUID, generateDeterministicId } from '../utils/formatting';
 import { dropUnansweredReply, mergeHistoryWithLive, type ChatHistory } from '../utils/chat-messages';
 import { useReadableTextStream } from './useReadableTextStream';
@@ -1644,6 +1645,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
     const observedConversationsRef = useRef<Set<string>>(new Set());
     const persistTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const voiceModeRef = useRef(voiceMode);
+    const awayRef = useRef(true);
 
     const dispatchTextDelta = useCallback((args: { conversationId: string; runId: string; delta: string }) => {
         dispatch({ type: 'TEXT_DELTA', ...args });
@@ -1941,6 +1943,8 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
             dispatch({ type: 'CONNECTION_OPENED' });
             // A new socket can mean a restarted server, which the desktop app's token follows
             void refreshApprovalCredential();
+            // The server counts a new socket as away until told otherwise
+            if (!awayRef.current) ws.send(JSON.stringify({ type: 'presence', away: false }));
         };
 
         ws.onclose = () => {
@@ -1968,6 +1972,14 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
             wsRef.current?.close();
         };
     }, [connect]);
+
+    // Phone pushes go out only while no one is at a screen that shows this app
+    useEffect(() => watchAway((away) => {
+        awayRef.current = away;
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+            wsRef.current.send(JSON.stringify({ type: 'presence', away }));
+        }
+    }), []);
 
     // Auto-observe locally-known in-flight runs so reloads restore live updates
     // (including pending confirmation requests) without requiring navigation.

@@ -210,10 +210,6 @@ export class ConversationEventBus {
         for (const event of progress) this.deliver(event);
     }
 
-    hasSubscribers(): boolean {
-        return this.subscribers.size > 0;
-    }
-
     getReplayEvents(): ConversationEvent[] {
         // Replay exists to let late observers catch up on an in-flight run.
         // If there's no active run, clients should rely on persisted history instead.
@@ -281,6 +277,13 @@ export function newestActiveRun(): { bus: ConversationEventBus; run: RunHandle }
         if (!newest || run.startedAt > newest.run.startedAt) newest = { bus, run };
     }
     return newest;
+}
+
+/** Every confirmation a run is waiting on, across all conversations. */
+export function* waitingConfirmations(): Generator<{ bus: ConversationEventBus; pending: PendingConfirmation }> {
+    for (const bus of buses.values()) {
+        for (const pending of bus.activeRun?.pendingConfirmations.values() ?? []) yield { bus, pending };
+    }
 }
 
 export function removeBus(conversationId: string): void {

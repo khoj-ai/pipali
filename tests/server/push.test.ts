@@ -37,6 +37,8 @@ mock.module('web-push', () => ({
 
 const { pushConfirmationRequest, pushRunComplete, __test__ } = await import('../../src/server/push');
 const pushRoutes = (await import('../../src/server/routes/push')).default;
+const { websocketHandler } = await import('../../src/server/routes/ws');
+const { createConfirmationCallback } = await import('../../src/server/routes/ws/confirmation-manager');
 
 function confirmation(options: ConfirmationOption[], overrides: Partial<ConfirmationRequest> = {}): ConfirmationRequest {
     return {
@@ -278,6 +280,99 @@ describe('what a confirmation says it is about', () => {
     /** "Don't ask again" is withheld on purpose, so it is not an answer gone missing. */
     test('says nothing about an option it withheld by design', async () => {
         expect(await bodyFor(confirmation(YES_NO, { title: 'Run rm -rf build/' }))).toBe('Run rm -rf build/');
+    });
+});
+
+/**
+ * Someone at an unlocked computer already has Pipali's own notifications, so the phone stays
+ * quiet until no connected client has anyone in front of it. Driven through the real socket
+ * handler and confirmation path; only delivery is stubbed.
+ */
+describe('who is at the computer', () => {
+    type FakeSocket = Parameters<typeof websocketHandler.open>[0];
+    const open: FakeSocket[] = [];
+
+    function connect(): FakeSocket {
+        const ws = { subscribe: () => {}, send: () => {} } as unknown as FakeSocket;
+        websocketHandler.open(ws);
+        open.push(ws);
+        return ws;
+    }
+
+    function disconnect(ws: FakeSocket) {
+        websocketHandler.close(ws);
+        open.splice(open.indexOf(ws), 1);
+    }
+
+    const report = (ws: FakeSocket, away: boolean) =>
+        websocketHandler.message(ws, JSON.stringify({ type: 'presence', away }));
+
+    /** Raise a confirmation on a live run, left waiting for an answer. */
+    function ask(requestId: string) {
+        const bus = getOrCreateBus('conv-presence');
+        bus.user = { id: USER_ID } as NonNullable<typeof bus.user>;
+        bus.activeRun ??= createRunHandle('run-1', 'msg-1', bus.conversationId);
+        const requestConfirmation = createConfirmationCallback(bus, bus.conversationId, bus.activeRun);
+        requestConfirmation(confirmation(YES_NO, { requestId })).catch(() => {});
+    }
+
+    const pushedRequests = async () => {
+        await Bun.sleep(0);
+        return delivered.map(d => JSON.parse(d.payload).requestId);
+    };
+
+    beforeEach(() => {
+        clearAllBuses();
+        withDevices(PHONE);
+    });
+
+    afterEach(() => {
+        for (const ws of [...open]) disconnect(ws);
+        for (const pending of getOrCreateBus('conv-presence').activeRun?.pendingConfirmations.values() ?? []) {
+            pending.reject(new Error('test over'));
+        }
+    });
+
+    /**
+     * Locking the computer is the moment the phone becomes the only way to reach them, so
+     * what was already waiting goes then rather than holding the run until they are back.
+     */
+    test('a confirmation reaches the phone only once the computer is locked', async () => {
+        const desktop = connect();
+        await report(desktop, false);
+
+        ask('asked-at-desk');
+        expect(await pushedRequests()).toEqual([]);
+
+        await report(desktop, true);
+        expect(await pushedRequests()).toEqual(['asked-at-desk']);
+
+        ask('asked-while-locked');
+        expect(await pushedRequests()).toEqual(['asked-at-desk', 'asked-while-locked']);
+
+        await report(desktop, false);
+        ask('asked-after-unlock');
+        expect(await pushedRequests()).toEqual(['asked-at-desk', 'asked-while-locked']);
+    });
+
+    /** A desktop browser cannot see the screen lock, so it never vouches for anyone. */
+    test('a client that never says someone is there holds nothing back', async () => {
+        connect();
+
+        ask('asked-unseen');
+        expect(await pushedRequests()).toEqual(['asked-unseen']);
+    });
+
+    /** A phone with Pipali open shows it there; one that drops its socket needs the push. */
+    test('the last client present leaving sends it, whichever kind it is', async () => {
+        const phone = connect();
+        await report(phone, false);
+
+        ask('asked-on-phone');
+        expect(await pushedRequests()).toEqual([]);
+
+        disconnect(phone);
+        expect(await pushedRequests()).toEqual(['asked-on-phone']);
     });
 });
 
