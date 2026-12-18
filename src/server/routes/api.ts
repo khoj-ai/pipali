@@ -1,6 +1,7 @@
 import os from 'os';
 import path from 'path';
 import { Hono, type Context } from 'hono';
+import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
 import { zValidator, buildOpenApiSpec } from './openapi';
@@ -19,6 +20,7 @@ import files from './files';
 
 import { getDefaultUser } from '../utils';
 import { atifConversationService } from '../processor/conversation/atif/atif.service';
+import { chatViewStep, stepImages } from '../processor/conversation/atif/chat-view';
 import { getActiveStatus } from '../sessions';
 import { transcribeAudio, synthesizeSpeech, summarizeForSpeech, VoiceUnavailableError } from '../voice';
 import { PlatformAuthError } from '../http/platform-fetch';
@@ -160,7 +162,11 @@ api.post('/chat', zValidator('json', schema), async (c) => {
     return c.json({ response: ended.data.response, conversationId: run.conversationId });
 });
 
-api.get('/chat/:conversationId/history', async (c) => {
+const historyQuerySchema = z.object({
+    view: z.enum(['chat']).optional().describe('chat: only what the chat shows, with images as links to fetch'),
+});
+
+api.get('/chat/:conversationId/history', zValidator('query', historyQuerySchema), compress(), async (c) => {
     const conversationId = c.req.param('conversationId');
     // validate uuid
     try {
@@ -175,17 +181,39 @@ api.get('/chat/:conversationId/history', async (c) => {
         return c.json({ error: 'Conversation not found' }, 404);
     }
 
-    // Pass chat history to frontend
-    const history = conversation.trajectory.steps;
+    const steps = conversation.trajectory.steps;
+    const history = c.req.valid('query').view === 'chat'
+        ? steps.map(step => chatViewStep(conversationId, step))
+        : steps;
 
     return c.json({ history, chatModelId: conversation.chatModelId });
+});
+
+const stepImageParamsSchema = z.object({
+    conversationId: z.uuid(),
+    stepId: z.coerce.number().int(),
+    index: z.coerce.number().int(),
+});
+
+api.get('/chat/:conversationId/steps/:stepId/images/:index', zValidator('param', stepImageParamsSchema), async (c) => {
+    const { conversationId, stepId, index } = c.req.valid('param');
+    const step = await atifConversationService.getStep(conversationId, stepId);
+    const image = step && stepImages(step)[index];
+    if (!image) return c.json({ error: 'Image not found' }, 404);
+
+    // Left uncached: step ids are reused after a rewind, so a link can later name another image
+    return c.body(Buffer.from(image.data!, 'base64'), 200, {
+        'Content-Type': image.mime_type!,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': 'sandbox',
+    });
 });
 
 const conversationsQuerySchema = z.object({
     q: z.string().optional().describe('Words and "quoted phrases" a conversation\'s title or messages all contain, or a conversation id or pipali://chat link'),
 });
 
-api.get('/conversations', zValidator('query', conversationsQuerySchema), async (c) => {
+api.get('/conversations', zValidator('query', conversationsQuerySchema), compress(), async (c) => {
     const [adminUser] = await db.select().from(User).where(eq(User.email, getDefaultUser().email));
     if (!adminUser) {
         return c.json({ error: 'User not found' }, 404);

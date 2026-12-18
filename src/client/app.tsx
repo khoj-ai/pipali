@@ -1026,7 +1026,7 @@ const App = () => {
         try {
             const modelSeqAtRequest = conversationModelChangeSeq.current.get(id) ?? 0;
             historyLoadedConversationIdRef.current = null;
-            const res = await apiFetch(`/api/chat/${id}/history`);
+            const res = await apiFetch(`/api/chat/${id}/history?view=chat`);
             if (!res.ok) return;
             const data = await res.json();
             mergeHistory(id, buildChatHistory(data.history, count => t('thoughts.recalledMemories', { count })));

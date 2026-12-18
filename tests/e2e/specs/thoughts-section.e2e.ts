@@ -340,4 +340,45 @@ test.describe('Train of Thought Section', () => {
         expect(finalThoughtsCount).toBeGreaterThanOrEqual(firstThoughtsCount);
     });
 
+    test('should load a tool\'s image only when its step is opened', async ({ page }) => {
+        const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+        const rawOutput = 'raw model output only the model reads';
+        const seeded = await page.request.post('/api/conversations/import/atif', {
+            data: {
+                title: 'Screenshot review',
+                atifData: JSON.stringify({
+                    schema_version: 'ATIF-v1.4',
+                    session_id: 'screenshot-review-session',
+                    agent: { name: 'pipali', version: '1.0.0', model_name: 'test-model' },
+                    steps: [
+                        { step_id: 1, timestamp: '2024-01-01T10:00:01Z', source: 'user', message: 'What is in the screenshot?' },
+                        {
+                            step_id: 2, timestamp: '2024-01-01T10:00:02Z', source: 'agent', message: '',
+                            tool_calls: [{ tool_call_id: 'call-1', function_name: 'view_file', arguments: { path: '/tmp/shot.png' } }],
+                            observation: { results: [{ source_call_id: 'call-1', content: [
+                                { type: 'text', text: 'Read image file: /tmp/shot.png' },
+                                { type: 'image', data: png, mime_type: 'image/png', source_type: 'base64' },
+                            ] }] },
+                            extra: { raw_output: [rawOutput] },
+                        },
+                        { step_id: 3, timestamp: '2024-01-01T10:00:03Z', source: 'agent', message: 'A single pixel.' },
+                    ],
+                }),
+            },
+        });
+        const conversationId = (await seeded.json()).conversationId;
+
+        const history = page.waitForResponse(response => response.url().includes(`/api/chat/${conversationId}/history`));
+        await page.goto(`/?conversationId=${conversationId}`);
+        const body = await (await history).text();
+        expect(body).not.toContain(png);
+        expect(body).not.toContain(rawOutput);
+
+        await chatPage.expandThoughts();
+        await page.locator('.thought-item .thought-tool').first().click();
+        const image = page.locator('.read-file-image img');
+        await expect(image).toHaveAttribute('src', /\/api\/chat\/.+\/steps\/2\/images\/0$/);
+        await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+    });
+
 });

@@ -1,5 +1,7 @@
 // Tool result status detection utilities
 
+import { getApiBaseUrl } from './api';
+
 export type ToolResultStatus = 'success' | 'error' | 'neutral';
 
 export interface MultimodalItem {
@@ -8,6 +10,14 @@ export interface MultimodalItem {
     data?: string;
     mime_type?: string;
     source_type?: string;
+    /** Where to fetch an image that history links to rather than carries */
+    url?: string;
+}
+
+export function imageSrc(item: MultimodalItem): string | undefined {
+    if (item.url) return `${getApiBaseUrl()}${item.url}`;
+    if (item.data && item.mime_type) return `data:${item.mime_type};base64,${item.data}`;
+    return undefined;
 }
 
 /** Parse multimodal content from a tool result string */

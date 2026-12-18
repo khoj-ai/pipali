@@ -103,6 +103,15 @@ export class ATIFConversationService {
     return rows.map(row => row.step);
   }
 
+  async getStep(conversationId: string, stepId: number): Promise<ATIFStep | undefined> {
+    const [row] = await db
+      .select({ step: ConversationStep.step })
+      .from(ConversationStep)
+      .where(and(eq(ConversationStep.conversationId, conversationId), eq(ConversationStep.stepId, stepId)));
+
+    return row?.step;
+  }
+
   /**
    * Creates a new conversation with ATIF trajectory
    */

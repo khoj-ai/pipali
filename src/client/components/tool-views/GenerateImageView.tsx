@@ -1,7 +1,7 @@
 // Generate image tool result view
 
 import { ExternalLink } from '../ExternalLink';
-import { parseMultimodalContent } from '../../utils/toolStatus';
+import { imageSrc, parseMultimodalContent } from '../../utils/toolStatus';
 
 interface GenerateImageViewProps {
     result: string;
@@ -9,18 +9,19 @@ interface GenerateImageViewProps {
 
 export function GenerateImageView({ result }: GenerateImageViewProps) {
     const multimodal = parseMultimodalContent(result);
-    const imageItem = multimodal?.find(c => c.type === 'image' && c.data && c.mime_type);
+    const imageItem = multimodal?.find(c => c.type === 'image');
+    const src = imageItem && imageSrc(imageItem);
     const textContent = multimodal
         ?.filter(c => c.type === 'text').map(c => c.text).filter(Boolean).join('\n')
-        || (!imageItem ? result : '');
+        || (!src ? result : '');
 
     // Extract file path from "Generated image saved to: /path/to/file"
     const filePathMatch = textContent.match(/saved to:\s*(\S+)/);
     const filePath = filePathMatch?.[1];
 
-    const imgElement = imageItem ? (
+    const imgElement = src ? (
         <img
-            src={`data:${imageItem.mime_type};base64,${imageItem.data}`}
+            src={src}
             alt={textContent || "Generated image"}
             title={textContent || "Generated image"}
         />
