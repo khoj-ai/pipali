@@ -211,19 +211,29 @@ export function stopConversationRun(conversationId: string, reason: 'user_stop' 
 }
 
 /**
- * Hard stop every delegated child of a conversation that is still running.
+ * The delegated children of a conversation that are running now.
  *
  * Driven from the DB rather than run-scoped state so children spawned during an
- * earlier run are still reachable. Returns the ids actually stopped.
+ * earlier run are still reachable.
  */
-export async function stopDelegatedChildren(parentConversationId: string): Promise<string[]> {
+export async function runningDelegatedChildren(
+    parentConversationId: string,
+): Promise<{ id: string; title: string | null; startedAt: number }[]> {
     const children = await db
-        .select({ id: Conversation.id })
+        .select({ id: Conversation.id, title: Conversation.title })
         .from(Conversation)
         .where(eq(Conversation.parentConversationId, parentConversationId));
 
+    return children.flatMap(child => {
+        const run = getBus(child.id)?.activeRun;
+        return run ? [{ ...child, startedAt: run.startedAt }] : [];
+    });
+}
+
+/** Hard stop every delegated child of a conversation that is still running. Returns the ids stopped. */
+export async function stopDelegatedChildren(parentConversationId: string): Promise<string[]> {
     const stopped: string[] = [];
-    for (const child of children) {
+    for (const child of await runningDelegatedChildren(parentConversationId)) {
         if (stopConversationRun(child.id)) stopped.push(child.id);
     }
     return stopped;

@@ -70,6 +70,13 @@
         "dismissBillingAlert": "Ignorer l'alerte de facturation"
     },
     "inputArea": {
+        "background": {
+            "running_one": "{{count}} en cours en arrière-plan",
+            "running_other": "{{count}} en cours en arrière-plan",
+            "viewLog": "Voir le journal",
+            "openChat": "Ouvrir le chat",
+            "stop": "Arrêter"
+        },
         "askAnything": "Pose n'importe quelle question",
         "tipBackgroundTask": "Astuce : Utilise {{modKey}}Entr\u00e9e pour lancer la t\u00e2che en arri\u00e8re-plan",
         "tipForkConversation": "Astuce : Utilise {{modKey}}Entr\u00e9e pour dupliquer cette conversation",

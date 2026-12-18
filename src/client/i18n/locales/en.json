@@ -70,6 +70,13 @@
         "dismissBillingAlert": "Dismiss billing alert"
     },
     "inputArea": {
+        "background": {
+            "running_one": "{{count}} running in the background",
+            "running_other": "{{count}} running in the background",
+            "viewLog": "View log",
+            "openChat": "Open chat",
+            "stop": "Stop"
+        },
         "askAnything": "Ask anything",
         "tipBackgroundTask": "Tip: Use {{modKey}}Enter to start task in background",
         "tipForkConversation": "Tip: Use {{modKey}}Enter to fork this conversation",

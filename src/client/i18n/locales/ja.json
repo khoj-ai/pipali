@@ -70,6 +70,13 @@
         "dismissBillingAlert": "請求アラートを閉じる"
     },
     "inputArea": {
+        "background": {
+            "running_one": "バックグラウンドで{{count}}件実行中",
+            "running_other": "バックグラウンドで{{count}}件実行中",
+            "viewLog": "ログを見る",
+            "openChat": "チャットを開く",
+            "stop": "停止"
+        },
         "askAnything": "何でも聞いてください",
         "tipBackgroundTask": "ヒント: {{modKey}}Enterでバックグラウンドでタスクを開始",
         "tipForkConversation": "ヒント: {{modKey}}Enterでこの会話を分岐",

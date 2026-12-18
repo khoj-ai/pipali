@@ -44,6 +44,12 @@ export const PARENT_INBOX_KINDS = ['delegated_task_update', 'background_command_
 export type ParentInboxKind = typeof PARENT_INBOX_KINDS[number];
 
 /**
+ * A `system` step noting that the user stopped background work. It reaches the model on
+ * its next turn but starts none, and the chat has nothing to show for it.
+ */
+export const BACKGROUND_STOPPED_KIND = 'background_stopped';
+
+/**
  * Policy categories a model's refusal can name, whichever provider declined. The chat has
  * a message for each; a refusal with no category, or one not listed, gets a general one.
  */

@@ -468,7 +468,16 @@ export async function stopTask(
         return errorResult(`Conversation ${args.conversation_id} not found`);
     }
 
-    const conversationId = args.conversation_id;
+    const stopped = stopDelegatedRun(args.conversation_id);
+    return {
+        compiled: stopped
+            ? `Stopped conversation ${args.conversation_id}.`
+            : `Conversation ${args.conversation_id} had no run in progress.`,
+    };
+}
+
+/** Hard stop a delegated task without its parent being told it did not finish. */
+export function stopDelegatedRun(conversationId: string): boolean {
     // Marked first: stopping publishes the run_stopped that clears this.
     stoppedOnPurpose.add(conversationId);
     const stopped = stopConversationRun(conversationId);
@@ -479,9 +488,5 @@ export async function stopTask(
     } else {
         stoppedOnPurpose.delete(conversationId);
     }
-    return {
-        compiled: stopped
-            ? `Stopped conversation ${args.conversation_id}.`
-            : `Conversation ${args.conversation_id} had no run in progress.`,
-    };
+    return !!stopped;
 }

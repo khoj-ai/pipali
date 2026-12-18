@@ -6,7 +6,7 @@
  * conversation is told when it exits - the same inbox delegated tasks report through.
  */
 
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { ChatPage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
 import { stopAllActiveConversations, stopAllActiveRunsFromHome } from '../helpers/cleanup';
@@ -168,5 +168,133 @@ test.describe('Background commands', () => {
         await expect(answers.nth(0).locator(Selectors.thoughtsSection)).toHaveCount(1);
         await expect(answers.nth(1)).toContainText('finished while I was answering');
         await expect(answers.nth(1).locator(Selectors.thoughtsSection)).toHaveCount(0);
+    });
+});
+
+type BackgroundWork = { commands: { pid: number }[]; tasks: { conversationId: string }[] };
+
+async function backgroundWorkOf(request: APIRequestContext, conversationId: string): Promise<BackgroundWork> {
+    return await (await request.get(`/api/conversations/${conversationId}/background`)).json() as BackgroundWork;
+}
+
+async function stoppedNotes(request: APIRequestContext, conversationId: string): Promise<string[]> {
+    return (await historyOf(request, conversationId))
+        .filter(s => s.extra?.kind === 'background_stopped')
+        .map(s => s.message!);
+}
+
+/**
+ * A conversation's background work outlives its turns, so it is shown while the chat is
+ * idle and can be stopped one piece at a time. The conversation is told, but not woken.
+ */
+test.describe('Background work indicator', () => {
+    const started: string[] = [];
+
+    test.afterEach(async ({ page, request }) => {
+        // Deleting a conversation ends the commands it started
+        for (const conversationId of started.splice(0)) await request.delete(`/api/conversations/${conversationId}`);
+        await stopAllActiveConversations(page, request);
+        await stopAllActiveRunsFromHome(page);
+    });
+
+    async function startLongJob(chatPage: ChatPage, page: Page): Promise<string> {
+        await chatPage.goto();
+        await chatPage.sendMessage('start a long background job');
+        const conversationId = await chatPage.waitForConversationId();
+        started.push(conversationId);
+        await chatPage.waitForConfirmationDialog();
+        await chatPage.clickConfirmationButton('yes');
+        await expect(page.locator(Selectors.assistantMessage).last())
+            .toContainText('long job is running', { timeout: 15000 });
+        await expect.poll(() => chatPage.isProcessing(), { timeout: 15000 }).toBe(false);
+        return conversationId;
+    }
+
+    test('a hard stop leaves a command running until it is stopped from the indicator', async ({ page, request }) => {
+        const chatPage = new ChatPage(page);
+        const conversationId = await startLongJob(chatPage, page);
+        const indicator = page.locator(Selectors.backgroundWorkButton);
+
+        // Shown on an idle chat, with nothing to prompt a look
+        await expect(indicator).toBeVisible({ timeout: 10000 });
+
+        // The command is older than the turn that gets stopped
+        await chatPage.sendMessage('run a pausable analysis');
+        await chatPage.waitForProcessing();
+        await chatPage.waitForThoughts();
+        await chatPage.stopTask();
+        await expect(indicator).toBeVisible();
+        expect((await backgroundWorkOf(request, conversationId)).commands).toHaveLength(1);
+
+        await indicator.click();
+        const row = page.locator(Selectors.backgroundWorkRow);
+        await expect(row).toContainText('long-job-started');
+        const answers = await chatPage.getMessageCount();
+        await row.getByRole('button', { name: 'Stop' }).click();
+
+        await expect(indicator).toBeHidden();
+        expect((await backgroundWorkOf(request, conversationId)).commands).toHaveLength(0);
+        expect(await stoppedNotes(request, conversationId)).toEqual([expect.stringContaining('[Background command stopped by the user]')]);
+
+        // Told on the next turn, not woken for it, and a stop it asked for is not news
+        await page.waitForTimeout(4000);
+        expect(await chatPage.isProcessing()).toBe(false);
+        expect(await chatPage.getMessageCount()).toEqual(answers);
+        expect(await backgroundUpdates(request, conversationId)).toHaveLength(0);
+
+        // Work started later shows up as a closed chip, not a popover left open from before
+        await chatPage.sendMessage('start a long background job');
+        await chatPage.waitForConfirmationDialog();
+        await chatPage.clickConfirmationButton('yes');
+        await expect(indicator).toBeVisible({ timeout: 15000 });
+        await expect(page.locator(Selectors.backgroundWorkRow)).toBeHidden();
+    });
+
+    test('deleting a conversation stops its commands', async ({ page, request }) => {
+        const conversationId = await startLongJob(new ChatPage(page), page);
+        expect((await backgroundWorkOf(request, conversationId)).commands).toHaveLength(1);
+
+        await request.delete(`/api/conversations/${conversationId}`);
+
+        await expect.poll(
+            async () => (await backgroundWorkOf(request, conversationId)).commands,
+            { timeout: 10000, message: 'expected the command to be stopped with its conversation' },
+        ).toHaveLength(0);
+    });
+
+    test('a delegated chat is listed while its parent is idle, and can be opened or stopped', async ({ page, request }) => {
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.sendMessage('delegate a long task');
+        const parentId = await chatPage.waitForConversationId();
+        started.push(parentId);
+        await expect(page.locator(Selectors.assistantMessage).last())
+            .toContainText('task is under way', { timeout: 15000 });
+        await expect.poll(() => chatPage.isProcessing(), { timeout: 15000 }).toBe(false);
+
+        const indicator = page.locator(Selectors.backgroundWorkButton);
+        await expect(indicator).toBeVisible({ timeout: 10000 });
+        await indicator.click();
+        const row = page.locator(Selectors.backgroundWorkRow);
+        await expect(row).toContainText('Long delegated task');
+        const [{ conversationId: childId }] = (await backgroundWorkOf(request, parentId)).tasks as [{ conversationId: string }];
+
+        await row.getByRole('button', { name: 'Open chat' }).click();
+        expect(await chatPage.waitForConversationId()).toBe(childId);
+
+        await chatPage.gotoConversation(parentId);
+        await indicator.click();
+        const answers = await chatPage.getMessageCount();
+        await row.getByRole('button', { name: 'Stop' }).click();
+
+        await expect(indicator).toBeHidden();
+        expect((await backgroundWorkOf(request, parentId)).tasks).toHaveLength(0);
+        expect(await stoppedNotes(request, parentId)).toEqual([expect.stringContaining('[Delegated task stopped by the user]')]);
+
+        // The task's own report that it did not finish would wake the parent to relay a stop it asked for
+        await page.waitForTimeout(4000);
+        expect(await chatPage.isProcessing()).toBe(false);
+        expect(await chatPage.getMessageCount()).toEqual(answers);
+        expect((await historyOf(request, parentId)).filter(s => s.extra?.kind === 'delegated_task_update')).toHaveLength(0);
     });
 });

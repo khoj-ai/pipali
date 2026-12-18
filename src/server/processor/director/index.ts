@@ -422,7 +422,7 @@ REQUIRED:
                 },
                 run_in_background: {
                     type: 'boolean',
-                    description: 'Set true for work that outlives a tool call: builds, test suites, dev servers. Returns the pid and a log file to tail or grep, and you are told when the command exits. No time limit, so timeout does not apply.',
+                    description: 'Set true for work that outlives a tool call: builds, test suites, dev servers. Returns the pid and a log file capturing stdout and stderr to tail or grep. Notifies you when the command exits. No time limit, so timeout does not apply.',
                 },
             },
             required: ['justification', 'command', 'read_only'],

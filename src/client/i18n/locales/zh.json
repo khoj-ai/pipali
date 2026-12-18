@@ -70,6 +70,13 @@
         "dismissBillingAlert": "忽略账单提醒"
     },
     "inputArea": {
+        "background": {
+            "running_one": "{{count}} 项正在后台运行",
+            "running_other": "{{count}} 项正在后台运行",
+            "viewLog": "查看日志",
+            "openChat": "打开聊天",
+            "stop": "停止"
+        },
         "askAnything": "随便问点什么",
         "tipBackgroundTask": "提示：使用 {{modKey}}Enter 在后台启动任务",
         "tipForkConversation": "提示：使用 {{modKey}}Enter 分叉此对话",

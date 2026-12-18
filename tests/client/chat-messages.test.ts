@@ -263,6 +263,17 @@ describe('buildChatHistory — turns woken by background work', () => {
         expect(turnOpen).toBe(false);
     });
 
+    test('a note that the user stopped background work opens no turn', () => {
+        const { messages, turnOpen } = buildChatHistory([
+            step(1, 'user', { message: 'Start the build in the background' }),
+            step(2, 'agent', { message: 'It is building.' }),
+            step(3, 'system', { message: '[Background command stopped by the user] pid 42', extra: { kind: 'background_stopped' } }),
+        ], label);
+
+        expect(messages.map(m => m.id)).toEqual(['1', '2']);
+        expect(turnOpen).toBe(false);
+    });
+
     test('a woken turn starts no earlier than the answer it follows', () => {
         const answer = step(4, 'agent', { message: 'Started them, I will report back.' });
         const { messages } = buildChatHistory([

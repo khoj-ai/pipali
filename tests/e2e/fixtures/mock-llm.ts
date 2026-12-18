@@ -758,6 +758,49 @@ export function slowDelegationScenario(): MockScenario {
     };
 }
 
+/** Hands off work that outlives the parent's turn, leaving the parent idle while it runs. */
+export function longDelegationScenario(): MockScenario {
+    return {
+        name: 'long-delegation',
+        queryPattern: '^delegate a long task',
+        iterations: [
+            {
+                thought: 'Handing off a long-running piece of work.',
+                toolCalls: [
+                    {
+                        function_name: 'delegate_task',
+                        arguments: { title: 'Long delegated task', message: 'delegated long work' },
+                        tool_call_id: 'tc-delegate-long-1',
+                    },
+                ],
+            },
+        ],
+        finalResponse: 'The long task is under way.',
+    };
+}
+
+/** The body of a long delegated task: one step, then a final response held open. */
+export function delegatedLongWorkScenario(): MockScenario {
+    return {
+        name: 'delegated-long-work',
+        queryPattern: '^delegated long work',
+        iterations: [
+            {
+                thought: 'Getting started.',
+                toolCalls: [
+                    {
+                        function_name: 'list_files',
+                        arguments: { path: '.', pattern: '*' },
+                        tool_call_id: 'tc-delegated-long-1',
+                    },
+                ],
+            },
+        ],
+        finalResponse: 'The long work is done.',
+        finalResponseDelayMs: 30000,
+    };
+}
+
 /**
  * Starts two tasks at once, then waits on both together - the reason wait_for_tasks
  * exists once run_in_background covers the single-task case.
@@ -987,6 +1030,32 @@ export function delegateAndStopScenario(): MockScenario {
     };
 }
 
+/** Starts a command that is still running long after the turn that started it ends. */
+export function longBackgroundCommandScenario(): MockScenario {
+    return {
+        name: 'long-background-command',
+        queryPattern: '^start a long background job',
+        iterations: [
+            {
+                thought: 'This will run for a while, so I will start it and move on.',
+                toolCalls: [
+                    {
+                        function_name: 'shell_command',
+                        arguments: {
+                            justification: 'Start the long job',
+                            command: 'echo long-job-started; sleep 120',
+                            read_only: true,
+                            run_in_background: true,
+                        },
+                        tool_call_id: 'tc-long-background-1',
+                    },
+                ],
+            },
+        ],
+        finalResponse: 'The long job is running.',
+    };
+}
+
 /**
  * Starts a long command and then changes its mind, all within one turn - the case where
  * the stop's own exit event could push the conversation into answering twice.
@@ -1191,6 +1260,9 @@ export const defaultMockScenarios: MockScenario[] = [
     delegateAndWaitScenario(),
     delegateTwoAndWaitScenario(),
     backgroundCommandScenario(),
+    longBackgroundCommandScenario(),
+    longDelegationScenario(),
+    delegatedLongWorkScenario(),
     stopBackgroundCommandScenario(),
     backgroundUpdateMidRunScenario(),
     backgroundUpdateDuringFinalResponseScenario(),

@@ -8,6 +8,7 @@ import { voiceCoachKey } from '../../utils/voice/voice-coach';
 import type { StagedFile } from '../../hooks/useFileDrop';
 import { useDraftText, type ComposerDraft } from '../../hooks/useComposerDraft';
 import { ConfirmationDialog } from '../confirmation/ConfirmationDialog';
+import { BackgroundWork } from './BackgroundWork';
 import { formatFileSize } from '../../utils/formatting';
 import { localImageSrc } from '../../utils/markdown';
 import { getApiBaseUrl } from '../../utils/api';
@@ -348,6 +349,8 @@ export function InputArea({
                                     </div>
                                 )}
                             </div>
+
+                            <BackgroundWork conversationId={conversationId} isProcessing={isProcessing} />
                         </div>
                         <div className="input-toolbar-right">
                             <input

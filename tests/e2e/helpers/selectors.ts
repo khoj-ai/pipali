@@ -21,6 +21,10 @@ export const Selectors = {
     sendButton: '.action-button.send',
     stopButton: '.action-button.stop',
 
+    // Background work
+    backgroundWorkButton: '.background-work-btn',
+    backgroundWorkRow: '.background-work-row',
+
     // Messages
     messages: '.messages',
     message: '.message',

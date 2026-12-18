@@ -17,6 +17,7 @@ import auth from './auth';
 import push from './push';
 import approvers from './approvers';
 import files from './files';
+import backgroundWork from './background-work';
 
 import { getDefaultUser } from '../utils';
 import { atifConversationService } from '../processor/conversation/atif/atif.service';
@@ -34,6 +35,7 @@ import { syncPlatformModels, syncPlatformWebTools } from '../auth';
 import { createChildLogger } from '../logger';
 import { IS_COMPILED_BINARY, EMBEDDED_CHANGELOG } from '../embedded-assets';
 import { getBus } from '../events/conversation-event-bus';
+import { stopBackgroundProcessesFor } from '../events/background-processes';
 import { startConversationRun, stopConversationRun } from '../events/conversation-runs';
 import type { RunCompleteMessage, RunStoppedMessage } from './ws/message-types';
 import { getServer } from '../server-instance';
@@ -325,6 +327,8 @@ api.delete('/conversations/:conversationId', async (c) => {
     if (deleted.length === 0) {
         return c.json({ error: 'Conversation not found' }, 404);
     }
+    // Their exit reports would have nowhere to land
+    stopBackgroundProcessesFor(conversationId);
     return c.json({ success: true });
 });
 
@@ -1102,5 +1106,8 @@ api.route('/approvers', approvers);
 
 // Local files: inline images and viewer content
 api.route('/files', files);
+
+// Background shell commands and delegated chats a conversation still has running
+api.route('/conversations/:conversationId/background', backgroundWork);
 
 export default api;

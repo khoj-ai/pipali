@@ -36,7 +36,6 @@ const MAX_LISTED_COMMAND_CHARS = 100;
 export interface BackgroundProcess {
     pid: number;
     conversationId: string;
-    /** Server-side only, so an operator reading logs can tell what a pid is. */
     command: string;
     logPath: string;
     startedAt: Date;
@@ -256,7 +255,7 @@ export function stopBackgroundProcess(pid: number): boolean {
     return true;
 }
 
-/** Stopping a conversation stops the work it started, commands included. */
+/** A hard stop leaves these running; deleting the conversation they report to ends them. */
 export function stopBackgroundProcessesFor(conversationId: string): number[] {
     const stopped: number[] = [];
     for (const record of processes.values()) {
@@ -275,6 +274,10 @@ export function killAllBackgroundProcesses(): void {
         record.stopRequested = true;
         signalGroup(record.pid, 'SIGTERM');
     }
+}
+
+export function listRunningBackgroundProcesses(conversationId: string): BackgroundProcess[] {
+    return [...processes.values()].filter(p => p.conversationId === conversationId && p.running);
 }
 
 export function getBackgroundProcess(pid: number): BackgroundProcess | undefined {

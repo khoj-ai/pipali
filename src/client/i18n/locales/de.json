@@ -70,6 +70,13 @@
         "dismissBillingAlert": "Abrechnungshinweis ausblenden"
     },
     "inputArea": {
+        "background": {
+            "running_one": "{{count}} läuft im Hintergrund",
+            "running_other": "{{count}} laufen im Hintergrund",
+            "viewLog": "Protokoll ansehen",
+            "openChat": "Chat öffnen",
+            "stop": "Stoppen"
+        },
         "askAnything": "Frag irgendetwas",
         "tipBackgroundTask": "Tipp: Mit {{modKey}}Enter den Task im Hintergrund starten",
         "tipForkConversation": "Tipp: Mit {{modKey}}Enter diese Unterhaltung verzweigen",

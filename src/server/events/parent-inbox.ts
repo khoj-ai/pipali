@@ -13,7 +13,7 @@
 
 import { atifConversationService } from '../processor/conversation/atif/atif.service';
 import type { User } from '../db/schema';
-import type { ParentInboxKind } from '../../shared';
+import { BACKGROUND_STOPPED_KIND, type ParentInboxKind } from '../../shared';
 import { getBus } from './conversation-event-bus';
 import { startConversationRun } from './conversation-runs';
 import { createChildLogger } from '../logger';
@@ -82,17 +82,19 @@ export interface DeliverToParentOptions {
     /** Written verbatim as a system step, so make it self-contained. */
     message: string;
     /** Names the kind of operation reporting in, for anything reading steps back. */
-    kind?: ParentInboxKind;
+    kind?: ParentInboxKind | typeof BACKGROUND_STOPPED_KIND;
 }
 
 /**
  * Append an update to a conversation and make sure the agent acts on it.
  *
  * If a run is in flight the update joins it; otherwise the conversation is woken so
- * the user hears about the result without having to ask.
+ * the user hears about the result without having to ask. A note of a stop the user asked
+ * for joins a run in flight too, but never wakes the conversation.
  */
 export async function deliverToParent(options: DeliverToParentOptions): Promise<void> {
     const { parentConversationId, user, message, kind = 'delegated_task_update' } = options;
+    const wakes = kind !== BACKGROUND_STOPPED_KIND;
 
     if (suppressed.has(parentConversationId)) {
         log.debug({ parentConversationId }, 'Delivery suppressed - the agent is waiting on this itself');
@@ -115,6 +117,7 @@ export async function deliverToParent(options: DeliverToParentOptions): Promise<
     if (bus?.activeRun) {
         const run = bus.activeRun;
         run.injectedSteps.push(step);
+        if (!wakes) return;
 
         // The run picks the update up at its next iteration, but it may already be past
         // its last one, so wake the conversation once the run settles. A run that ended
@@ -139,7 +142,7 @@ export async function deliverToParent(options: DeliverToParentOptions): Promise<
         return;
     }
 
-    scheduleWakeup(parentConversationId, user);
+    if (wakes) scheduleWakeup(parentConversationId, user);
 }
 
 function scheduleWakeup(conversationId: string, user: typeof User.$inferSelect): void {
