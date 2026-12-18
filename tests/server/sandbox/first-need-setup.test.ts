@@ -1,7 +1,7 @@
 /**
  * On Windows the sandbox needs a one-time setup, behind a UAC prompt. The first command that
  * needs it raises that prompt, once, and a "no" is not asked again. A sandbox that is only
- * restarting does not need it.
+ * starting or restarting does not need it, and commands on any platform wait for it.
  *
  * The runtime's failure to start is produced by making its initialize throw, the way it does
  * before the sandbox account exists, and setup stands in for the install behind the prompt.
@@ -14,6 +14,7 @@ import path from 'path';
 import { SandboxManager, type WindowsInstallResult } from '@anthropic-ai/sandbox-runtime';
 import { getDefaultConfig } from '../../../src/server/sandbox/config';
 import {
+    initializeSandbox,
     initializeSandboxWithConfig,
     isSandboxActive,
     setUpSandboxOnFirstNeed,
@@ -40,6 +41,7 @@ describe('Windows sandbox setup on first need', () => {
 
     afterEach(async () => {
         SandboxManager.initialize = realInitialize;
+        globalThis.__pipaliUnitDb = undefined;
         await initializeSandboxWithConfig({ ...getDefaultConfig(), enabled: false });
         if (realDataDir === undefined) delete process.env.PIPALI_DATA_DIR;
         else process.env.PIPALI_DATA_DIR = realDataDir;
@@ -131,6 +133,29 @@ describe('Windows sandbox setup on first need', () => {
         expect(prompts).toBe(0);
         expect(isSandboxActive()).toBe(true);
         await restart;
+    });
+
+    test('the server starts without waiting on the sandbox, and a command waits for it', async () => {
+        const savedSettings = {
+            id: 1, enabled: true, allowLocalBinding: true,
+            allowedWritePaths: [], deniedWritePaths: [], deniedReadPaths: [], allowedDomains: [],
+        };
+        globalThis.__pipaliUnitDb = { select: () => ({ limit: async () => [savedSettings] }) };
+        // As on Windows with a large profile, where the start takes minutes
+        const start = Promise.withResolvers<void>();
+        SandboxManager.initialize = () => start.promise;
+
+        await initializeSandbox();
+        expect(isSandboxActive()).toBe(false);
+
+        let ready = false;
+        const command = setUpSandboxOnFirstNeed({ platform: 'darwin' }).then(() => { ready = true; });
+        await Bun.sleep(10);
+        expect(ready).toBe(false);
+
+        start.resolve();
+        await command;
+        expect(isSandboxActive()).toBe(true);
     });
 
     test('declining the setup leaves a sandbox that was running, running', async () => {
