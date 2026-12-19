@@ -175,6 +175,7 @@ export function CreateAutomationModal({ onClose, onCreated }: CreateAutomationMo
                             value={chatModelId ?? ''}
                             onChange={(e) => setChatModelId(e.target.value ? Number(e.target.value) : null)}
                             className="automation-model-select"
+                            aria-label={t('automations.model')}
                         >
                             <option value="">{defaultModelLabel}</option>
                             {models.map(model => (

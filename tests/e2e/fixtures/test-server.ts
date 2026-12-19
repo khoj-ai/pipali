@@ -90,6 +90,10 @@ export class TestServer {
             PIPALI_TEST_MODE: 'true',
             // Skip platform authentication for tests
             PIPALI_ANON_MODE: 'true',
+            // Two stand-in models for the mock LLM to answer as, in place of any provider
+            // the developer's env configures, so local runs see the same models as CI
+            OPENAI_API_KEY: 'e2e-mock',
+            OPENAI_MODELS: 'mock-model-a,mock-model-b',
             // Use isolated skills directory for testing
             PIPALI_SKILLS_DIR: this.skillsDir,
             // Keep the developer's real memories out of catalogues and recall

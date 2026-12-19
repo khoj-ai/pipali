@@ -1150,7 +1150,7 @@ test.describe('Automations Page', () => {
             await automationsPage.goto();
             await automationsPage.openAutomationDetail('Pinned Model Routine');
             await automationsPage.clickEditButton();
-            await automationsPage.detailModal.locator('.automation-model-select').selectOption({ label });
+            await automationsPage.detailModal.getByRole('combobox', { name: 'Model', exact: true }).selectOption({ label });
             await automationsPage.saveAutomation();
 
             expect((await readAutomation(page, automationId)).chatModelId).toBe(model.id);
@@ -1170,7 +1170,7 @@ test.describe('Automations Page', () => {
             const createModal = page.locator(Selectors.createAutomationModal);
             await expect(createModal).toBeVisible();
             await createModal.locator('.instructions-textarea').fill('Summarise the release notes each morning');
-            await createModal.locator('.automation-model-select').selectOption({ label: model.friendlyName || model.name });
+            await createModal.getByRole('combobox', { name: 'Model', exact: true }).selectOption({ label: model.friendlyName || model.name });
             await createModal.locator('button[type="submit"]').click();
             await expect(createModal).toBeHidden({ timeout: 5000 });
 
@@ -1273,7 +1273,7 @@ test.describe('Automations Page', () => {
             await automationsPage.goto();
             await automationsPage.openAutomationDetail('Unpinned Model Routine');
             await automationsPage.clickEditButton();
-            await automationsPage.detailModal.locator('.automation-model-select').selectOption({ value: '' });
+            await automationsPage.detailModal.getByRole('combobox', { name: 'Model', exact: true }).selectOption({ value: '' });
             await automationsPage.saveAutomation();
 
             expect((await readAutomation(page, automationId)).chatModelId).toBeNull();
