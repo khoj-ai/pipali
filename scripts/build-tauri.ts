@@ -27,6 +27,7 @@
 
 import path from "path";
 import fs from "fs/promises";
+import JSZip from "jszip";
 
 const ROOT_DIR = path.resolve(import.meta.dirname, "..");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
@@ -117,6 +118,22 @@ async function downloadWithCurl(url: string, outputPath: string): Promise<void> 
 }
 
 /**
+ * Extract a zip in-process, so the build needs no unzip on the host
+ */
+async function extractZip(zipPath: string, destDir: string): Promise<void> {
+    const zip = await JSZip.loadAsync(await Bun.file(zipPath).arrayBuffer());
+    for (const entry of Object.values(zip.files)) {
+        if (entry.dir) continue;
+        const dest = path.resolve(destDir, entry.name);
+        if (!dest.startsWith(path.resolve(destDir) + path.sep)) {
+            throw new Error(`Zip entry escapes its folder: ${entry.name}`);
+        }
+        await fs.mkdir(path.dirname(dest), { recursive: true });
+        await Bun.write(dest, await entry.async("uint8array"));
+    }
+}
+
+/**
  * Download the Bun runtime binary for the target platform
  */
 async function downloadBunRuntime(platform: Platform): Promise<string> {
@@ -152,16 +169,8 @@ async function downloadBunRuntime(platform: Platform): Promise<string> {
         throw new Error(`Failed to download Bun from ${downloadUrl}: ${err}`);
     }
 
-    // Extract using unzip
     const extractDir = path.join(tempDir, "extracted");
-    await fs.mkdir(extractDir, { recursive: true });
-
-    const unzipProc = Bun.spawn(["unzip", "-q", zipPath, "-d", extractDir], {
-        cwd: tempDir,
-        stdout: "inherit",
-        stderr: "inherit",
-    });
-    await unzipProc.exited;
+    await extractZip(zipPath, extractDir);
 
     // Find the bun binary in the extracted directory
     const bunBinaryName = isWindows ? "bun.exe" : "bun";
@@ -208,12 +217,7 @@ async function downloadUvRuntime(platform: Platform): Promise<string> {
     await fs.mkdir(extractDir, { recursive: true });
 
     if (isWindows) {
-        const unzipProc = Bun.spawn(["unzip", "-q", archivePath, "-d", extractDir], {
-            cwd: tempDir,
-            stdout: "inherit",
-            stderr: "inherit",
-        });
-        await unzipProc.exited;
+        await extractZip(archivePath, extractDir);
     } else {
         const tarProc = Bun.spawn(["tar", "-xzf", archivePath, "-C", extractDir], {
             cwd: tempDir,
