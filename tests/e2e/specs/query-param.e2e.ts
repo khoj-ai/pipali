@@ -23,13 +23,10 @@ test.describe('Query Parameter - Auto-start conversation', () => {
 
         // Should be on chat page (not home)
         // The query param should have been cleared from URL
-        const url = new URL(page.url());
-        expect(url.searchParams.get('q')).toBeNull();
+        await expect(page).not.toHaveURL(/[?&]q=/);
 
         // User message should appear with the query content
-        await page.waitForTimeout(500);
-        const messageCount = await chatPage.getMessageCount();
-        expect(messageCount.user).toBe(1);
+        await expect(chatPage.userMessages).toHaveCount(1);
 
         // Verify the user message content matches the query
         const userMessages = await chatPage.getUserMessages();
@@ -90,9 +87,7 @@ test.describe('Query Parameter - Auto-start conversation', () => {
         await chatPage.waitForConnection();
 
         // User message should appear
-        await page.waitForTimeout(500);
-        const messageCount = await chatPage.getMessageCount();
-        expect(messageCount.user).toBe(1);
+        await expect(chatPage.userMessages).toHaveCount(1);
 
         // Verify the user message content matches (special chars preserved)
         const userMessages = await chatPage.getUserMessages();

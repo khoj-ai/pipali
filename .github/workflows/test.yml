@@ -43,10 +43,15 @@ jobs:
         timeout-minutes: 5
 
   e2e-tests:
-    name: 🎭 E2E Tests
+    name: 🎭 E2E Tests (${{ matrix.shard }}/3)
     # Playwright installs browsers only for Ubuntu releases it knows, so this moves
     # with a Playwright upgrade rather than with GitHub's ubuntu-latest
     runs-on: ubuntu-26.04
+    # Tests share one server, so they run in series; each shard gets its own server
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: ⬇️ Checkout Code
         uses: actions/checkout@v4
@@ -63,7 +68,7 @@ jobs:
         run: bunx playwright install --with-deps chromium
 
       - name: 🧪 Run E2E Tests
-        run: bun run test:e2e
+        run: bun run test:e2e --shard=${{ matrix.shard }}/3
         timeout-minutes: 10
         env:
           # Run in anonymous mode for tests (no platform auth needed)
@@ -73,6 +78,6 @@ jobs:
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
           retention-days: 7
