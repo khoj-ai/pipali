@@ -74,6 +74,7 @@
             "running_one": "{{count}} en cours en arrière-plan",
             "running_other": "{{count}} en cours en arrière-plan",
             "viewLog": "Voir le journal",
+            "showCommand": "Afficher la commande",
             "openChat": "Ouvrir le chat",
             "stop": "Arrêter"
         },

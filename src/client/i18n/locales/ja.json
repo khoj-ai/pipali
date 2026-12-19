@@ -74,6 +74,7 @@
             "running_one": "バックグラウンドで{{count}}件実行中",
             "running_other": "バックグラウンドで{{count}}件実行中",
             "viewLog": "ログを見る",
+            "showCommand": "コマンドを表示",
             "openChat": "チャットを開く",
             "stop": "停止"
         },

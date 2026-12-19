@@ -74,6 +74,7 @@
             "running_one": "{{count}} running in the background",
             "running_other": "{{count}} running in the background",
             "viewLog": "View log",
+            "showCommand": "Show command",
             "openChat": "Open chat",
             "stop": "Stop"
         },

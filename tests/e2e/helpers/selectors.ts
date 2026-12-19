@@ -24,6 +24,7 @@ export const Selectors = {
     // Background work
     backgroundWorkButton: '.background-work-btn',
     backgroundWorkRow: '.background-work-row',
+    backgroundWorkCommand: '.background-work-command',
 
     // Messages
     messages: '.messages',

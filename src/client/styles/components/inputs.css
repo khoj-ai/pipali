@@ -591,6 +591,36 @@
     color: var(--color-text);
 }
 
+button.background-work-label {
+    padding: 0;
+    background: none;
+    border: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.background-work-label[aria-expanded="true"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.background-work-command {
+    /* Lines up under the label, past the row's icon */
+    margin: 0 4px 4px 30px;
+    padding: 6px 8px;
+    max-height: 120px;
+    overflow-y: auto;
+    background: var(--color-bg-muted);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--color-text);
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
 .background-work-age {
     font-size: 11px;
     font-variant-numeric: tabular-nums;

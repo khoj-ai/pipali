@@ -42,6 +42,7 @@ backgroundWork.get('/', zValidator('param', conversationParam), async (c) => {
         commands: listRunningBackgroundProcesses(conversationId).map(record => ({
             pid: record.pid,
             command: record.command,
+            justification: record.justification,
             logPath: record.logPath,
             startedAt: record.startedAt.toISOString(),
         })),

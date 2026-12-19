@@ -228,7 +228,10 @@ test.describe('Background work indicator', () => {
 
         await indicator.click();
         const row = page.locator(Selectors.backgroundWorkRow);
-        await expect(row).toContainText('long-job-started');
+        await expect(row).toContainText('Start the long job');
+        await expect(row).not.toContainText('long-job-started');
+        await row.getByRole('button', { name: 'Start the long job' }).click();
+        await expect(page.locator(Selectors.backgroundWorkCommand)).toHaveText('echo long-job-started; sleep 120');
         const answers = await chatPage.getMessageCount();
         await row.getByRole('button', { name: 'Stop' }).click();
 

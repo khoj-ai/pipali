@@ -74,6 +74,7 @@
             "running_one": "{{count}} läuft im Hintergrund",
             "running_other": "{{count}} laufen im Hintergrund",
             "viewLog": "Protokoll ansehen",
+            "showCommand": "Befehl anzeigen",
             "openChat": "Chat öffnen",
             "stop": "Stoppen"
         },

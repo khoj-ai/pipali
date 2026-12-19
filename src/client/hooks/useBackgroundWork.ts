@@ -4,6 +4,7 @@ import { apiFetch } from '../utils/api';
 export interface BackgroundCommand {
     pid: number;
     command: string;
+    justification?: string;
     logPath: string;
     startedAt: string;
 }

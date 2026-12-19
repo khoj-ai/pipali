@@ -279,7 +279,7 @@ export async function shellCommand(
             const describeExit = sandboxed
                 ? (exitCode: number, errors: string) => describeSandboxRefusals(commandId, { exitCode, errors })
                 : undefined;
-            return startInBackground({ command, workingDir, startIn, shellCmd, env, query, describeExit }, options);
+            return startInBackground({ command, justification, workingDir, startIn, shellCmd, env, query, describeExit }, options);
         }
 
         const proc = Bun.spawn({
@@ -408,6 +408,7 @@ function captureOutput(stream: ReadableStream<Uint8Array>) {
 function startInBackground(
     prepared: {
         command: string;
+        justification?: string;
         workingDir: string;
         /** The folder the command starts in, workingDir as the sandbox spells it */
         startIn: string;
@@ -418,7 +419,7 @@ function startInBackground(
     },
     options?: ShellCommandOptions,
 ): ShellCommandResult {
-    const { command, workingDir, startIn, shellCmd, env, query, describeExit } = prepared;
+    const { command, justification, workingDir, startIn, shellCmd, env, query, describeExit } = prepared;
     const base = { query, file: workingDir, uri: workingDir };
 
     if (!options?.conversationId || !options?.user) {
@@ -431,6 +432,7 @@ function startInBackground(
             cwd: startIn,
             env,
             command,
+            justification,
             conversationId: options.conversationId,
             user: options.user,
             describeExit,

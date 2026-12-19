@@ -74,6 +74,7 @@
             "running_one": "{{count}} 项正在后台运行",
             "running_other": "{{count}} 项正在后台运行",
             "viewLog": "查看日志",
+            "showCommand": "显示命令",
             "openChat": "打开聊天",
             "stop": "停止"
         },

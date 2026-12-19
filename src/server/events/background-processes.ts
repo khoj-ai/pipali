@@ -37,6 +37,8 @@ export interface BackgroundProcess {
     pid: number;
     conversationId: string;
     command: string;
+    /** Why the agent ran it, in words the user can follow. */
+    justification?: string;
     logPath: string;
     startedAt: Date;
     running: boolean;
@@ -64,6 +66,7 @@ export interface StartBackgroundProcessOptions {
     cwd: string;
     env: Record<string, string | undefined>;
     command: string;
+    justification?: string;
     conversationId: string;
     user: typeof User.$inferSelect;
     /** Adds to the exit report, given how the command exited and the end of its output. */
@@ -148,6 +151,7 @@ export function startBackgroundProcess(options: StartBackgroundProcessOptions): 
             pid: proc.pid,
             conversationId: options.conversationId,
             command: options.command,
+            justification: options.justification,
             logPath,
             startedAt: new Date(),
             running: true,
