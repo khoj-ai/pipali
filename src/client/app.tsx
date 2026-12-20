@@ -27,6 +27,7 @@ import { useFocusManagement, useFileDrop, useModels, useSidecar, useWebSocketCha
 // Utils
 import { setApiBaseUrl, apiFetch } from "./utils/api";
 import { IS_TOUCH } from "./utils/platform";
+import { fitAppAboveKeyboard } from "./utils/viewport";
 import { generateUUID, getToolCategory, formatAttachedFilesBlock, type ToolCategory } from "./utils/formatting";
 import { buildChatHistory } from "./utils/chat-messages";
 import { ensureServiceWorker } from "./utils/push";
@@ -93,6 +94,8 @@ const App = () => {
     useEffect(() => {
         setApiBaseUrl(baseUrl);
     }, [baseUrl]);
+
+    useEffect(fitAppAboveKeyboard, []);
 
     // Fetch platform URL on mount
     useEffect(() => {

@@ -163,6 +163,14 @@
     /* Wide enough that the send button's overlay stops short of its neighbour. */
     .input-toolbar-right { gap: 8px; }
 
+    /*
+     * Safari zooms into a field set under 16px as it takes focus, which pushes the
+     * composer's controls off screen and keeps it from fitting above the keyboard.
+     */
+    .input-form textarea {
+        font-size: 16px;
+    }
+
     /* The tool picker's text buttons and each row's checkbox label. */
     .btn-text-sm,
     .tool-toggle {
