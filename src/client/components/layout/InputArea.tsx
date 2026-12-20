@@ -154,6 +154,12 @@ export function InputArea({
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [setShowModelDropdown]);
 
+    // Typing picks up after a draft restored from an earlier visit.
+    useEffect(() => {
+        const textarea = textareaRef.current;
+        if (textarea) textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
+    }, [textareaRef]);
+
     // Auto-resize textarea. An empty one sizes to its placeholder, and voice
     // hints change with no input and wrap on a phone.
     useEffect(() => {

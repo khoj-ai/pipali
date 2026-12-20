@@ -6,6 +6,7 @@
  * - Acknowledged confirmations don't reappear
  * - Task cards persist via localStorage hydration
  * - Pending confirmation toasts reappear via observe + replay
+ * - Unsent composer drafts are restored
  */
 
 import { test, expect, type Page } from '@playwright/test';
@@ -215,5 +216,34 @@ test.describe('Confirmation Persistence', () => {
         await expect(page.locator(Selectors.confirmationToast, { hasText: reproQuery })).toHaveCount(0, { timeout: 15000 });
 
         await stopAllActiveRunsFromHome(page);
+    });
+});
+
+test.describe('Draft Persistence', () => {
+    test('an unsent draft survives reloads in a new chat and a reply, until it is sent', async ({ page }) => {
+        const chatPage = new ChatPage(page);
+        const reload = async () => {
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await chatPage.waitForConnection();
+        };
+        await chatPage.goto();
+
+        await chatPage.inputTextarea.fill('a question for a new chat');
+        await reload();
+        await expect(chatPage.inputTextarea).toHaveValue('a question for a new chat');
+        // Typing continues after the restored text, not before it
+        await chatPage.inputTextarea.press('!');
+        await expect(chatPage.inputTextarea).toHaveValue('a question for a new chat!');
+
+        await chatPage.sendButton.click();
+        const conversationId = await chatPage.waitForConversationId();
+        await chatPage.waitForIdle();
+        await reload();
+        await expect(chatPage.inputTextarea).toHaveValue('');
+
+        await chatPage.inputTextarea.fill('a half written reply');
+        await reload();
+        expect(await chatPage.getConversationId()).toBe(conversationId);
+        await expect(chatPage.inputTextarea).toHaveValue('a half written reply');
     });
 });
