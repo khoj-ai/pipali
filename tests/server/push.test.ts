@@ -591,8 +591,8 @@ describe('the confirm route', () => {
         expect(answered?.selectedOptionId).toBe('no');
     });
 
-    /** Pipali's own commands can post here too, so a tap counts only from an approved device. */
-    test('refuses a tap that carries no credential, leaving it waiting', async () => {
+    /** Pipali's own commands can post here too, so a tap approves only from an approved device. */
+    test('refuses a yes that carries no credential, leaving it waiting, and takes a no', async () => {
         waitingOn(confirmation(YES_NO));
 
         const response = await tap({ optionId: 'yes' }, '');
@@ -600,6 +600,9 @@ describe('the confirm route', () => {
         expect(response.status).toBe(403);
         expect(answered).toBeUndefined();
         expect(runHandle.pendingConfirmations.size).toBe(1);
+
+        expect((await tap({ optionId: 'no' }, '')).status).toBe(200);
+        expect(answered?.selectedOptionId).toBe('no');
     });
 
     /** "Don't ask again" never reaches a lock screen, so it cannot come back from one. */

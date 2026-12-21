@@ -10,10 +10,28 @@
 export const SETTINGS_TOKEN_HEADER = 'X-Pipali-Settings-Token';
 
 /**
- * Carries what lets a client answer Pipali's questions for the user: the settings token,
- * or the token issued to a browser the user approved.
+ * Carries what lets a client approve what Pipali asks to do: the settings token, or the
+ * token issued to a browser the user approved.
  */
 export const APPROVAL_TOKEN_HEADER = 'X-Pipali-Approval-Token';
+
+/** The answers a confirmation offers for an operation Pipali asks to run */
+export const CONFIRMATION_OPTIONS = {
+    YES: 'yes',
+    YES_DONT_ASK: 'yes_dont_ask',
+    NO: 'no',
+    /** Alternative instructions, which decline the operation */
+    GUIDANCE: 'guidance',
+} as const;
+
+/**
+ * Whether an answer lets the operation asked about go ahead. Only a client holding the
+ * approval credential may give one. Any other answer leaves Pipali doing no more than a
+ * chat message could ask of it.
+ */
+export function approvesOperation(optionId: string): boolean {
+    return optionId === CONFIRMATION_OPTIONS.YES || optionId === CONFIRMATION_OPTIONS.YES_DONT_ASK;
+}
 
 /** The link Pipali prints for a server run without the desktop app carries its code here. */
 export const APPROVAL_CODE_PARAM = 'approve';

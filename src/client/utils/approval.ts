@@ -1,12 +1,12 @@
 /**
- * What lets this client answer Pipali's questions for the user.
+ * What lets this client approve what Pipali asks to do, for the user.
  *
- * The server takes an answer only with a credential the commands Pipali runs cannot read.
+ * The server takes an approval only with a credential the commands Pipali runs cannot read.
  * The desktop app holds the settings token. A browser holds the token it was given when
  * the user entered a code in it, kept in storage only this origin can read.
  */
 
-import { APPROVAL_CACHE_KEY, APPROVAL_CACHE_NAME, APPROVAL_CODE_PARAM, APPROVAL_TOKEN_HEADER } from '../../shared';
+import { APPROVAL_CACHE_KEY, APPROVAL_CACHE_NAME, APPROVAL_CODE_PARAM, APPROVAL_TOKEN_HEADER, approvesOperation } from '../../shared';
 import { apiFetch } from './api';
 import { isTauri } from './tauri';
 
@@ -14,16 +14,20 @@ const STORAGE_KEY = 'pipali-approval-token';
 
 export type ApprovedBrowser = { id: number; label: string; createdAt: string };
 
+/** Approving one of Pipali's questions, or changing what Pipali may do */
+export type ApprovalSetup = 'question' | 'change';
+
 /** Held by the server we were launched with, so it changes whenever that server restarts */
 let settingsToken: string | undefined;
-let setupRequested = false;
+/** What the user was doing when sent to approve this browser, if they were */
+let setupRequested: ApprovalSetup | undefined;
 const listeners = new Set<() => void>();
 
 function notify(): void {
     for (const listener of listeners) listener();
 }
 
-/** For useSyncExternalStore: told whenever this client's ability to answer may have changed. */
+/** For useSyncExternalStore: told whenever this client's ability to approve may have changed. */
 export function subscribeToApproval(listener: () => void): () => void {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
@@ -89,17 +93,28 @@ export function approvalHeaders(): Record<string, string> {
  */
 export function approvedChangeHeaders(): Record<string, string> | undefined {
     if (getApprovalCredential()) return approvalHeaders();
-    approvalRefused();
+    approvalRefused('change');
     return undefined;
 }
 
-/** Whether the user was sent to approve this browser, after trying to answer from it. */
-export function isApprovalSetupRequested(): boolean {
+/**
+ * Whether this client may give an answer to one of Pipali's questions. Approving an
+ * operation takes the credential, and without it the user is sent to approve this browser.
+ * Declining, replying and answering a plain question need none.
+ */
+export function mayAnswer(optionId: string): boolean {
+    if (getApprovalCredential() || !approvesOperation(optionId)) return true;
+    approvalRefused('question');
+    return false;
+}
+
+/** What the user was doing when sent to approve this browser, or undefined when they were not. */
+export function approvalSetupRequested(): ApprovalSetup | undefined {
     return setupRequested;
 }
 
 export function dismissApprovalSetup(): void {
-    setupRequested = false;
+    setupRequested = undefined;
     notify();
 }
 
@@ -113,11 +128,11 @@ function dropRejectedCredential(): void {
 }
 
 /**
- * The server would not take an answer from this client, or would not if asked.
+ * The server would not take an approval from this client, or would not if asked.
  * A browser sends the user to approve it.
  */
-export function approvalRefused(): void {
-    if (!isTauri()) setupRequested = true;
+export function approvalRefused(setup: ApprovalSetup): void {
+    if (!isTauri()) setupRequested = setup;
     dropRejectedCredential();
 }
 
@@ -130,7 +145,7 @@ export async function redeemApprovalCode(code: string): Promise<boolean> {
     });
     if (!response.ok) return false;
     const { token } = await response.json() as { token: string };
-    setupRequested = false;
+    setupRequested = undefined;
     storeBrowserToken(token);
     return true;
 }

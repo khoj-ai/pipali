@@ -1,10 +1,10 @@
 /**
- * Who may answer Pipali's questions for the user.
+ * Who may approve what Pipali asks to do, for the user.
  *
  * Commands Pipali runs reach its API from the same origin as the user's own UI, so where a
- * request comes from cannot say the user sent it. Answering takes a credential those
+ * request comes from cannot say the user sent it. Approving takes a credential those
  * commands have no way to read: the settings token the desktop app holds, or a token
- * issued to a browser the user approved.
+ * issued to a browser the user approved. Declining takes none.
  *
  * A browser is approved with a code. Only a client that can already answer gets one to
  * show, so the code reaches the new browser through the user and nothing else.

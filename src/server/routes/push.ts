@@ -24,6 +24,7 @@ import {
 import { getBus } from '../events/conversation-event-bus';
 import { resolveConfirmationOnBus } from './ws/confirmation-manager';
 import { requestMayApprove } from '../security/approvers';
+import { approvesOperation } from '../../shared';
 import { createChildLogger } from '../logger';
 
 const log = createChildLogger({ component: 'push-routes' });
@@ -90,10 +91,10 @@ const answerSchema = z.object({
  * refusal sends them to the app instead - a worse tap and a far better outcome.
  */
 push.post('/confirm', zValidator('json', answerSchema), async (c) => {
-    if (!await requestMayApprove(c.req.raw)) {
+    const { conversationId, requestId, optionId } = c.req.valid('json');
+    if (approvesOperation(optionId) && !await requestMayApprove(c.req.raw)) {
         return c.json({ error: 'This device is not approved to answer for the user' }, 403);
     }
-    const { conversationId, requestId, optionId } = c.req.valid('json');
 
     const bus = getBus(conversationId);
     const runHandle = bus?.activeRun;

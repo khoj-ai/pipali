@@ -5,6 +5,9 @@
  * Designed to be frontend-agnostic (supports web, TUI, etc.)
  */
 
+import { CONFIRMATION_OPTIONS } from '../../../shared';
+export { CONFIRMATION_OPTIONS } from '../../../shared';
+
 /**
  * Supported confirmation input types for extensibility
  */
@@ -135,16 +138,6 @@ export interface ConfirmationResponseAttachment {
     /** Display name shown for the attached file */
     name?: string;
 }
-
-/**
- * Standard confirmation option IDs
- */
-export const CONFIRMATION_OPTIONS = {
-    YES: 'yes',
-    YES_DONT_ASK: 'yes_dont_ask',
-    NO: 'no',
-    GUIDANCE: 'guidance',  // User provided alternative instructions (implicitly declines)
-} as const;
 
 /**
  * Create standard 3-option confirmation (Yes, Yes and don't ask again, No)

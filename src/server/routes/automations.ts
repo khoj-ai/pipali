@@ -25,7 +25,7 @@ import {
 } from '../automation';
 import { requestMayApprove } from '../security/approvers';
 import { createChildLogger } from '../logger';
-import { MAX_ROUTINE_HISTORY_RUNS, ROUTINE_HISTORY_MODES } from '../../shared';
+import { MAX_ROUTINE_HISTORY_RUNS, ROUTINE_HISTORY_MODES, approvesOperation } from '../../shared';
 
 const log = createChildLogger({ component: 'automations' });
 
@@ -116,7 +116,8 @@ automations.get('/confirmations/pending', async (c) => {
 
 // Respond to a pending confirmation
 automations.post('/confirmations/:id/respond', zValidator('json', confirmationResponseSchema), async (c) => {
-    if (!await requestMayApprove(c.req.raw)) {
+    const data = c.req.valid('json');
+    if (approvesOperation(data.selectedOptionId) && !await requestMayApprove(c.req.raw)) {
         return c.json({ error: 'This client is not approved to answer for the user' }, 403);
     }
 
@@ -126,8 +127,6 @@ automations.post('/confirmations/:id/respond', zValidator('json', confirmationRe
     } catch {
         return c.json({ error: 'Invalid confirmation ID' }, 400);
     }
-
-    const data = c.req.valid('json');
 
     const success = await respondToConfirmation(id, {
         requestId: id,

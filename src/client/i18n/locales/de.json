@@ -347,16 +347,17 @@
         }
     },
     "approvals": {
-        "title": "Von anderen Browsern antworten",
-        "description": "Pipali nimmt Antworten auf seine Fragen, etwa die Freigabe eines Befehls, nur von der Desktop-App und von Browsern an, die du hier freigibst.",
+        "title": "Von anderen Browsern freigeben",
+        "description": "Pipali nimmt Freigaben, etwa für das Ausführen eines Befehls, nur von der Desktop-App und von Browsern an, die du hier freigibst. Ablehnen oder antworten kann jeder Browser.",
         "showCode": "Code anzeigen",
         "codeHint": "Gib diesen Code in Pipali im anderen Browser oder auf dem Handy ein. Er gilt einmal, bis {{time}}.",
-        "browsers": "Browser, die antworten dürfen",
+        "browsers": "Browser, die freigeben dürfen",
         "approvedOn": "Freigegeben am {{when}}",
-        "remove": "Diesem Browser das Antworten entziehen",
+        "remove": "Diesem Browser das Freigeben entziehen",
         "dialogTitle": "Diesen Browser freigeben",
-        "enterCodeHint": "Dieser Browser darf Pipalis Fragen noch nicht beantworten. Öffne in Pipali auf deinem Computer die Einstellungen, wähle „Code anzeigen“ und gib den Code hier ein.",
+        "enterCodeHint": "Dieser Browser darf noch nichts freigeben, worum Pipali bittet. Öffne in Pipali auf deinem Computer die Einstellungen, wähle „Code anzeigen“ und gib den Code hier ein.",
         "terminalHint": "Läuft Pipali ohne die Desktop-App? Öffne den Link, den es beim Start ausgegeben hat.",
+        "declineHint": "Gerade keinen Code zur Hand? Schließe dieses Fenster. Ablehnen oder mit anderen Anweisungen antworten kannst du trotzdem.",
         "code": "Code",
         "allowThisBrowser": "Diesen Browser freigeben",
         "wrongCode": "Der Code ist falsch oder abgelaufen. Hol dir einen neuen und versuche es erneut."

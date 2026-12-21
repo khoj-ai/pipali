@@ -252,7 +252,7 @@ test.describe('A run started over the HTTP chat route', () => {
 
 /**
  * Pipali's own commands reach its API from the same place this page does, so the server
- * takes an answer only from a browser the user has approved with a code.
+ * takes an approval only from a browser the user has approved with a code.
  */
 test.describe('A browser the user has not approved', () => {
     test.use({
@@ -290,6 +290,34 @@ test.describe('A browser the user has not approved', () => {
 
         await chatPage.clickConfirmationButton('yes');
         await chatPage.confirmationDialog.waitFor({ state: 'hidden', timeout: 15000 });
+        await chatPage.waitForAssistantResponse();
+        await chatPage.waitForIdle();
+    });
+
+    test('declines, or replies with other instructions, without a code', async ({ page }) => {
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.startNewChat();
+        await chatPage.waitForConnection();
+        const approval = page.locator('.approval-modal');
+
+        // Turned away from approving, it can still say no
+        await chatPage.sendMessage('run a shell command to list files');
+        await chatPage.clickConfirmationButton('yes');
+        await expect(approval).toContainText('You can still say no');
+        await approval.getByRole('button', { name: 'Close' }).click();
+        await chatPage.clickConfirmationButton('no');
+        await chatPage.confirmationDialog.waitFor({ state: 'hidden', timeout: 15000 });
+        await expect(approval).toBeHidden();
+        await chatPage.waitForAssistantResponse();
+        await chatPage.waitForIdle();
+
+        // Typed while asked, the text answers the question
+        await chatPage.sendMessage('run a shell command to list files');
+        await chatPage.waitForConfirmationDialog();
+        await chatPage.sendMessage('list them with ls -la instead');
+        await chatPage.confirmationDialog.waitFor({ state: 'hidden', timeout: 15000 });
+        await expect(approval).toBeHidden();
         await chatPage.waitForAssistantResponse();
         await chatPage.waitForIdle();
     });

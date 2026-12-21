@@ -19,6 +19,7 @@ import {
     CONFIRMATION_OPTIONS,
     createStandardConfirmationOptions,
 } from './confirmation.types';
+import { approvesOperation } from '../../../shared';
 
 /**
  * How long an unanswered confirmation blocks its run before it is given up on.
@@ -289,8 +290,7 @@ export function formatConfirmationAttachmentBlock(attachments?: ConfirmationResp
 export function processConfirmationResponse(
     response: ConfirmationResponse
 ): ConfirmationResult {
-    const approved = response.selectedOptionId === CONFIRMATION_OPTIONS.YES ||
-        response.selectedOptionId === CONFIRMATION_OPTIONS.YES_DONT_ASK;
+    const approved = approvesOperation(response.selectedOptionId);
 
     const skipFutureConfirmations = response.selectedOptionId === CONFIRMATION_OPTIONS.YES_DONT_ASK;
 

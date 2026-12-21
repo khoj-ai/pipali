@@ -1,17 +1,17 @@
 import React, { useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { dismissApprovalSetup, isApprovalSetupRequested, subscribeToApproval } from '../../utils/approval';
+import { approvalSetupRequested, dismissApprovalSetup, subscribeToApproval } from '../../utils/approval';
 import { ApprovalCodeForm } from './ApprovalCodeForm';
 
 /**
- * Shown when the user answers one of Pipali's questions from a browser that may not yet.
- * It closes itself once the browser is approved, and the question is still there to answer.
+ * Shown when the user approves something from a browser that may not yet. It closes itself
+ * once the browser is approved. A question it interrupted is still there to answer either way.
  */
 export function ApproveBrowserDialog() {
     const { t } = useTranslation();
-    const requested = useSyncExternalStore(subscribeToApproval, isApprovalSetupRequested);
-    if (!requested) return null;
+    const setup = useSyncExternalStore(subscribeToApproval, approvalSetupRequested);
+    if (!setup) return null;
 
     return (
         <div
@@ -27,6 +27,7 @@ export function ApproveBrowserDialog() {
                 </div>
                 <div className="approval-modal-body">
                     <ApprovalCodeForm />
+                    {setup === 'question' && <p className="settings-field-hint">{t('approvals.declineHint')}</p>}
                 </div>
             </div>
         </div>

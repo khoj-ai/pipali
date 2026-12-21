@@ -20,7 +20,7 @@ import { useReducer, useRef, useCallback, useEffect } from 'react';
 import type { Message, Thought, ConversationState, ConfirmationRequest, ConfirmationResponseAttachment, BillingError, AuthError } from '../types';
 import type { RefusalInfo } from '../../shared';
 import { preventIdleSleep, releaseIdleSleep } from '../utils/wake-lock';
-import { approvalRefused, getApprovalCredential, refreshApprovalCredential } from '../utils/approval';
+import { approvalRefused, getApprovalCredential, mayAnswer, refreshApprovalCredential } from '../utils/approval';
 import { watchAway } from '../utils/presence';
 import { formatToolCallsForSidebar, generateUUID, generateDeterministicId } from '../utils/formatting';
 import { dropUnansweredReply, mergeHistoryWithLive, type ChatHistory } from '../utils/chat-messages';
@@ -1574,8 +1574,8 @@ interface ConfirmationResponseParams {
     optionId: string;
     guidance?: string;
     attachments?: ConfirmationResponseAttachment[];
-    /** What lets this client answer for the user */
-    credential: string;
+    /** What lets this client approve an operation, needed only to approve one */
+    credential?: string;
 }
 
 function tryQueueConfirmationResponse(
@@ -1866,7 +1866,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
 
             // The question comes back in a confirmation_request of its own
             case 'confirmation_refused':
-                approvalRefused();
+                approvalRefused('question');
                 break;
 
             case 'confirmation_resolved':
@@ -2094,11 +2094,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
         guidance?: string,
         attachments?: ConfirmationResponseAttachment[]
     ) => {
-        const credential = getApprovalCredential();
-        if (!credential) {
-            approvalRefused();
-            return false;
-        }
+        if (!mayAnswer(optionId)) return false;
         return tryQueueConfirmationResponse(wsRef.current, {
             conversationId,
             runId,
@@ -2106,7 +2102,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
             optionId,
             guidance,
             attachments,
-            credential,
+            credential: getApprovalCredential(),
         }, () => {
             dispatch({ type: 'CONFIRMATION_RESPONDED', conversationId, requestId });
         });

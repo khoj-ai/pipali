@@ -31,7 +31,7 @@ import { fitAppAboveKeyboard } from "./utils/viewport";
 import { generateUUID, getToolCategory, formatAttachedFilesBlock, type ToolCategory } from "./utils/formatting";
 import { buildChatHistory } from "./utils/chat-messages";
 import { ensureServiceWorker } from "./utils/push";
-import { approvalHeaders, approvalRefused, getApprovalCredential, redeemApprovalLink, refreshApprovalCredential } from "./utils/approval";
+import { approvalHeaders, approvalRefused, mayAnswer, redeemApprovalLink, refreshApprovalCredential } from "./utils/approval";
 import { initNotifications, notifyConfirmationRequest, notifyTaskComplete, setNotificationClickHandler, setupNotificationClickListener, warmAudioContext } from "./utils/notifications";
 import { ConversationNavigationContext } from "./hooks/useConversationNavigation";
 import { FileViewerContext, type FileViewerRequest, type OpenInViewer } from "./hooks/useFileViewer";
@@ -985,10 +985,7 @@ const App = () => {
         guidance?: string,
         attachments?: ConfirmationResponseAttachment[]
     ) => {
-        if (!getApprovalCredential()) {
-            approvalRefused();
-            return;
-        }
+        if (!mayAnswer(optionId)) return;
         try {
             const body: {
                 selectedOptionId: string;
@@ -1006,7 +1003,7 @@ const App = () => {
                 headers: { 'Content-Type': 'application/json', ...approvalHeaders() },
                 body: JSON.stringify(body),
             });
-            if (res.status === 403) approvalRefused();
+            if (res.status === 403) approvalRefused('question');
             if (res.ok) {
                 // Remove from local state
                 setAutomationConfirmations(prev =>

@@ -347,16 +347,17 @@
         }
     },
     "approvals": {
-        "title": "Answering from other browsers",
-        "description": "Pipali takes answers to its questions, like approving a command, only from the desktop app and from browsers you approve here.",
+        "title": "Approving from other browsers",
+        "description": "Pipali takes approvals, like letting a command run, only from the desktop app and from browsers you approve here. Any browser can say no or reply.",
         "showCode": "Show a code",
         "codeHint": "Enter this code in Pipali on the other browser or phone. It works once, until {{time}}.",
-        "browsers": "Browsers that can answer",
+        "browsers": "Browsers that can approve",
         "approvedOn": "Approved {{when}}",
-        "remove": "Stop this browser answering",
+        "remove": "Stop this browser approving",
         "dialogTitle": "Approve this browser",
-        "enterCodeHint": "This browser can't answer Pipali's questions yet. In Pipali on your computer, open Settings, choose Show a code, and enter it here.",
+        "enterCodeHint": "This browser can't approve what Pipali asks to do yet. In Pipali on your computer, open Settings, choose Show a code, and enter it here.",
         "terminalHint": "Running Pipali without the desktop app? Open the link it printed when it started.",
+        "declineHint": "No code at hand? Close this. You can still say no, or reply with other instructions.",
         "code": "Code",
         "allowThisBrowser": "Approve this browser",
         "wrongCode": "That code is wrong or has expired. Get a new one and try again."

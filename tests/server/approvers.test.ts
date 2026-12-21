@@ -1,8 +1,8 @@
 /**
- * Pipali's commands reach its API from the same origin as the user's own UI. An answer to
- * one of its questions is therefore taken only from a client holding a credential those
- * commands cannot read: the desktop app's settings token, or the token of a browser the
- * user approved with a code.
+ * Pipali's commands reach its API from the same origin as the user's own UI. An answer that
+ * approves what Pipali asks to do is therefore taken only from a client holding a credential
+ * those commands cannot read: the desktop app's settings token, or the token of a browser
+ * the user approved with a code. A decline is taken from anyone.
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
@@ -107,8 +107,11 @@ describe('answering a confirmation', () => {
         server.stop(true);
     });
 
-    /** Answer yes over the chat socket, returning what the server sent back to this client. */
-    async function answerOverSocket(credential?: string): Promise<Record<string, any>[]> {
+    /** Answer over the chat socket, yes unless told otherwise, returning what the server sent back to this client. */
+    async function answerOverSocket(
+        credential?: string,
+        answer: Partial<ConfirmationResponse> = { selectedOptionId: 'yes' },
+    ): Promise<Record<string, any>[]> {
         const socket = new WebSocket(`ws://127.0.0.1:${server.port}/ws/chat`);
         const received: Record<string, any>[] = [];
         socket.onmessage = event => received.push(JSON.parse(String(event.data)));
@@ -117,7 +120,7 @@ describe('answering a confirmation', () => {
             type: 'confirmation_response',
             conversationId: CONVERSATION,
             runId: 'run-1',
-            data: { requestId: 'req-1', selectedOptionId: 'yes', timestamp: new Date().toISOString() },
+            data: { requestId: 'req-1', timestamp: new Date().toISOString(), ...answer },
             credential,
         }));
         await Bun.sleep(50);
@@ -125,7 +128,7 @@ describe('answering a confirmation', () => {
         return received;
     }
 
-    test('the chat socket refuses one that carries no credential, and tells that client it still stands', async () => {
+    test('the chat socket refuses an approval that carries no credential, and tells that client it still stands', async () => {
         const run = waitingRun();
 
         const received = await answerOverSocket();
@@ -136,6 +139,15 @@ describe('answering a confirmation', () => {
             ['confirmation_refused', 'req-1'],
             ['confirmation_request', 'req-1'],
         ]);
+    });
+
+    test('the chat socket takes a decline from a client with no credential', async () => {
+        const run = waitingRun();
+
+        const received = await answerOverSocket(undefined, { selectedOptionId: 'no' });
+
+        expect(run.answer()?.selectedOptionId).toBe('no');
+        expect(received.map(message => message.type)).not.toContain('confirmation_refused');
     });
 
     test('the chat socket takes one from the desktop app', async () => {
@@ -157,16 +169,18 @@ describe('answering a confirmation', () => {
         expect(run.answer()?.selectedOptionId).toBe('yes');
     });
 
-    test('the routines page answers only with a credential', async () => {
-        const respond = (credential?: string) => call('/automations/confirmations/7f3c1c5e-8a55-4d0b-9c51-0a4f6f1f2b11/respond', {
+    test('the routines page approves only with a credential, and declines without one', async () => {
+        const respond = (selectedOptionId: string, credential?: string) => call('/automations/confirmations/7f3c1c5e-8a55-4d0b-9c51-0a4f6f1f2b11/respond', {
             method: 'POST',
             credential,
-            body: { selectedOptionId: 'yes' },
+            body: { selectedOptionId },
         });
 
-        expect((await respond()).status).toBe(403);
+        expect((await respond('yes')).status).toBe(403);
+        expect((await respond('yes_dont_ask')).status).toBe(403);
         // Past the gate it looks the confirmation up, and this one was never recorded
-        expect((await respond(DESKTOP_APP)).status).toBe(404);
+        expect((await respond('yes', DESKTOP_APP)).status).toBe(404);
+        expect((await respond('no')).status).toBe(404);
     });
 });
 
