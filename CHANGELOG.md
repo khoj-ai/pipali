@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.13.0
+
+### 🎁 New
+- Search across chats by words, phrases, or links and jump straight to the match
+- View and manage running background tasks right from the chat bar
+- Pair another browser with a code to answer Pipali's approval prompts
+
+### 🧪 Improve
+- Cleaner sidebar with last-active times and date-grouped history
+- Much faster loading for long chats and large chat histories
+- Phone notifications arrive only when you're away from your computer
+- Voice mode stays listening for up to an hour
+- Stronger security: Pipali asks before changing your MCP tool servers, keeps saved secrets hidden, and explains browser scripts before running them
+
+### 🛠️ Fix
+- Message box stays above the keyboard on phones, and drafts survive reloads
+- Local Ollama thinking models work, and switching models mid-chat no longer fails
+- App waits until ready on launch instead of opening a blank window
+
 ## 0.12.0
 
 ### 🎁 New
