@@ -101,6 +101,15 @@ export function isAgentAnswer(step: { source: string; tool_calls?: unknown[] } |
 /** The platform model that picks a model for each new conversation */
 export const PLATFORM_AUTO_MODEL = 'pipali:auto';
 
+export type PlatformModelTier = 'flagship' | 'balanced' | 'lite';
+
+/** Model tier aliases resolved by the platform */
+export const PLATFORM_TIER_MODELS = {
+    flagship: 'pipali:flagship',
+    balanced: 'pipali:balanced',
+    lite: 'pipali:lite',
+} as const satisfies Record<PlatformModelTier, string>;
+
 /**
  * How much of a routine's earlier runs its next run is given. Every mode keeps the
  * whole conversation on screen; only what the model is sent differs.
