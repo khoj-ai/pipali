@@ -10,6 +10,8 @@ import { getPlatformUrl } from '../../auth';
 import { createChildLogger } from '../../logger';
 import { basename } from 'path';
 import { expandPath } from '../../utils';
+import { isNetworkPath } from '../../security';
+import { NETWORK_PATH_REFUSAL } from './actor.utils';
 
 const log = createChildLogger({ component: 'email_user' });
 
@@ -45,6 +47,9 @@ async function processAttachments(attachments?: EmailAttachment[]): Promise<{ fi
     for (const attachment of attachments) {
         if (!attachment.path) {
             throw new Error('Attachment missing file path');
+        }
+        if (isNetworkPath(attachment.path)) {
+            throw new Error(`${NETWORK_PATH_REFUSAL} Attachment: ${attachment.path}`);
         }
 
         const resolvedPath = expandPath(attachment.path);

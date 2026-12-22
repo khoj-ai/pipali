@@ -1,7 +1,8 @@
 import path from 'path';
 import os from 'os';
 import fs from 'fs/promises';
-import { openJudgedFile, overwriteFile, resolveCaseInsensitivePath } from './actor.utils';
+import { NETWORK_PATH_REFUSAL, openJudgedFile, overwriteFile, resolveCaseInsensitivePath } from './actor.utils';
+import { isNetworkPath } from '../../security';
 import {
     type ConfirmationContext,
     requestOperationConfirmation,
@@ -119,6 +120,10 @@ export async function editFile(
             uri: filePath || '',
             compiled: 'Error: path is required',
         };
+    }
+
+    if (isNetworkPath(filePath)) {
+        return { query, file: filePath, uri: filePath, compiled: `Error: ${NETWORK_PATH_REFUSAL}` };
     }
 
     if (old_string === undefined || old_string === null) {

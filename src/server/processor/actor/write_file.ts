@@ -6,7 +6,8 @@ import {
     requestOperationConfirmation,
 } from '../confirmation';
 import { isPathWithinAllowedWrite } from '../../sandbox';
-import { openJudgedFile, overwriteFile, resolveLinks } from './actor.utils';
+import { NETWORK_PATH_REFUSAL, openJudgedFile, overwriteFile, resolveLinks } from './actor.utils';
+import { isNetworkPath } from '../../security';
 import { isMemoryFile, memoryWriteError, stampProvenance } from '../../memory';
 import { createChildLogger } from '../../logger';
 
@@ -64,6 +65,10 @@ export async function writeFile(
             uri: filePath || '',
             compiled: 'Error: path is required',
         };
+    }
+
+    if (isNetworkPath(filePath)) {
+        return { query, file: filePath, uri: filePath, compiled: `Error: ${NETWORK_PATH_REFUSAL}` };
     }
 
     if (content === undefined || content === null) {

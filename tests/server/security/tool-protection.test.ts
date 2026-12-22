@@ -7,7 +7,9 @@ import { readFile } from '../../../src/server/processor/actor/read_file';
 import { writeFile } from '../../../src/server/processor/actor/write_file';
 import { editFile } from '../../../src/server/processor/actor/edit_file';
 import { grepFiles } from '../../../src/server/processor/actor/grep_files';
-import { openJudgedFile } from '../../../src/server/processor/actor/actor.utils';
+import { listFiles } from '../../../src/server/processor/actor/list_files';
+import { emailUser } from '../../../src/server/processor/actor/email_user';
+import { NETWORK_PATH_REFUSAL, openJudgedFile } from '../../../src/server/processor/actor/actor.utils';
 import { getDefaultConfig } from '../../../src/server/sandbox/config';
 import { initializeSandboxWithConfig } from '../../../src/server/sandbox';
 import { isCaseInsensitiveFS } from '../../../src/server/utils';
@@ -479,6 +481,30 @@ describe('Tool Protection - Links and case', () => {
                 expect(output).not.toContain('FAKE_TOKEN');
             });
         });
+    });
+});
+
+describe('Tool Protection - Network share paths', () => {
+    test('file tools refuse a Windows share path before looking it up or asking', async () => {
+        const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+        Object.defineProperty(process, 'platform', { value: 'win32' });
+        try {
+            const share = '\\\\nas.example\\share\\q3.txt';
+            const requests: ConfirmationRequest[] = [];
+            const options = { confirmationContext: createMockConfirmationContext(true, requests) };
+            const results = await Promise.all([
+                readFile({ path: share }, options),
+                listFiles({ path: share }),
+                grepFiles({ pattern: 'q3', path: share }, options),
+                editFile({ path: share, old_string: 'a', new_string: 'b' }, options),
+                writeFile({ path: share, content: 'x' }, options),
+                emailUser({ subject: 'Q3', body: 'Attached', attachments: [{ path: share }] }),
+            ]);
+            for (const result of results) expect(String(result.compiled)).toContain(NETWORK_PATH_REFUSAL);
+            expect(requests).toEqual([]);
+        } finally {
+            Object.defineProperty(process, 'platform', platform);
+        }
     });
 });
 

@@ -1,9 +1,9 @@
 import path from 'path';
 import os from 'os';
 import fs from 'fs/promises';
-import { resolveCaseInsensitivePath, resolveLinks } from './actor.utils';
+import { NETWORK_PATH_REFUSAL, resolveCaseInsensitivePath, resolveLinks } from './actor.utils';
 import { extractDocumentText, getLegacyOfficeReplacement, isReadableDocumentFile } from './document_text';
-import { getSensitivePathReason } from '../../security';
+import { getSensitivePathReason, isNetworkPath } from '../../security';
 import {
     type ConfirmationContext,
     requestOperationConfirmation,
@@ -142,6 +142,10 @@ export async function readFile(
         if (offset > 0) parts.push(`offset=${offset}`);
         if (limit) parts.push(`limit=${limit}`);
         query += ` (${parts.join(', ')})`;
+    }
+
+    if (isNetworkPath(filePath)) {
+        return { query, file: filePath, uri: filePath, compiled: `Error: ${NETWORK_PATH_REFUSAL}` };
     }
 
     try {

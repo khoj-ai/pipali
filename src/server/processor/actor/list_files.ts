@@ -1,7 +1,8 @@
 import path from 'path';
 import fs from 'fs/promises';
 import { minimatch } from 'minimatch';
-import { clampInt, resolvePath, isBroadSearch, runMdfind, walkFilePaths } from './actor.utils';
+import { NETWORK_PATH_REFUSAL, clampInt, resolvePath, isBroadSearch, runMdfind, walkFilePaths } from './actor.utils';
+import { isNetworkPath } from '../../security';
 import { createChildLogger } from '../../logger';
 
 const log = createChildLogger({ component: 'list_files' });
@@ -82,6 +83,15 @@ export async function listFiles(args: ListFilesArgs): Promise<FileListResult> {
         followSymlinks: false,       // Avoid cycles and huge expansions
         ignorePatterns: ignore,
     };
+
+    if (isNetworkPath(searchPath)) {
+        return {
+            query: generateQuery(0, searchPath, pattern, config.maxResults),
+            file: searchPath,
+            uri: searchPath,
+            compiled: `Error: ${NETWORK_PATH_REFUSAL}`,
+        };
+    }
 
     try {
         const normalizedPath = resolvePath(searchPath);

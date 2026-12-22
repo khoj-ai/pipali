@@ -2,9 +2,9 @@ import path from 'path';
 import { homedir } from 'os';
 import fs from 'fs/promises';
 import { minimatch } from 'minimatch';
-import { clampInt, extractLiteralFromRegex, getExcludedDirNamesForRootDir, isBroadSearch, resolveCaseInsensitivePath, resolveLinks, resolvePath, walkFilePaths, runMdfind, TCC_PROTECTED_EXTENSIONS } from './actor.utils';
+import { NETWORK_PATH_REFUSAL, clampInt, extractLiteralFromRegex, getExcludedDirNamesForRootDir, isBroadSearch, resolveCaseInsensitivePath, resolveLinks, resolvePath, walkFilePaths, runMdfind, TCC_PROTECTED_EXTENSIONS } from './actor.utils';
 import { extractDocumentText, isReadableDocumentFile } from './document_text';
-import { isSensitivePath, getSensitivePathReason } from '../../security';
+import { isSensitivePath, getSensitivePathReason, isNetworkPath } from '../../security';
 import { isPathDeniedForRead } from '../../sandbox';
 import {
     type ConfirmationContext,
@@ -216,6 +216,15 @@ export async function grepFiles(
                 file: searchPathArg,
                 uri: searchPathArg,
                 compiled: `Invalid regex pattern: ${e instanceof Error ? e.message : String(e)}`,
+            };
+        }
+
+        if (isNetworkPath(searchPathArg)) {
+            return {
+                query: generateQuery(0, 0, searchPathArg, pattern, include, lines_before, lines_after, config.maxResults),
+                file: searchPathArg,
+                uri: searchPathArg,
+                compiled: `Error: ${NETWORK_PATH_REFUSAL}`,
             };
         }
 

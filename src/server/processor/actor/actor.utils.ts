@@ -4,6 +4,9 @@ import fs, { type FileHandle } from 'fs/promises';
 import { constants as fsConstants, type Dirent } from 'fs';
 import { isCaseInsensitiveFS } from '../../utils';
 
+/** Why a file tool leaves a path on another host unopened */
+export const NETWORK_PATH_REFUSAL = 'File tools do not open network share paths. A share mapped to a drive letter opens like any other drive.';
+
 async function resolveCaseInsensitivePath(absolutePath: string): Promise<string | null> {
     // Cross-platform resolver for absolute paths (Windows/macOS/Linux).
     // If a path exists but its casing differs (common on case-insensitive FS),
