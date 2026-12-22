@@ -52,6 +52,7 @@
         "systemTheme": "Systemdesign",
         "whatsNew": "Neuigkeiten",
         "whatsNewVersion": "Neu in v{{version}}",
+        "billing": "Abrechnung",
         "signOut": "Abmelden",
         "anonymousMode": "Anonymer Modus",
         "usingLocalApiKeys": "Lokale API-Schlüssel werden verwendet",
@@ -236,6 +237,46 @@
         "moreTasksAffected_one": "+{{count}} weiterer betroffener Task",
         "moreTasksAffected_other": "+{{count}} weitere betroffene Tasks"
     },
+    "billingSettings": {
+        "approveBrowser": "Gib diesen Browser frei, um die Abrechnung hier zu verwalten.",
+        "approveBrowserHint": "Öffne in Pipali auf deinem Computer die Einstellungen, wähle „Code anzeigen“ und gib den Code hier ein.",
+        "loadFailed": "Abrechnung konnte nicht geladen werden: {{error}}",
+        "credits": {
+            "title": "Guthaben",
+            "description": "Pipali wird nach Nutzung bezahlt. Guthaben wird verbraucht, während Pipali für dich arbeitet.",
+            "spentThisPeriod": "{{amount}} in diesem Abrechnungszeitraum ausgegeben",
+            "addCredits": "Guthaben aufladen",
+            "add": "{{amount}} aufladen",
+            "added": "{{amount}} wurden deinem Guthaben hinzugefügt.",
+            "chargedTo": "Abgebucht von {{card}}",
+            "changeCard": "Ändern",
+            "needsCard": "Hinterlege eine Karte, um hier Guthaben zu kaufen und automatisch aufzuladen.",
+            "addCard": "Karte hinzufügen",
+            "needsConfirmation": "Deine Bank möchte diese Zahlung bestätigen lassen.",
+            "confirmInBrowser": "Im Browser bestätigen",
+            "receipts": "Belege",
+            "usage": "Nutzung"
+        },
+        "autoTopUp": {
+            "title": "Automatisch aufladen",
+            "description": "Lade Guthaben automatisch auf, wenn es knapp wird, damit Pipali nie mitten in einer Aufgabe stoppt.",
+            "needsCard": "Hinterlege eine Karte, um automatisches Aufladen einzuschalten.",
+            "below": "Wenn das Guthaben unter diesen Betrag fällt",
+            "amount": "Aufladen um",
+            "failed": "Das letzte automatische Aufladen ist fehlgeschlagen: {{reason}}"
+        },
+        "spendLimits": {
+            "title": "Ausgabelimits",
+            "description": "Begrenze, was dein Team pro Abrechnungszeitraum ausgibt. Lass ein Limit leer, um keines zu setzen.",
+            "hard": "Stoppen bei",
+            "hardHint": "Pipali pausiert, sobald die Ausgaben diesen Betrag erreichen.",
+            "warning": "Admins per E-Mail warnen bei",
+            "warningHint": "Ein Hinweis, bevor Pipali pausiert.",
+            "progress": "{{spent}} von {{limit}} in diesem Abrechnungszeitraum ausgegeben",
+            "save": "Limits speichern",
+            "saved": "Gespeichert"
+        }
+    },
     "authError": {
         "sessionExpired": {
             "title": "Sitzung abgelaufen",
@@ -368,6 +409,7 @@
         "loading": "Einstellungen werden geladen...",
         "tabProfile": "Profil",
         "tabPermissions": "Berechtigungen",
+        "tabBilling": "Abrechnung",
         "aboutYou": "Über dich",
         "aboutYouDescription": "Diese Informationen helfen Pipali, Antworten zu personalisieren und deinen Kontext zu verstehen.",
         "memories": "Erinnerungen",

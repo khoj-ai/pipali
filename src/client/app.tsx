@@ -53,6 +53,7 @@ import { SkillsPage } from "./components/skills";
 import { AutomationsPage } from "./components/automations";
 import { McpToolsPage } from "./components/mcp-tools";
 import { SettingsPage } from "./components/settings";
+import type { SettingsTab } from "./components/settings/SettingsPage";
 import { LoginPage } from "./components/auth";
 import { FindInPage, type FindRequest } from "./components/FindInPage";
 import { FileViewerPanel } from "./components/file-viewer";
@@ -77,6 +78,11 @@ function pageFromUrl(): PageType {
         case '/settings': return 'settings';
         default: return 'home';
     }
+}
+/** The settings tab a URL names, like /settings?tab=billing */
+function settingsTabFromUrl(): SettingsTab | undefined {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return tab === 'billing' ? tab : undefined;
 }
 type ConversationModelId = number | null;
 
@@ -117,6 +123,7 @@ const App = () => {
     const [userName, setUserName] = useState<string | undefined>(undefined);
     // Current page state - determine from URL
     const [currentPage, setCurrentPage] = useState<PageType>(pageFromUrl);
+    const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(settingsTabFromUrl);
 
     // Set while restoring from a history entry, so the effect that mirrors the
     // conversation into the URL does not push the entry back on and trap the user
@@ -1272,17 +1279,19 @@ const App = () => {
         window.history.pushState({}, '', '/tools');
     };
 
-    const goToSettingsPage = () => {
+    const goToSettingsPage = (tab?: SettingsTab) => {
         if (conversationId) {
             syncConversationState(conversationId, messages);
         }
 
         setCurrentPage('settings');
+        setSettingsTab(tab);
         clearConversation();
 
-        // Update URL to /settings
-        window.history.pushState({}, '', '/settings');
+        window.history.pushState({}, '', tab ? `/settings?tab=${tab}` : '/settings');
     };
+    const goToBillingPage = () => goToSettingsPage('billing');
+    const showBilling = !!authStatus?.authenticated && !authStatus.anonMode && !!authStatus.user?.isOrgAdmin;
 
     // Back and forward move between conversations and pages. Without this the URL
     // changes and the view does not, so leaving a conversation appears to do nothing.
@@ -1290,6 +1299,7 @@ const App = () => {
         const restoreFromHistory = () => {
             const urlConversationId = new URLSearchParams(window.location.search).get('conversationId') || undefined;
             setCurrentPage(pageFromUrl());
+            setSettingsTab(settingsTabFromUrl());
 
             if (urlConversationId === conversationIdRef.current) return;
 
@@ -1852,7 +1862,8 @@ const App = () => {
                     onGoToSkills={goToSkillsPage}
                     onGoToAutomations={goToAutomationsPage}
                     onGoToMcpTools={goToMcpToolsPage}
-                    onGoToSettings={goToSettingsPage}
+                    onGoToSettings={() => goToSettingsPage()}
+                    onGoToBilling={showBilling ? goToBillingPage : undefined}
                     onGoHome={goToHomePage}
                     onLogout={handleLogout}
                     onClose={() => updateSidebarOpen(false)}
@@ -1900,7 +1911,12 @@ const App = () => {
                         <McpToolsPage />
                     )}
                     {currentPage === 'settings' && (
-                        <SettingsPage onUserContextSaved={fetchUserName} />
+                        <SettingsPage
+                            key={settingsTab}
+                            onUserContextSaved={fetchUserName}
+                            showBilling={showBilling}
+                            initialTab={settingsTab}
+                        />
                     )}
                     {currentPage === 'chat' && (
                         <div className={`chat-split${viewerPath ? ' has-viewer' : ''}`}>

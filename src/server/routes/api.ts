@@ -14,6 +14,7 @@ import { hasSettingsToken } from './settings-token';
 import automations from './automations';
 import mcp from './mcp';
 import auth from './auth';
+import billing from './billing';
 import push from './push';
 import approvers from './approvers';
 import files from './files';
@@ -1097,6 +1098,9 @@ api.get('/openapi.json', (c) => c.json(buildOpenApiSpec(api)));
 
 // Mount the auth router
 api.route('/auth', auth);
+
+// Mount the billing router
+api.route('/billing', billing);
 
 // Mount the Web Push router
 api.route('/push', push);

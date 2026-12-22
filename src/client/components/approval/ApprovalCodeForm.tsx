@@ -3,8 +3,11 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { redeemApprovalCode } from '../../utils/approval';
 
-/** Where the user enters the code another, already approved, Pipali is showing them. */
-export function ApprovalCodeForm() {
+/**
+ * Where the user enters the code another, already approved, Pipali is showing them.
+ * The hint says where to find it, and by default that the browser can't answer questions yet.
+ */
+export function ApprovalCodeForm({ hint }: { hint?: string }) {
     const { t } = useTranslation();
     const [code, setCode] = useState('');
     const [busy, setBusy] = useState(false);
@@ -21,7 +24,7 @@ export function ApprovalCodeForm() {
 
     return (
         <form className="approval-code-form" onSubmit={submit}>
-            <p className="settings-field-hint">{t('approvals.enterCodeHint')}</p>
+            <p className="settings-field-hint">{hint ?? t('approvals.enterCodeHint')}</p>
             <p className="settings-field-hint">{t('approvals.terminalHint')}</p>
             <div className="approval-code-row settings-field">
                 <input

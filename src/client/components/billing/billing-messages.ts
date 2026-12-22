@@ -3,16 +3,7 @@
 import i18n from '../../i18n';
 import type { BillingAlertCode } from '../../types/billing';
 import { PLATFORM_PAGES } from '../../utils/pipali-platform';
-
-function formatUsd(amount: number): string {
-    const fractionDigits = Number.isInteger(amount) ? 0 : 2;
-    return new Intl.NumberFormat(i18n.language, {
-        style: 'currency',
-        currency: 'USD',
-        minimumFractionDigits: fractionDigits,
-        maximumFractionDigits: fractionDigits,
-    }).format(amount);
-}
+import { formatUsd } from '../../utils/billing';
 
 /**
  * Get a random friendly message for the given billing error code.

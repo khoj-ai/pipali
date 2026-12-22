@@ -27,6 +27,23 @@ export class PlatformAuthError extends Error {
     }
 }
 
+/** A platform API call the platform answered with an error */
+export class PlatformApiError extends Error {
+    /** The platform's own description of the error, written for the user */
+    public readonly detail: string;
+
+    constructor(public readonly status: number, body: string) {
+        super(`Platform API error: ${status} - ${body}`);
+        this.name = 'PlatformApiError';
+        let detail = body;
+        try {
+            const error = JSON.parse(body).error;
+            detail = typeof error === 'string' ? error : error?.message ?? body;
+        } catch { /* not JSON */ }
+        this.detail = detail;
+    }
+}
+
 /**
  * Options for platform fetch requests
  */
@@ -177,7 +194,7 @@ export async function platformFetch<T = unknown>(
             }
 
             // Non-auth error or max retries exceeded
-            throw new Error(`Platform API error: ${response.status} - ${errorText}`);
+            throw new PlatformApiError(response.status, errorText);
         } catch (error) {
             if (error instanceof PlatformAuthError || error instanceof PlatformBillingError) {
                 throw error;

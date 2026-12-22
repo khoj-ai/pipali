@@ -1,7 +1,7 @@
 // Sidebar with conversation list, collapsible to an icon rail
 
 import React, { memo, useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Loader2, MessageSquare, AlertCircle, CheckCircle, Plus, MoreVertical, Trash2, ChevronRight, Search, X, ScrollText, Clock, Hammer, Settings, LogOut, Shield, Sun, Moon, Monitor, Pencil, Pin, PinOff, Copy, Link, FileText, Gift, PanelLeft, PanelLeftClose } from 'lucide-react';
+import { Loader2, MessageSquare, AlertCircle, CheckCircle, Plus, MoreVertical, Trash2, ChevronRight, Search, X, ScrollText, Clock, Hammer, Settings, LogOut, Shield, Sun, Moon, Monitor, Pencil, Pin, PinOff, Copy, Link, FileText, Gift, PanelLeft, PanelLeftClose, CreditCard } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import type { ConversationSummary, ConversationState, ConfirmationRequest, AuthStatus, BillingAlert } from '../../types';
 import { useTheme } from '../../hooks';
@@ -335,6 +335,8 @@ interface SidebarProps {
     onGoToAutomations?: () => void;
     onGoToMcpTools?: () => void;
     onGoToSettings?: () => void;
+    /** Set for those who manage their organization's billing */
+    onGoToBilling?: () => void;
     onGoHome: () => void;
     onLogout?: () => void;
     onClose?: () => void;
@@ -365,6 +367,7 @@ export function Sidebar({
     onGoToAutomations,
     onGoToMcpTools,
     onGoToSettings,
+    onGoToBilling,
     onGoHome,
     onLogout,
     onClose,
@@ -984,6 +987,19 @@ export function Sidebar({
                                             <Gift size={14} />
                                             <span>{t('sidebar.whatsNew')}</span>
                                             <span className="user-menu-version-badge">v{authStatus.version}</span>
+                                        </button>
+                                    )}
+                                    {onGoToBilling && (
+                                        <button
+                                            className="user-menu-item"
+                                            onClick={() => {
+                                                setShowUserMenu(false);
+                                                goTo(onGoToBilling)();
+                                            }}
+                                            role="menuitem"
+                                        >
+                                            <CreditCard size={14} />
+                                            <span>{t('sidebar.billing')}</span>
                                         </button>
                                     )}
                                     {!authStatus.anonMode && (

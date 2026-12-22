@@ -14,6 +14,8 @@ export interface PlatformUserInfo {
     name: string | null;
     profilePictureUrl: string | null;
     isServerOwner: boolean;
+    /** Admins of their active organization manage its billing */
+    isOrgAdmin: boolean;
 }
 
 export interface OAuthFlowResult {

@@ -399,6 +399,7 @@ export async function getPlatformUserInfo(): Promise<PlatformUserInfo | null> {
             name: data.user.name,
             profilePictureUrl: data.user.profilePictureUrl ?? null,
             isServerOwner: data.user.isServerOwner,
+            isOrgAdmin: data.organizations?.find((org: { isActive: boolean }) => org.isActive)?.role === 'admin',
         };
     } catch (error) {
         log.error({ err: error }, 'Failed to get user info');

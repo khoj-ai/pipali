@@ -52,6 +52,7 @@
         "systemTheme": "System theme",
         "whatsNew": "What's New",
         "whatsNewVersion": "What's New in v{{version}}",
+        "billing": "Billing",
         "signOut": "Sign out",
         "anonymousMode": "Anonymous Mode",
         "usingLocalApiKeys": "Using local API keys",
@@ -282,6 +283,46 @@
         "moreTasksAffected_one": "+{{count}} more task affected",
         "moreTasksAffected_other": "+{{count}} more tasks affected"
     },
+    "billingSettings": {
+        "approveBrowser": "Approve this browser to manage billing from it.",
+        "approveBrowserHint": "In Pipali on your computer, open Settings, choose Show a code, and enter it here.",
+        "loadFailed": "Couldn't load billing: {{error}}",
+        "credits": {
+            "title": "Credits",
+            "description": "Pipali is pay as you go. Credits are spent as Pipali works for you.",
+            "spentThisPeriod": "{{amount}} spent this billing period",
+            "addCredits": "Add credits",
+            "add": "Add {{amount}}",
+            "added": "Added {{amount}} to your credits.",
+            "chargedTo": "Charged to {{card}}",
+            "changeCard": "Change",
+            "needsCard": "Add a card to buy credits here and top up automatically.",
+            "addCard": "Add card",
+            "needsConfirmation": "Your bank wants to confirm this payment.",
+            "confirmInBrowser": "Confirm in your browser",
+            "receipts": "Receipts",
+            "usage": "Usage"
+        },
+        "autoTopUp": {
+            "title": "Auto top-up",
+            "description": "Add credits automatically when they run low, so Pipali never stops mid-task.",
+            "needsCard": "Add a card to turn on auto top-up.",
+            "below": "When credits fall below",
+            "amount": "Add",
+            "failed": "The last automatic top-up failed: {{reason}}"
+        },
+        "spendLimits": {
+            "title": "Spend limits",
+            "description": "Cap what your team spends each billing period. Leave a limit blank for none.",
+            "hard": "Stop at",
+            "hardHint": "Pipali pauses once spending reaches this.",
+            "warning": "Email admins at",
+            "warningHint": "A heads-up before Pipali pauses.",
+            "progress": "{{spent}} of {{limit}} spent this billing period",
+            "save": "Save limits",
+            "saved": "Saved"
+        }
+    },
     "authError": {
         "sessionExpired": {
             "title": "Session Expired",
@@ -368,6 +409,7 @@
         "loading": "Loading settings...",
         "tabProfile": "Profile",
         "tabPermissions": "Permissions",
+        "tabBilling": "Billing",
         "aboutYou": "About You",
         "aboutYouDescription": "This information helps Pipali personalize responses and understand your context.",
         "memories": "Memories",
