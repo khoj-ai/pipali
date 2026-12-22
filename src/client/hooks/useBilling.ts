@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { BillingSummary } from '../../shared';
 import { BillingRequestError, getBillingSummary, topUp } from '../utils/billing';
 import { generateUUID } from '../utils/formatting';
+
+/** Opens the app's billing settings. Null for those who do not manage their organization's billing */
+export const ManageBillingContext = createContext<(() => void) | null>(null);
+
+export function useManageBilling(): (() => void) | null {
+    return useContext(ManageBillingContext);
+}
 
 /** The organization's billing, looked at again whenever the app regains focus */
 export function useBillingSummary(enabled = true) {

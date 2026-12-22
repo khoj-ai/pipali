@@ -232,6 +232,8 @@
             ]
         },
         "doneContinue": "完了して続行",
+        "topUpAndContinue": "{{amount}} を追加して続ける",
+        "askAdmin": "チームの管理者にクレジットの追加か利用上限の引き上げを依頼してから、続けてください。",
         "addCreditsMessage": "Pipaliを使い続けるにはクレジットを追加してください。",
         "increaseLimitMessage": "続けるには利用上限を引き上げてください。",
         "moreTasksAffected_one": "+{{count}}件の追加タスクに影響",

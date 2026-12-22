@@ -23,6 +23,11 @@ export function formatCents(cents: number): string {
     return formatUsd(cents / 100);
 }
 
+/** Card brand and last digits, as the card shows them: Visa •••• 4242 */
+export function describeCard(card: { brand: string; last4: string }): string {
+    return `${card.brand.charAt(0).toUpperCase()}${card.brand.slice(1)} •••• ${card.last4}`;
+}
+
 /** A billing request the server answered with an error */
 export class BillingRequestError extends Error {
     constructor(message: string, public readonly status: number) {

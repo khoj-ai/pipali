@@ -14,6 +14,7 @@ import { containsTerm, parseConversationSearch, termsPattern } from '../../../sh
 
 import { IS_MAC, MOD_KEY } from '../../utils/platform';
 import { openInBrowser } from '../../utils/tauri';
+import { useManageBilling } from '../../hooks/useBilling';
 import { useTranslation } from 'react-i18next';
 
 const MAX_VISIBLE_CHATS = 5;
@@ -335,8 +336,6 @@ interface SidebarProps {
     onGoToAutomations?: () => void;
     onGoToMcpTools?: () => void;
     onGoToSettings?: () => void;
-    /** Set for those who manage their organization's billing */
-    onGoToBilling?: () => void;
     onGoHome: () => void;
     onLogout?: () => void;
     onClose?: () => void;
@@ -367,13 +366,13 @@ export function Sidebar({
     onGoToAutomations,
     onGoToMcpTools,
     onGoToSettings,
-    onGoToBilling,
     onGoHome,
     onLogout,
     onClose,
     onExpand,
     onDismissAllBillingAlerts,
 }: SidebarProps) {
+    const manageBilling = useManageBilling();
     const [openConversationMenuId, setOpenConversationMenuId] = useState<string | null>(null);
     const [openMenuContext, setOpenMenuContext] = useState<'sidebar' | 'modal' | null>(null);
     const [showCopySubmenu, setShowCopySubmenu] = useState(false);
@@ -989,12 +988,12 @@ export function Sidebar({
                                             <span className="user-menu-version-badge">v{authStatus.version}</span>
                                         </button>
                                     )}
-                                    {onGoToBilling && (
+                                    {manageBilling && (
                                         <button
                                             className="user-menu-item"
                                             onClick={() => {
                                                 setShowUserMenu(false);
-                                                goTo(onGoToBilling)();
+                                                goTo(manageBilling)();
                                             }}
                                             role="menuitem"
                                         >

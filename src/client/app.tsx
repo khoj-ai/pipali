@@ -54,6 +54,7 @@ import { AutomationsPage } from "./components/automations";
 import { McpToolsPage } from "./components/mcp-tools";
 import { SettingsPage } from "./components/settings";
 import type { SettingsTab } from "./components/settings/SettingsPage";
+import { ManageBillingContext } from "./hooks/useBilling";
 import { LoginPage } from "./components/auth";
 import { FindInPage, type FindRequest } from "./components/FindInPage";
 import { FileViewerPanel } from "./components/file-viewer";
@@ -1838,6 +1839,7 @@ const App = () => {
     return (
         <ConversationNavigationContext.Provider value={navigateToConversation}>
         <FileViewerContext.Provider value={openInViewer}>
+        <ManageBillingContext.Provider value={showBilling ? goToBillingPage : null}>
         <ErrorBoundary>
             <div className="app-wrapper">
                 <Sidebar
@@ -1863,7 +1865,6 @@ const App = () => {
                     onGoToAutomations={goToAutomationsPage}
                     onGoToMcpTools={goToMcpToolsPage}
                     onGoToSettings={() => goToSettingsPage()}
-                    onGoToBilling={showBilling ? goToBillingPage : undefined}
                     onGoHome={goToHomePage}
                     onLogout={handleLogout}
                     onClose={() => updateSidebarOpen(false)}
@@ -2016,6 +2017,7 @@ const App = () => {
                 <ApproveBrowserDialog />
             </div>
         </ErrorBoundary>
+        </ManageBillingContext.Provider>
         </FileViewerContext.Provider>
         </ConversationNavigationContext.Provider>
     );

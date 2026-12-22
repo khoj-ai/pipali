@@ -4,8 +4,9 @@ import React from 'react';
 import { AlertTriangle, CreditCard, X, ExternalLink as ExternalLinkIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { BillingAlert } from '../../types/billing';
-import { openPlatformPage } from '../../utils/pipali-platform';
-import { getBillingActionLabel, getBillingActionPage, getBillingTitle, getCardBonusMessage } from './billing-messages';
+import { PLATFORM_PAGES, openPlatformPage } from '../../utils/pipali-platform';
+import { useManageBilling } from '../../hooks/useBilling';
+import { getBillingActionLabel, getBillingTitle, getCardBonusMessage } from './billing-messages';
 
 interface BillingAlertBannerProps {
     alerts: BillingAlert[];
@@ -21,6 +22,7 @@ export function BillingAlertBanner({
     onDismissAll,
 }: BillingAlertBannerProps) {
     const { t } = useTranslation();
+    const manageBilling = useManageBilling();
     const latestAlert = alerts[0];
     if (!latestAlert) return null;
 
@@ -28,6 +30,7 @@ export function BillingAlertBanner({
     const cardBonusUsd = latestAlert.details?.card_bonus_usd;
     const title = getBillingTitle(latestAlert.code, cardBonusUsd);
     const actionLabel = getBillingActionLabel(latestAlert.code, cardBonusUsd);
+    const needsCard = cardBonusUsd !== undefined;
 
     return (
         <div className={`billing-alert-banner ${isCreditsError ? '' : 'billing-alert-banner--limit'}`}>
@@ -46,24 +49,28 @@ export function BillingAlertBanner({
                     </button>
                 </div>
                 <p className="billing-alert-message">
-                    {cardBonusUsd !== undefined
-                        ? getCardBonusMessage(cardBonusUsd)
-                        : isCreditsError
-                            ? t('billing.addCreditsMessage')
-                            : t('billing.increaseLimitMessage')}
+                    {!manageBilling
+                        ? t('billing.askAdmin')
+                        : needsCard
+                            ? getCardBonusMessage(cardBonusUsd)
+                            : isCreditsError
+                                ? t('billing.addCreditsMessage')
+                                : t('billing.increaseLimitMessage')}
                 </p>
                 {alerts.length > 1 && (
                     <span className="billing-alert-count">
                         {t('billing.moreTasksAffected', { count: alerts.length - 1 })}
                     </span>
                 )}
-                <button
-                    className="billing-alert-action"
-                    onClick={() => void openPlatformPage(getBillingActionPage(latestAlert.code, cardBonusUsd))}
-                >
-                    {actionLabel}
-                    <ExternalLinkIcon size={12} />
-                </button>
+                {manageBilling && (
+                    <button
+                        className="billing-alert-action"
+                        onClick={needsCard ? () => void openPlatformPage(PLATFORM_PAGES.addCard) : manageBilling}
+                    >
+                        {actionLabel}
+                        {needsCard && <ExternalLinkIcon size={12} />}
+                    </button>
+                )}
             </div>
         </div>
     );

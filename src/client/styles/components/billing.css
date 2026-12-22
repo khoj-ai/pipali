@@ -200,6 +200,7 @@
 
 .billing-message-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
 }
@@ -224,6 +225,7 @@
 .billing-message-continue {
     display: inline-flex;
     align-items: center;
+    gap: 4px;
     padding: 8px 14px;
     font-size: 13px;
     font-weight: 500;
@@ -411,4 +413,28 @@
     color: var(--color-text);
     border: none;
     outline: none;
+}
+
+.billing-message-hint {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    line-height: 1.4;
+}
+
+.billing-message-actions .billing-message-hint {
+    margin: 0;
+}
+
+.billing-message-hint + .billing-message-actions {
+    margin-top: 10px;
+}
+
+.billing-message-error {
+    color: var(--color-error-text);
+}
+
+.billing-message-action:disabled {
+    opacity: 0.7;
+    cursor: default;
 }

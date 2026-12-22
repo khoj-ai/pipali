@@ -1216,6 +1216,20 @@ export function outOfFreeCreditsScenario(): MockScenario {
     };
 }
 
+/** The platform refusing a turn once the account's credits run out, with no card offer open */
+export function outOfCreditsScenario(): MockScenario {
+    return {
+        name: 'out-of-credits',
+        queryPattern: '^spend my last credit$',
+        iterations: [],
+        finalResponse: '',
+        billingError: {
+            code: 'insufficient_credits',
+            message: 'Insufficient credits. Please purchase more credits to continue.',
+        },
+    };
+}
+
 /**
  * A model declining to respond to a message, with the reason its provider gave
  */
@@ -1270,6 +1284,7 @@ export const defaultMockScenarios: MockScenario[] = [
     sandboxPermissionScenario(),
     addMcpServerScenario(),
     outOfFreeCreditsScenario(),
+    outOfCreditsScenario(),
     refusalScenario(),
     compactingRoutineScenario(),
     memoryRecallUserScenario(),

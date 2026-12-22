@@ -8,6 +8,7 @@ import {
     AUTO_TOP_UP_THRESHOLDS_CENTS,
     DEFAULT_TOP_UP_CENTS,
     TOP_UP_AMOUNTS_CENTS,
+    describeCard,
     formatCents,
     saveAutoTopUp,
     saveSpendLimits,
@@ -17,11 +18,6 @@ import { isTauri } from '../../utils/tauri';
 import { ApprovalCodeForm } from '../approval';
 
 type SectionProps = { summary: BillingSummary; onChanged: () => Promise<void> };
-
-/** Card brand and last digits, as the card shows them: Visa •••• 4242 */
-export function describeCard(card: { brand: string; last4: string }): string {
-    return `${card.brand.charAt(0).toUpperCase()}${card.brand.slice(1)} •••• ${card.last4}`;
-}
 
 function PlatformLink({ page, children }: { page: string; children: React.ReactNode }) {
     return (

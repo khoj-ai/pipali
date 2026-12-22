@@ -6,7 +6,6 @@ import { isTauri, openInBrowser } from './tauri';
 export const PLATFORM_PAGES = {
     addCard: '/dashboard/billing#add-card',
     buyCredits: '/dashboard/billing#purchase-credits',
-    spendLimits: '/dashboard/billing#spend-limits',
     receipts: '/dashboard/billing?tab=receipts',
     paymentMethods: '/dashboard/billing?tab=payment-methods',
     usage: '/dashboard/usage',

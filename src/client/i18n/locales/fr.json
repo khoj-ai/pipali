@@ -232,6 +232,8 @@
             ]
         },
         "doneContinue": "Termin\u00e9, Continuer",
+        "topUpAndContinue": "Ajouter {{amount}} et continuer",
+        "askAdmin": "Demande à un admin de ton équipe d'ajouter des crédits ou de relever sa limite de dépenses, puis continue.",
         "addCreditsMessage": "Ajoute des cr\u00e9dits pour continuer \u00e0 utiliser Pipali.",
         "increaseLimitMessage": "Augmente ta limite de d\u00e9penses pour continuer.",
         "moreTasksAffected_one": "+{{count}} t\u00e2che suppl\u00e9mentaire affect\u00e9e",
