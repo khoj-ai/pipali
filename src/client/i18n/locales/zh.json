@@ -97,6 +97,7 @@
         "tierBalanced": "均衡",
         "tierLite": "轻量",
         "tierOther": "其他",
+        "tierDefault": "默认",
         "recommended": "推荐"
     },
     "thoughts": {

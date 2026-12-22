@@ -10,10 +10,10 @@ import { useDraftText, type ComposerDraft } from '../../hooks/useComposerDraft';
 import { ConfirmationDialog } from '../confirmation/ConfirmationDialog';
 import { BackgroundWork } from './BackgroundWork';
 import { formatFileSize } from '../../utils/formatting';
+import { isTierEntry, modelSections } from '../../utils/model-sections';
 import { localImageSrc } from '../../utils/markdown';
 import { getApiBaseUrl } from '../../utils/api';
 import { isTauri } from '../../utils/tauri';
-import { PLATFORM_AUTO_MODEL } from '../../../shared';
 import { useTranslation } from 'react-i18next';
 
 interface InputAreaProps {
@@ -60,11 +60,6 @@ function getFileIcon(fileName: string) {
     if (SPREADSHEET_EXTS.includes(ext)) return <FileSpreadsheet size={20} />;
     if (TEXT_EXTS.includes(ext)) return <FileText size={20} />;
     return <File size={20} />;
-}
-
-/** Auto gets a slot of its own, whatever tier the platform lists it under */
-function modelGroup(model: ChatModelInfo): 'auto' | 'flagship' | 'balanced' | 'lite' | 'other' {
-    return model.name === PLATFORM_AUTO_MODEL ? 'auto' : model.tier ?? 'other';
 }
 
 export function InputArea({
@@ -306,15 +301,15 @@ export function InputArea({
                                                 {t('inputArea.noModelsAvailable')}
                                             </div>
                                         ) : (
-                                            ([
-                                                ['auto', null],
-                                                ['flagship', t('inputArea.tierFlagship')],
-                                                ['balanced', t('inputArea.tierBalanced')],
-                                                ['lite', t('inputArea.tierLite')],
-                                                ['other', t('inputArea.tierOther')],
-                                            ] as const).map(([groupKey, groupLabel]) => {
-                                                const groupModels = models.filter(m => modelGroup(m) === groupKey);
-                                                if (groupModels.length === 0) return null;
+                                            modelSections(models).map(({ key: groupKey, models: groupModels }) => {
+                                                const groupLabel = {
+                                                    auto: null,
+                                                    tiers: null,
+                                                    flagship: t('inputArea.tierFlagship'),
+                                                    balanced: t('inputArea.tierBalanced'),
+                                                    lite: t('inputArea.tierLite'),
+                                                    other: t('inputArea.tierOther'),
+                                                }[groupKey];
                                                 return (
                                                     <div key={groupKey} className="model-tier-group">
                                                         {groupLabel && <div className="model-tier-header">{groupLabel}</div>}
@@ -329,7 +324,9 @@ export function InputArea({
                                                                 >
                                                                     <div className="model-option-row">
                                                                         <span className="model-option-name">
-                                                                            {model.friendlyName || model.name}
+                                                                            {groupLabel && isTierEntry(model)
+                                                                                ? t('inputArea.tierDefault')
+                                                                                : model.friendlyName || model.name}
                                                                         </span>
                                                                         {model.recommended && (
                                                                             <span className="model-recommended-pill">

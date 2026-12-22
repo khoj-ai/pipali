@@ -97,6 +97,7 @@
         "tierBalanced": "バランス",
         "tierLite": "ライト",
         "tierOther": "その他",
+        "tierDefault": "デフォルト",
         "recommended": "おすすめ"
     },
     "thoughts": {
