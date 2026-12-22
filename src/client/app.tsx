@@ -97,16 +97,6 @@ const App = () => {
 
     useEffect(fitAppAboveKeyboard, []);
 
-    // Fetch platform URL on mount
-    useEffect(() => {
-        apiFetch('/api/auth/platform-url')
-            .then(res => res.ok ? res.json() : null)
-            .then(data => {
-                if (data?.frontendUrl) setPlatformFrontendUrl(data.frontendUrl);
-            })
-            .catch(() => { /* Use default platform URL */ });
-    }, []);
-
     // Fetch user context name on sidecar ready
     const fetchUserName = () => {
         apiFetch('/api/user/context')
@@ -150,7 +140,6 @@ const App = () => {
     const openInViewer = useCallback<OpenInViewer>((path, target = null) => setViewer({ path, target }), []);
     // Billing alerts state
     const [billingAlerts, setBillingAlerts] = useState<BillingAlert[]>([]);
-    const [platformFrontendUrl, setPlatformFrontendUrl] = useState<string>('https://pipali.ai');
 
     // Refs
     const prevConversationIdRef = useRef<string | undefined>(undefined);
@@ -1852,7 +1841,6 @@ const App = () => {
                     authStatus={authStatus}
                     userName={userName}
                     billingAlerts={billingAlerts}
-                    platformFrontendUrl={platformFrontendUrl}
                     onNewChat={startNewConversation}
                     onSelectConversation={selectConversation}
                     onDeleteConversation={deleteConversation}
@@ -1917,7 +1905,7 @@ const App = () => {
                     {currentPage === 'chat' && (
                         <div className={`chat-split${viewerPath ? ' has-viewer' : ''}`}>
                             <ErrorBoundary>
-                                <MessageList messages={messages} conversationId={conversationId} platformFrontendUrl={platformFrontendUrl} onDeleteMessage={deleteMessage} onEditMessage={editMessage} onForkConversation={forkConversationFrom} onBillingContinue={handleBillingContinue} onBillingDismiss={handleBillingDismiss} onAuthSignIn={handleAuthSignIn} onAuthDismiss={handleAuthDismiss} onRunErrorDismiss={handleRunErrorDismiss} userFirstName={userName?.split(' ')[0] ?? authStatus?.user?.name?.split(' ')[0]} draft={composerDraft} isProcessing={isProcessing} zoom={mainViewZoom} />
+                                <MessageList messages={messages} conversationId={conversationId} onDeleteMessage={deleteMessage} onEditMessage={editMessage} onForkConversation={forkConversationFrom} onBillingContinue={handleBillingContinue} onBillingDismiss={handleBillingDismiss} onAuthSignIn={handleAuthSignIn} onAuthDismiss={handleAuthDismiss} onRunErrorDismiss={handleRunErrorDismiss} userFirstName={userName?.split(' ')[0] ?? authStatus?.user?.name?.split(' ')[0]} draft={composerDraft} isProcessing={isProcessing} zoom={mainViewZoom} />
                             </ErrorBoundary>
                             {viewer && (
                                 <ErrorBoundary>

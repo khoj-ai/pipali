@@ -2,6 +2,7 @@
 
 import i18n from '../../i18n';
 import type { BillingAlertCode } from '../../types/billing';
+import { PLATFORM_PAGES } from '../../utils/pipali-platform';
 
 function formatUsd(amount: number): string {
     const fractionDigits = Number.isInteger(amount) ? 0 : 2;
@@ -42,6 +43,12 @@ export function getBillingActionLabel(code: BillingAlertCode, cardBonusUsd?: num
     return code === 'insufficient_credits'
         ? i18n.t('billing.insufficientCredits.action')
         : i18n.t('billing.spendLimit.action');
+}
+
+/** The dashboard page that resolves the given billing error */
+export function getBillingActionPage(code: BillingAlertCode, cardBonusUsd?: number): string {
+    if (cardBonusUsd !== undefined) return PLATFORM_PAGES.addCard;
+    return code === 'insufficient_credits' ? PLATFORM_PAGES.buyCredits : PLATFORM_PAGES.spendLimits;
 }
 
 /**

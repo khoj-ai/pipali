@@ -322,7 +322,6 @@ interface SidebarProps {
     authStatus?: AuthStatus | null;
     userName?: string;
     billingAlerts?: BillingAlert[];
-    platformFrontendUrl?: string;
     onNewChat: () => void;
     /** `find` carries a search into the conversation; null closes any find a previous search left open */
     onSelectConversation: (id: string, find?: string | null) => void;
@@ -354,7 +353,6 @@ export function Sidebar({
     authStatus,
     userName,
     billingAlerts,
-    platformFrontendUrl,
     onNewChat,
     onSelectConversation,
     onDeleteConversation,
@@ -872,12 +870,11 @@ export function Sidebar({
                 </div>
 
                 {/* Billing Alert Banner - too wide for the rail, so collapse it to a nudge that expands the sidebar */}
-                {billingAlerts && billingAlerts.length > 0 && platformFrontendUrl && onDismissAllBillingAlerts && (
+                {billingAlerts && billingAlerts.length > 0 && onDismissAllBillingAlerts && (
                     <div className="sidebar-billing-section">
                         {isOpen ? (
                             <BillingAlertBanner
                                 alerts={billingAlerts}
-                                platformFrontendUrl={platformFrontendUrl}
                                 onDismissAll={onDismissAllBillingAlerts}
                             />
                         ) : (

@@ -3,13 +3,12 @@
 import React from 'react';
 import { AlertTriangle, CreditCard, X, ExternalLink as ExternalLinkIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink } from '../ExternalLink';
 import type { BillingAlert } from '../../types/billing';
-import { getBillingActionLabel, getBillingTitle, getCardBonusMessage } from './billing-messages';
+import { openPlatformPage } from '../../utils/pipali-platform';
+import { getBillingActionLabel, getBillingActionPage, getBillingTitle, getCardBonusMessage } from './billing-messages';
 
 interface BillingAlertBannerProps {
     alerts: BillingAlert[];
-    platformFrontendUrl: string;
     onDismissAll: () => void;
 }
 
@@ -19,7 +18,6 @@ interface BillingAlertBannerProps {
  */
 export function BillingAlertBanner({
     alerts,
-    platformFrontendUrl,
     onDismissAll,
 }: BillingAlertBannerProps) {
     const { t } = useTranslation();
@@ -28,7 +26,6 @@ export function BillingAlertBanner({
 
     const isCreditsError = latestAlert.code === 'insufficient_credits';
     const cardBonusUsd = latestAlert.details?.card_bonus_usd;
-    const billingUrl = `${platformFrontendUrl}/dashboard/billing`;
     const title = getBillingTitle(latestAlert.code, cardBonusUsd);
     const actionLabel = getBillingActionLabel(latestAlert.code, cardBonusUsd);
 
@@ -60,13 +57,13 @@ export function BillingAlertBanner({
                         {t('billing.moreTasksAffected', { count: alerts.length - 1 })}
                     </span>
                 )}
-                <ExternalLink
-                    href={billingUrl}
+                <button
                     className="billing-alert-action"
+                    onClick={() => void openPlatformPage(getBillingActionPage(latestAlert.code, cardBonusUsd))}
                 >
                     {actionLabel}
                     <ExternalLinkIcon size={12} />
-                </ExternalLink>
+                </button>
             </div>
         </div>
     );

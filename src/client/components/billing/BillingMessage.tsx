@@ -3,14 +3,13 @@
 import { useTranslation } from 'react-i18next';
 import { CreditCard, AlertTriangle, ExternalLink as ExternalLinkIcon, X } from 'lucide-react';
 import type { BillingAlertCode } from '../../types/billing';
-import { getBillingActionLabel, getBillingTitle } from './billing-messages';
-import { ExternalLink } from '../ExternalLink';
+import { getBillingActionLabel, getBillingActionPage, getBillingTitle } from './billing-messages';
+import { openPlatformPage } from '../../utils/pipali-platform';
 
 interface BillingMessageProps {
     code: BillingAlertCode;
     message: string;
     cardBonusUsd?: number;
-    platformFrontendUrl: string;
     onContinue?: () => void;
     onDismiss?: () => void;
 }
@@ -19,9 +18,8 @@ interface BillingMessageProps {
  * A styled billing message for the chat thread.
  * Shows a friendly message with a CTA to resolve the billing issue.
  */
-export function BillingMessage({ code, message, cardBonusUsd, platformFrontendUrl, onContinue, onDismiss }: BillingMessageProps) {
+export function BillingMessage({ code, message, cardBonusUsd, onContinue, onDismiss }: BillingMessageProps) {
     const { t } = useTranslation();
-    const billingUrl = `${platformFrontendUrl}/dashboard/billing`;
     const isCreditsError = code === 'insufficient_credits';
     const title = getBillingTitle(code, cardBonusUsd);
     const actionLabel = getBillingActionLabel(code, cardBonusUsd);
@@ -41,13 +39,13 @@ export function BillingMessage({ code, message, cardBonusUsd, platformFrontendUr
             </div>
             <p className="billing-message-text">{message}</p>
             <div className="billing-message-actions">
-                <ExternalLink
-                    href={billingUrl}
+                <button
                     className="billing-message-action"
+                    onClick={() => void openPlatformPage(getBillingActionPage(code, cardBonusUsd))}
                 >
                     {actionLabel}
                     <ExternalLinkIcon size={14} />
-                </ExternalLink>
+                </button>
                 {onContinue && (
                     <button className="billing-message-continue" onClick={onContinue}>
                         {t('billing.doneContinue')}

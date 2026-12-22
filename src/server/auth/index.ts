@@ -44,6 +44,21 @@ export function getPlatformUrl(): string {
 }
 
 /**
+ * The platform's dashboard: pipali.ai for the hosted platform's API at platform.pipali.ai,
+ * else the platform URL itself
+ */
+export function getPlatformFrontendUrl(): string {
+    try {
+        const parsed = new URL(platformUrl);
+        if (parsed.hostname === 'platform.pipali.ai') {
+            parsed.hostname = 'pipali.ai';
+            return parsed.origin;
+        }
+    } catch { /* use the platform URL */ }
+    return platformUrl;
+}
+
+/**
  * Check if running in anonymous mode
  */
 export function isAnonMode(): boolean {

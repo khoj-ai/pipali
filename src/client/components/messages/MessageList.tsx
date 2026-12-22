@@ -12,7 +12,6 @@ import { useMessageListScroll } from './useMessageListScroll';
 interface MessageListProps {
     messages: Message[];
     conversationId?: string;
-    platformFrontendUrl?: string;
     onDeleteMessage: (messageId: string, role: 'user' | 'assistant') => void;
     onEditMessage: (messageId: string, text: string) => void;
     onForkConversation: (messageId: string) => void;
@@ -30,7 +29,6 @@ interface MessageListProps {
 export function MessageList({
     messages,
     conversationId,
-    platformFrontendUrl,
     onDeleteMessage,
     onEditMessage,
     onForkConversation,
@@ -83,7 +81,6 @@ export function MessageList({
                             >
                                 <MessageItem
                                     message={msg}
-                                    platformFrontendUrl={platformFrontendUrl}
                                     {...handlers}
                                     isActiveRun={hasActiveRun && msg.role === 'assistant' && msg.stableId === activeRunStableId}
                                 />
