@@ -204,7 +204,15 @@
         "continueWithEmail": "Mit E-Mail fortfahren",
         "termsNotice": "Mit dem Fortfahren stimmst du den Nutzungsbedingungen und der Datenschutzerklärung von Pipali zu.",
         "googleSignInError": "Google-Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut.",
-        "emailSignInError": "Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut."
+        "emailSignInError": "Anmeldung konnte nicht gestartet werden. Bitte versuche es erneut.",
+        "offer": {
+            "starter": "Neue Konten starten mit {{amount}} Gratisguthaben.",
+            "starterExpiring_one": "Neue Konten starten mit {{amount}} Gratisguthaben, gültig für {{count}} Tag.",
+            "starterExpiring_other": "Neue Konten starten mit {{amount}} Gratisguthaben, gültig für {{count}} Tage.",
+            "cardBonus": "Hinterlege eine Karte und erhalte {{amount}} Bonusguthaben. Deine Karte wird nicht belastet.",
+            "payAsYouGo": "Bezahlt wird nach Nutzung. Kein Abo nötig. Du zahlst nur, was du nutzt.",
+            "payAsYouGoAfter": "Danach zahlst du nach Nutzung. Kein Abo nötig. Du zahlst nur, was du nutzt."
+        }
     },
     "billing": {
         "insufficientCredits": {

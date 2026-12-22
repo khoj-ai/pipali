@@ -163,3 +163,12 @@ export type TopUpResult =
     | { status: 'paid' }
     /** The card's bank asks the cardholder to confirm, which only the platform's page can do */
     | { status: 'needs_confirmation' };
+
+/** What a new Pipali platform account gets for free, as the platform offers it now */
+export interface NewAccountOffer {
+    starterCreditsUsd: number;
+    /** More free credits, unlocked by adding a card */
+    cardBonusUsd: number;
+    /** How long the free credits last. Null when they never expire */
+    expiryDays: number | null;
+}

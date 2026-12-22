@@ -2,6 +2,8 @@
  * Type definitions for Platform authentication
  */
 
+import type { NewAccountOffer } from '../../shared';
+
 export interface AuthTokens {
     accessToken: string;
     refreshToken: string;
@@ -34,4 +36,6 @@ export interface AuthConfig {
 export interface PlatformAuthCapabilities {
     emailEnabled: boolean;
     googleEnabled: boolean;
+    /** Null when the platform does not say */
+    newAccountOffer: NewAccountOffer | null;
 }

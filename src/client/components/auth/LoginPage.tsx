@@ -1,12 +1,46 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Loader2 } from 'lucide-react';
+import { CreditCard, Gift, Loader2, Wallet } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { NewAccountOffer } from '../../../shared';
 import { apiFetch, getApiBaseUrl } from '../../utils/api';
+import { formatUsd } from '../../utils/billing';
 import { getDeviceFingerprint, isDesktopMode, openInBrowser } from '../../utils/tauri';
 
 interface AuthCapabilities {
     emailEnabled: boolean;
     googleEnabled: boolean;
+    newAccountOffer?: NewAccountOffer | null;
+}
+
+/** How Pipali is paid for, and the free credits a new account starts with while the platform offers them */
+function PricingNote({ offer }: { offer: NewAccountOffer | null }) {
+    const { t } = useTranslation();
+    const starter = offer?.starterCreditsUsd ?? 0;
+    const cardBonus = offer?.cardBonusUsd ?? 0;
+    return (
+        <ul className="login-offer">
+            {starter > 0 && (
+                <li>
+                    <Gift size={16} />
+                    <span>
+                        {offer?.expiryDays
+                            ? t('auth.offer.starterExpiring', { amount: formatUsd(starter), count: offer.expiryDays })
+                            : t('auth.offer.starter', { amount: formatUsd(starter) })}
+                    </span>
+                </li>
+            )}
+            {cardBonus > 0 && (
+                <li>
+                    <CreditCard size={16} />
+                    <span>{t('auth.offer.cardBonus', { amount: formatUsd(cardBonus) })}</span>
+                </li>
+            )}
+            <li>
+                <Wallet size={16} />
+                <span>{starter > 0 ? t('auth.offer.payAsYouGoAfter') : t('auth.offer.payAsYouGo')}</span>
+            </li>
+        </ul>
+    );
 }
 
 interface LoginPageProps {
@@ -29,7 +63,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
             .then(setAuthCapabilities)
             .catch(() => {
                 // Default to showing all options if fetch fails
-                setAuthCapabilities({ emailEnabled: true, googleEnabled: true });
+                setAuthCapabilities({ emailEnabled: true, googleEnabled: true, newAccountOffer: null });
             });
     }, []);
 
@@ -196,6 +230,8 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
                         {error}
                     </div>
                 )}
+
+                {authCapabilities && <PricingNote offer={authCapabilities.newAccountOffer ?? null} />}
 
                 <div className="login-buttons">
                     {authCapabilities?.googleEnabled && (

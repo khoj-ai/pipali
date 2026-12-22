@@ -204,7 +204,15 @@
         "continueWithEmail": "Continuer avec Email",
         "termsNotice": "En continuant, tu acceptes les Conditions d'utilisation et la Politique de confidentialit\u00e9 de Pipali.",
         "googleSignInError": "\u00c9chec de la connexion Google. R\u00e9essaie.",
-        "emailSignInError": "\u00c9chec de la connexion. R\u00e9essaie."
+        "emailSignInError": "\u00c9chec de la connexion. R\u00e9essaie.",
+        "offer": {
+            "starter": "Les nouveaux comptes démarrent avec {{amount}} de crédits gratuits.",
+            "starterExpiring_one": "Les nouveaux comptes démarrent avec {{amount}} de crédits gratuits, valables {{count}} jour.",
+            "starterExpiring_other": "Les nouveaux comptes démarrent avec {{amount}} de crédits gratuits, valables {{count}} jours.",
+            "cardBonus": "Ajoute une carte pour obtenir {{amount}} de crédits bonus. Ta carte ne sera pas débitée.",
+            "payAsYouGo": "Paiement à l'usage. Aucun abonnement nécessaire. Tu ne paies que ce que tu utilises.",
+            "payAsYouGoAfter": "Ensuite, paiement à l'usage. Aucun abonnement nécessaire. Tu ne paies que ce que tu utilises."
+        }
     },
     "billing": {
         "insufficientCredits": {

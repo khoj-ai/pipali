@@ -250,7 +250,15 @@
         "continueWithEmail": "Continue with Email",
         "termsNotice": "By continuing, you agree to Pipali's Terms of Service and Privacy Policy.",
         "googleSignInError": "Failed to start Google sign-in. Please try again.",
-        "emailSignInError": "Failed to start sign-in. Please try again."
+        "emailSignInError": "Failed to start sign-in. Please try again.",
+        "offer": {
+            "starter": "New accounts start with {{amount}} in free credits.",
+            "starterExpiring_one": "New accounts start with {{amount}} in free credits, good for {{count}} day.",
+            "starterExpiring_other": "New accounts start with {{amount}} in free credits, good for {{count}} days.",
+            "cardBonus": "Add a card to get {{amount}} in bonus credits. Your card won't be charged.",
+            "payAsYouGo": "Pay as you go. No subscription needed. Only pay for what you use.",
+            "payAsYouGoAfter": "Then pay as you go. No subscription needed. Only pay for what you use."
+        }
     },
     "billing": {
         "insufficientCredits": {

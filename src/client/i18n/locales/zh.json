@@ -204,7 +204,15 @@
         "continueWithEmail": "使用邮箱继续",
         "termsNotice": "继续即表示你同意 Pipali 的服务条款和隐私政策。",
         "googleSignInError": "Google 登录失败。请重试。",
-        "emailSignInError": "登录失败。请重试。"
+        "emailSignInError": "登录失败。请重试。",
+        "offer": {
+            "starter": "新账户可获得 {{amount}} 免费额度。",
+            "starterExpiring_one": "新账户可获得 {{amount}} 免费额度，有效期 {{count}} 天。",
+            "starterExpiring_other": "新账户可获得 {{amount}} 免费额度，有效期 {{count}} 天。",
+            "cardBonus": "添加一张卡即可获得 {{amount}} 奖励额度，不会向你的卡扣费。",
+            "payAsYouGo": "按用量付费。无需订阅，用多少付多少。",
+            "payAsYouGoAfter": "之后按用量付费。无需订阅，用多少付多少。"
+        }
     },
     "billing": {
         "insufficientCredits": {

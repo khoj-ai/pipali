@@ -204,7 +204,15 @@
         "continueWithEmail": "メールで続行",
         "termsNotice": "続行すると、Pipaliの利用規約とプライバシーポリシーに同意したことになります。",
         "googleSignInError": "Googleサインインを開始できませんでした。もう一度お試しください。",
-        "emailSignInError": "サインインを開始できませんでした。もう一度お試しください。"
+        "emailSignInError": "サインインを開始できませんでした。もう一度お試しください。",
+        "offer": {
+            "starter": "新規アカウントには {{amount}} 分の無料クレジットが付きます。",
+            "starterExpiring_one": "新規アカウントには {{amount}} 分の無料クレジットが付きます（{{count}} 日間有効）。",
+            "starterExpiring_other": "新規アカウントには {{amount}} 分の無料クレジットが付きます（{{count}} 日間有効）。",
+            "cardBonus": "カードを登録すると、{{amount}} 分のボーナスクレジットがもらえます。カードに請求は発生しません。",
+            "payAsYouGo": "従量課金制です。サブスクリプションは不要です。お支払いは使った分だけです。",
+            "payAsYouGoAfter": "その後は従量課金制です。サブスクリプションは不要です。お支払いは使った分だけです。"
+        }
     },
     "billing": {
         "insufficientCredits": {
