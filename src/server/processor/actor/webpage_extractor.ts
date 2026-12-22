@@ -5,7 +5,7 @@
  * This ensures only pertinent information is passed to the main research agent.
  */
 
-import { sendMessageToModel } from '../conversation/index';
+import { sendMessageToFastModel } from '../conversation/index';
 import type { MetricsAccumulator } from '../director/types';
 import { createChildLogger } from '../../logger';
 
@@ -87,12 +87,7 @@ export async function extractRelevantContent(
 
         log.debug(`Extracting content for query: "${query.slice(0, 50)}..."`);
 
-        // Use sendMessageToModel abstraction layer. Handles model selection automatically
-        const response = await sendMessageToModel(
-            extractionPrompt,      // query
-            undefined,             // history
-            EXTRACTION_SYSTEM_PROMPT, // systemMessage
-        );
+        const response = await sendMessageToFastModel(extractionPrompt, EXTRACTION_SYSTEM_PROMPT);
 
         if (!response || !response.message) {
             log.warn('No response from model');
