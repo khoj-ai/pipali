@@ -6,5 +6,5 @@
  * - Internal/private network URL detection
  */
 
-export { isSensitivePath, getSensitivePathReason } from './path-validator';
+export { isSensitivePath, getSensitivePathReason, isNetworkPath } from './path-validator';
 export { type ResolvedHost, getInternalAddressReason, resolveHost, fetchResolvedHost } from './url-validator';

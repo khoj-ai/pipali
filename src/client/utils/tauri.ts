@@ -3,7 +3,7 @@
  * These utilities detect if running in Tauri and provide platform-specific functionality.
  */
 
-import { getApiBaseUrl } from './api';
+import { apiFetch, getApiBaseUrl } from './api';
 import { fileUrlToPath } from './formatting';
 import { SETTINGS_TOKEN_HEADER } from '../../shared';
 
@@ -169,17 +169,32 @@ export function watchUserAway(callback: (away: boolean) => void): () => void {
  * Open a file with the system's default application.
  * In Tauri v2, uses the opener plugin's openPath function.
  * Only works in the desktop app - no-op in web mode.
+ * Opens only what the server says the agent may read without asking, at the real path it
+ * resolved, since the opener's own scope admits any path.
  *
  * @param filePath - The file path to open (can be file:// URL or absolute path)
  * @returns true if the file was opened successfully, false otherwise
  */
 export async function openFile(filePath: string): Promise<boolean> {
-    const path = fileUrlToPath(filePath);
+    const requested = fileUrlToPath(filePath);
 
-    console.log('[openFile] Opening file:', path, { isTauri: isTauri(), isDesktop: isDesktopMode() });
+    console.log('[openFile] Opening file:', requested, { isTauri: isTauri(), isDesktop: isDesktopMode() });
 
     if (!isTauri()) {
         console.warn('[openFile] Not in Tauri environment, cannot open file');
+        return false;
+    }
+
+    let path: string;
+    try {
+        const res = await apiFetch(`/api/files/openable?path=${encodeURIComponent(requested)}`);
+        if (!res.ok) {
+            console.warn('[openFile] Refused:', requested, res.status);
+            return false;
+        }
+        ({ path } = await res.json() as { path: string });
+    } catch (err) {
+        console.error('[openFile] Could not check path:', err);
         return false;
     }
 

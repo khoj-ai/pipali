@@ -1,10 +1,10 @@
 /**
- * Local file routes for the chat UI: images referenced inline and the source of files
- * the viewer panel renders.
+ * Local file routes for the chat UI: images referenced inline, the source of files the
+ * viewer panel renders, and the check the desktop app makes before opening a path.
  *
- * Both routes share one resolver. A path must sit under an allowed root, its realpath must
- * still sit under one, and it must not match the read deny-list the agent's own view_file
- * consults. The viewer has no user to ask, so a protected path is refused outright.
+ * All routes share one resolver: neither a path nor its realpath may match the read deny-list
+ * the agent's own view_file consults, so any file the agent reads without asking can be
+ * shown. The viewer has no user to ask, so a protected path is refused outright.
  *
  * The content route never emits text/html. Whatever the file's extension, the body is
  * text/plain with nosniff and a sandboxing CSP, so the URL opened directly in a tab shows
@@ -15,10 +15,12 @@
 
 import os from 'os';
 import path from 'path';
+import type { Stats } from 'fs';
 import { realpath, stat } from 'fs/promises';
 import { Hono } from 'hono';
 import mammoth from 'mammoth';
 import { isPathDeniedForRead } from '../sandbox';
+import { isNetworkPath } from '../security';
 import { expandPath } from '../utils';
 import { createChildLogger } from '../logger';
 
@@ -34,46 +36,19 @@ const IMAGE_MIME: Record<string, string> = {
 export const MAX_CONTENT_BYTES = 10 * 1024 * 1024;
 const BINARY_SNIFF_BYTES = 8 * 1024;
 
-const ALLOWED_ROOTS_RAW = [
-    os.homedir(),
-    '/tmp/pipali',
-    '/private/tmp/pipali', // macOS: /tmp symlinks to /private/tmp
-    os.tmpdir(),
-];
-
-// Resolve symlinks in allowed roots so realpath-resolved file paths still match.
-// On macOS, /var → /private/var, so os.tmpdir() "/var/folders/..." resolves to "/private/var/folders/...".
-let resolvedRoots: string[] | null = null;
-async function getAllowedRoots(): Promise<string[]> {
-    if (resolvedRoots) return resolvedRoots;
-    const roots = new Set(ALLOWED_ROOTS_RAW);
-    for (const root of ALLOWED_ROOTS_RAW) {
-        try { roots.add(await realpath(root)); } catch {}
-    }
-    resolvedRoots = [...roots];
-    return resolvedRoots;
-}
-
-/** Whether a file lies inside one of the roots, compared as the host's paths compare */
-export function isUnderAllowedRoot(filePath: string, roots: string[], style: path.PlatformPath = path): boolean {
-    return roots.some(root => {
-        const inner = style.relative(root, filePath);
-        return !!inner && inner.split(style.sep)[0] !== '..' && !style.isAbsolute(inner);
-    });
-}
-
-type ServableFile =
-    | { ok: true; realPath: string; size: number }
+type ReadablePath =
+    | { ok: true; realPath: string; info: Stats }
     | { ok: false; status: 403 | 404; error: string };
 
-async function resolveServableFile(filePath: string): Promise<ServableFile> {
-    const roots = await getAllowedRoots();
+/** Where a path really leads, when the agent's own view_file may read it without asking */
+async function resolveReadablePath(filePath: string): Promise<ReadablePath> {
+    // Judged as requested, since a mapped drive's realpath is a share's
+    if (isNetworkPath(filePath)) {
+        return { ok: false, status: 403, error: 'Network paths are not served' };
+    }
     // ~ and home-relative paths, as the file tools read them and the model writes them
     const expanded = expandPath(filePath);
     const resolved = path.isAbsolute(expanded) ? path.normalize(expanded) : path.resolve(os.homedir(), expanded);
-    if (!isUnderAllowedRoot(resolved, roots)) {
-        return { ok: false, status: 403, error: 'Path not within allowed directories' };
-    }
     // Checked before realpath so a protected path is refused without revealing whether it exists
     if (isPathDeniedForRead(resolved)) {
         return { ok: false, status: 403, error: 'Path is protected' };
@@ -85,13 +60,16 @@ async function resolveServableFile(filePath: string): Promise<ServableFile> {
     } catch {
         return { ok: false, status: 404, error: 'File not found' };
     }
-    if (!isUnderAllowedRoot(real, roots) || isPathDeniedForRead(real)) {
-        return { ok: false, status: 403, error: 'Path not within allowed directories' };
+    if (isPathDeniedForRead(real)) {
+        return { ok: false, status: 403, error: 'Path is protected' };
     }
+    return { ok: true, realPath: real, info: await stat(real) };
+}
 
-    const info = await stat(real);
-    if (!info.isFile()) return { ok: false, status: 404, error: 'File not found' };
-    return { ok: true, realPath: real, size: info.size };
+async function resolveServableFile(filePath: string): Promise<ReadablePath> {
+    const readable = await resolveReadablePath(filePath);
+    if (readable.ok && !readable.info.isFile()) return { ok: false, status: 404, error: 'File not found' };
+    return readable;
 }
 
 // Serve local image files referenced in model responses
@@ -163,7 +141,7 @@ files.get('/content', async (c) => {
 
     const file = await resolveServableFile(filePath);
     if (!file.ok) return c.json({ error: file.error }, file.status);
-    if (file.size > MAX_CONTENT_BYTES) return c.json({ error: 'File too large to view' }, 413);
+    if (file.info.size > MAX_CONTENT_BYTES) return c.json({ error: 'File too large to view' }, 413);
 
     try {
         const bytes = new Uint8Array(await Bun.file(file.realPath).arrayBuffer());
@@ -188,6 +166,16 @@ files.get('/content', async (c) => {
         log.error({ err, path: file.realPath }, 'Failed to serve file content');
         return c.json({ error: 'Failed to read file' }, 500);
     }
+});
+
+// Where the desktop app may open a file or folder with its default application
+files.get('/openable', async (c) => {
+    const filePath = c.req.query('path');
+    if (!filePath) return c.json({ error: 'Missing path parameter' }, 400);
+
+    const readable = await resolveReadablePath(filePath);
+    if (!readable.ok) return c.json({ error: readable.error }, readable.status);
+    return c.json({ path: readable.realPath });
 });
 
 export default files;

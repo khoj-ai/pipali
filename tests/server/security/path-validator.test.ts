@@ -1,5 +1,5 @@
 import { test, expect, describe } from 'bun:test';
-import { isSensitivePath, getSensitivePathReason } from '../../../src/server/security/path-validator';
+import { isSensitivePath, getSensitivePathReason, isNetworkPath } from '../../../src/server/security/path-validator';
 
 describe('isSensitivePath', () => {
     describe('SSH and GPG paths', () => {
@@ -206,5 +206,21 @@ describe('getSensitivePathReason', () => {
     test('should return null for non-sensitive paths', () => {
         expect(getSensitivePathReason('/home/user/projects/app.ts')).toBeNull();
         expect(getSensitivePathReason('/tmp/file.txt')).toBeNull();
+    });
+});
+
+describe('isNetworkPath', () => {
+    test('takes Windows share and device paths, in any separator, as network paths', () => {
+        for (const p of ['\\\\nas\\share\\q3.pdf', '//nas/share/q3.png', '/\\nas\\share', '\\\\?\\UNC\\nas\\share\\a.txt', '\\\\.\\pipe\\x', '\\\\?\\GLOBALROOT\\Device\\Mup\\nas\\a']) {
+            expect(isNetworkPath(p, 'win32')).toBe(true);
+        }
+    });
+
+    test('leaves drive paths, mapped ones included, and every path off Windows alone', () => {
+        for (const p of ['D:\\Reports\\q3.xlsx', 'Z:\\mapped\\share.pdf', '\\\\?\\C:\\long\\path.txt', '\\\\.\\d:', 'notes\\a.md', '~/notes.md']) {
+            expect(isNetworkPath(p, 'win32')).toBe(false);
+        }
+        expect(isNetworkPath('//nas/share/q3.png', 'linux')).toBe(false);
+        expect(isNetworkPath('//nas/share/q3.png', 'darwin')).toBe(false);
     });
 });

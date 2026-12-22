@@ -101,6 +101,16 @@ function toComparable(filePath: string): string {
 }
 
 /**
+ * Whether a path may lead to another host: on Windows, any path opening with two separators
+ * but a drive's long form (\\?\C:\). Resolving one connects, and signs in, to that host.
+ */
+export function isNetworkPath(filePath: string, platform: NodeJS.Platform = process.platform): boolean {
+    if (platform !== 'win32') return false;
+    const p = filePath.replaceAll('/', '\\');
+    return p.startsWith('\\\\') && !/^\\\\[?.]\\[a-z]:(\\|$)/i.test(p);
+}
+
+/**
  * Get a human-readable description of why a path is sensitive.
  *
  * @param filePath - The file path to describe

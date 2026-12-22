@@ -26,16 +26,7 @@
       "identifier": "opener:allow-open-path",
       "allow": [
         {
-          "path": "$HOME/**"
-        },
-        {
-          "path": "$HOME/.pipali/**"
-        },
-        {
-          "path": "/tmp/pipali/**"
-        },
-        {
-          "path": "/private/tmp/pipali/**"
+          "path": "**"
         }
       ]
     }

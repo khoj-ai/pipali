@@ -4,9 +4,8 @@ import os from 'os';
 import path from 'path';
 import JSZip from 'jszip';
 import api from '../../../src/server/routes/api';
-import { MAX_CONTENT_BYTES, isUnderAllowedRoot } from '../../../src/server/routes/files';
+import { MAX_CONTENT_BYTES } from '../../../src/server/routes/files';
 
-// Under os.tmpdir(), one of the allowed roots, like the uploads directory the app itself uses
 const dir = path.join(os.tmpdir(), 'pipali', `files-test-${crypto.randomUUID()}`);
 const imagePath = path.join(dir, 'chart.png');
 const textPath = path.join(dir, 'notes.txt');
@@ -15,14 +14,14 @@ const binaryPath = path.join(dir, 'blob.bin');
 const hugePath = path.join(dir, 'huge.log');
 const docxPath = path.join(dir, 'brief.docx');
 const brokenDocxPath = path.join(dir, 'broken.docx');
-const escapingLinkPath = path.join(dir, 'hosts-link.png');
-// A file outside the allowed roots on every platform, for a link to escape to
-const hostsPath = process.platform === 'win32' ? 'C:\\Windows\\System32\\drivers\\etc\\hosts' : '/etc/hosts';
+// A file the read deny-list protects on every platform, and an innocent-looking link to it
+const envPath = path.join(dir, '.env');
+const protectedLinkPath = path.join(dir, 'secrets-link.png');
 // The working directory is the one place under $HOME a sandboxed test may write
 const cwdUnderHome = !path.relative(os.homedir(), process.cwd()).startsWith('..');
 const homeImagePath = path.join(process.cwd(), `.files-test-${crypto.randomUUID()}.png`);
 const homeTextPath = path.join(process.cwd(), `.files-test-${crypto.randomUUID()}.txt`);
-const created = [imagePath, textPath, htmlPath, binaryPath, hugePath, docxPath, brokenDocxPath, escapingLinkPath, homeImagePath, homeTextPath];
+const created = [imagePath, textPath, htmlPath, binaryPath, hugePath, docxPath, brokenDocxPath, envPath, protectedLinkPath, homeImagePath, homeTextPath];
 
 // The image route trusts the extension; the bytes only need to round-trip
 const PNG_HEADER = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
@@ -36,7 +35,8 @@ beforeAll(async () => {
     await writeFile(hugePath, Buffer.alloc(MAX_CONTENT_BYTES + 1, 0x61));
     await copyFile(path.resolve(import.meta.dir, '../../fixtures/brief.docx'), docxPath);
     await writeFile(brokenDocxPath, 'not a zip, let alone a document');
-    await symlink(hostsPath, escapingLinkPath);
+    await writeFile(envPath, 'API_KEY=secret\n');
+    await symlink(envPath, protectedLinkPath);
     if (cwdUnderHome) {
         await writeFile(homeImagePath, PNG_HEADER);
         await writeFile(homeTextPath, 'home sweet home\n');
@@ -56,8 +56,12 @@ function contentRequest(filePath: string): Request {
     return new Request(`http://127.0.0.1:6464/api/files/content?path=${encodeURIComponent(filePath)}`);
 }
 
+function openableRequest(filePath: string): Request {
+    return new Request(`http://127.0.0.1:6464/api/files/openable?path=${encodeURIComponent(filePath)}`);
+}
+
 describe('GET /api/files', () => {
-    test('serves an image under an allowed root', async () => {
+    test('serves an image', async () => {
         const response = await api.fetch(imageRequest(imagePath));
 
         expect(response.status).toBe(200);
@@ -78,40 +82,24 @@ describe('GET /api/files', () => {
         expect(response.status).toBe(403);
     });
 
-    test('rejects paths outside the allowed roots', async () => {
-        const response = await api.fetch(imageRequest('/etc/chart.png'));
-        expect(response.status).toBe(403);
-    });
-
     test('rejects protected paths without revealing whether they exist', async () => {
         const response = await api.fetch(imageRequest(path.join(os.homedir(), '.ssh', `files-test-${crypto.randomUUID()}.png`)));
         expect(response.status).toBe(403);
     });
 
-    test('rejects a symlink whose target leaves the roots', async () => {
-        const response = await api.fetch(imageRequest(escapingLinkPath));
+    test('rejects a symlink whose target is protected', async () => {
+        const response = await api.fetch(imageRequest(protectedLinkPath));
         expect(response.status).toBe(403);
     });
 
-    test('takes Windows paths under a root however they are cased, and nothing beside it', () => {
-        const roots = ['C:\\Users\\alice', 'C:\\Users\\alice\\AppData\\Local\\Temp'];
-        const allowed = (filePath: string) => isUnderAllowedRoot(filePath, roots, path.win32);
-
-        expect(allowed('C:\\Users\\alice\\Documents\\brief.docx')).toBe(true);
-        expect(allowed('c:\\users\\ALICE\\Documents\\brief.docx')).toBe(true);
-        expect(allowed('C:\\Users\\alice2\\brief.docx')).toBe(false);
-        expect(allowed('D:\\Users\\alice\\brief.docx')).toBe(false);
-        expect(allowed('C:\\Users\\alice')).toBe(false);
-    });
-
-    test('returns 404 for a missing file under an allowed root', async () => {
+    test('returns 404 for a missing file', async () => {
         const response = await api.fetch(imageRequest(path.join(dir, 'missing.png')));
         expect(response.status).toBe(404);
     });
 });
 
 describe('GET /api/files/content', () => {
-    test('serves a text file under an allowed root as plain text', async () => {
+    test('serves a text file as plain text', async () => {
         const response = await api.fetch(contentRequest(textPath));
 
         expect(response.status).toBe(200);
@@ -141,8 +129,8 @@ describe('GET /api/files/content', () => {
     });
 
     test('shares the resolver with the image route', async () => {
-        expect((await api.fetch(contentRequest(hostsPath))).status).toBe(403);
-        expect((await api.fetch(contentRequest(escapingLinkPath))).status).toBe(403);
+        expect((await api.fetch(contentRequest(envPath))).status).toBe(403);
+        expect((await api.fetch(contentRequest(protectedLinkPath))).status).toBe(403);
         expect((await api.fetch(contentRequest(path.join(dir, 'missing.txt')))).status).toBe(404);
     });
 
@@ -209,5 +197,22 @@ describe('GET /api/files/content', () => {
 
         const response = await api.fetch(contentRequest(bombPath));
         expect(response.status).toBe(413);
+    });
+});
+
+describe('GET /api/files/openable', () => {
+    test('resolves files and folders wherever the agent reads without asking', async () => {
+        // The filesystem root lies outside home and temp on every platform, like another drive
+        for (const requested of [textPath, dir, path.parse(process.cwd()).root]) {
+            const response = await api.fetch(openableRequest(requested));
+            expect(response.status).toBe(200);
+            expect((await response.json()).path).toBe(await realpath(requested));
+        }
+    });
+
+    test('shares the resolver with the viewer routes', async () => {
+        expect((await api.fetch(openableRequest(envPath))).status).toBe(403);
+        expect((await api.fetch(openableRequest(protectedLinkPath))).status).toBe(403);
+        expect((await api.fetch(openableRequest(path.join(dir, 'missing')))).status).toBe(404);
     });
 });
