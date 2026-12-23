@@ -728,8 +728,7 @@ pub fn run() {
             commands::get_dropped_file_metadata,
             commands::get_device_fingerprint,
             commands::get_settings_token,
-            wake_lock::acquire_wake_lock,
-            wake_lock::release_wake_lock,
+            wake_lock::set_run_active,
             notification::send_notification,
             presence::is_user_away
         ])

@@ -1,7 +1,7 @@
 /**
  * Two wake locks with different jobs.
  *
- * preventIdleSleep keeps the machine running: a run works for minutes with nobody
+ * setRunActive keeps the machine running: a run works for minutes with nobody
  * watching, and the OS must not suspend underneath it. keepScreenAwake keeps the display
  * lit: a locked screen suspends microphone capture, so hands-free voice stops hearing the
  * moment the phone dims.
@@ -13,27 +13,17 @@
 import { isTauri } from './tauri';
 
 // ============================================================================
-// Idle sleep — desktop only, reference counted in Rust
+// Idle sleep — desktop only
 // ============================================================================
 
-export async function preventIdleSleep(): Promise<void> {
+/** Tell the desktop app whether a run is going, which keeps the machine running until told otherwise. */
+export async function setRunActive(isRunActive: boolean): Promise<void> {
     if (!isTauri()) return;
     try {
         const { invoke } = await import('@tauri-apps/api/core');
-        await invoke('acquire_wake_lock');
+        await invoke('set_run_active', { active: isRunActive });
     } catch (err) {
-        console.warn('[wakeLock] Failed to prevent idle sleep:', err);
-    }
-}
-
-/** Balances one preventIdleSleep(). The OS may sleep once every holder has released. */
-export async function releaseIdleSleep(): Promise<void> {
-    if (!isTauri()) return;
-    try {
-        const { invoke } = await import('@tauri-apps/api/core');
-        await invoke('release_wake_lock');
-    } catch (err) {
-        console.warn('[wakeLock] Failed to release idle sleep:', err);
+        console.warn('[wakeLock] Failed to update idle sleep:', err);
     }
 }
 

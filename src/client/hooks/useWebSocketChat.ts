@@ -19,7 +19,7 @@
 import { useReducer, useRef, useCallback, useEffect } from 'react';
 import type { Message, Thought, ConversationState, ConfirmationRequest, ConfirmationResponseAttachment, BillingError, AuthError } from '../types';
 import type { RefusalInfo } from '../../shared';
-import { preventIdleSleep, releaseIdleSleep } from '../utils/wake-lock';
+import { setRunActive } from '../utils/wake-lock';
 import { approvalRefused, getApprovalCredential, mayAnswer, refreshApprovalCredential } from '../utils/approval';
 import { watchAway } from '../utils/presence';
 import { formatToolCallsForSidebar, generateUUID, generateDeterministicId } from '../utils/formatting';
@@ -1768,7 +1768,6 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
                     clientMessageId: message.clientMessageId,
                     suggestedRunId: message.suggestedRunId,
                 });
-                preventIdleSleep();
                 onRunStartedCb?.(convId, runId);
                 break;
 
@@ -1785,7 +1784,6 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
                     error: message.error,
                     refusal: message.refusal,
                 });
-                releaseIdleSleep();
                 if (message.reason === 'error' && message.error) {
                     onErrorCb?.(message.error, convId);
                 }
@@ -1800,7 +1798,6 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
                     response: message.data.response,
                     stepId: message.data.stepId,
                 });
-                releaseIdleSleep();
                 onTaskCompleteCb?.(undefined, message.data.response, convId);
                 break;
 
@@ -1985,6 +1982,14 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
             wsRef.current?.close();
         };
     }, [connect]);
+
+    // Keeps the computer awake while any run is going. Watching the state covers every way a
+    // run can end. This also runs on load, to correct what the page said before a reload.
+    const isAnyRunActive = [...state.conversationStates.values()].some(c => c.isProcessing);
+    useEffect(() => {
+        void setRunActive(isAnyRunActive);
+        if (isAnyRunActive) return () => void setRunActive(false);
+    }, [isAnyRunActive]);
 
     // Phone pushes go out only while no one is at a screen that shows this app
     useEffect(() => watchAway((away) => {

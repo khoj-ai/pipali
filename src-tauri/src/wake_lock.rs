@@ -4,22 +4,18 @@ use tauri::State;
 
 const SETTINGS_FILE: &str = "settings.json";
 
+/// Keeps the computer awake while there is any reason to
+#[derive(Default)]
 pub struct WakeLockState {
-    count: Mutex<u32>,
-    guard: Mutex<Option<keepawake::KeepAwake>>,
-    user_enabled: Mutex<bool>,
+    held: Mutex<Held>,
     data_dir: Mutex<Option<PathBuf>>,
 }
 
-impl Default for WakeLockState {
-    fn default() -> Self {
-        Self {
-            count: Mutex::new(0),
-            guard: Mutex::new(None),
-            user_enabled: Mutex::new(false),
-            data_dir: Mutex::new(None),
-        }
-    }
+#[derive(Default)]
+struct Held {
+    user_enabled: bool,
+    run_active: bool,
+    guard: Option<keepawake::KeepAwake>,
 }
 
 fn load_keep_awake(data_dir: &Path) -> bool {
@@ -48,84 +44,60 @@ impl WakeLockState {
     /// Initialize with a data directory. Restores saved preference and acquires wake lock if needed.
     pub fn init(&self, data_dir: &Path) {
         *self.data_dir.lock().unwrap() = Some(data_dir.to_path_buf());
-        let saved = load_keep_awake(data_dir);
-        if saved {
-            *self.user_enabled.lock().unwrap() = true;
-            self.increment();
+        if load_keep_awake(data_dir) {
+            self.update(|held| held.user_enabled = true);
             log::info!("[WakeLock] Restored keep-awake preference from previous session");
         }
     }
 
     /// Whether the user has manually enabled keep-awake.
     pub fn is_user_enabled(&self) -> bool {
-        *self.user_enabled.lock().unwrap()
+        self.held.lock().unwrap().user_enabled
     }
 
     pub fn release_all(&self) {
-        *self.count.lock().unwrap() = 0;
-        *self.user_enabled.lock().unwrap() = false;
-        *self.guard.lock().unwrap() = None;
+        *self.held.lock().unwrap() = Held::default();
     }
 
     /// Toggle user-requested wake lock. Returns the new checked state.
     pub fn user_toggle(&self) -> bool {
-        let mut enabled = self.user_enabled.lock().unwrap();
-        if *enabled {
-            *enabled = false;
-            self.decrement();
-        } else {
-            *enabled = true;
-            self.increment();
-        }
-        let new_state = *enabled;
-        drop(enabled);
+        let new_state = self.update(|held| {
+            held.user_enabled = !held.user_enabled;
+            held.user_enabled
+        });
         if let Some(dir) = self.data_dir.lock().unwrap().as_ref() {
             save_keep_awake(dir, new_state);
         }
         new_state
     }
 
-    fn increment(&self) {
-        let mut count = self.count.lock().unwrap();
-        if *count == 0 {
+    /// Changes the reasons to stay awake, then acquires or releases the lock to match.
+    fn update<T>(&self, change: impl FnOnce(&mut Held) -> T) -> T {
+        let mut held = self.held.lock().unwrap();
+        let result = change(&mut held);
+        let needed = held.user_enabled || held.run_active;
+        if needed && held.guard.is_none() {
             match keepawake::Builder::default()
                 .display(false)
                 .idle(true)
                 .create()
             {
                 Ok(guard) => {
-                    *self.guard.lock().unwrap() = Some(guard);
+                    held.guard = Some(guard);
                     log::info!("[WakeLock] Acquired (preventing idle sleep)");
                 }
-                Err(e) => {
-                    log::error!("[WakeLock] Failed to acquire: {}", e);
-                    return;
-                }
+                Err(e) => log::error!("[WakeLock] Failed to acquire: {}", e),
             }
-        }
-        *count += 1;
-        log::debug!("[WakeLock] Active count: {}", *count);
-    }
-
-    fn decrement(&self) {
-        let mut count = self.count.lock().unwrap();
-        *count = count.saturating_sub(1);
-        if *count == 0 {
-            *self.guard.lock().unwrap() = None;
+        } else if !needed && held.guard.take().is_some() {
             log::info!("[WakeLock] Released (idle sleep re-enabled)");
         }
-        log::debug!("[WakeLock] Active count: {}", *count);
+        result
     }
 }
 
+/// The page calls this with whether a run is going. It doesn't count holds, because a page
+/// that reloads can't release the hold it took.
 #[tauri::command]
-pub fn acquire_wake_lock(state: State<'_, WakeLockState>) -> Result<(), String> {
-    state.increment();
-    Ok(())
-}
-
-#[tauri::command]
-pub fn release_wake_lock(state: State<'_, WakeLockState>) -> Result<(), String> {
-    state.decrement();
-    Ok(())
+pub fn set_run_active(state: State<'_, WakeLockState>, active: bool) {
+    state.update(|held| held.run_active = active);
 }

@@ -7,12 +7,14 @@
  * - Task cards persist via localStorage hydration
  * - Pending confirmation toasts reappear via observe + replay
  * - Unsent composer drafts are restored
+ * - The desktop app stops keeping the computer awake once a run ends
  */
 
 import { test, expect, type Page } from '@playwright/test';
 import { ChatPage, HomePage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
 import { stopAllActiveRunsFromHome } from '../helpers/cleanup';
+import { runInDesktopApp } from '../helpers/desktop-app';
 
 function makeReproQuery(): string {
     return `repro pubsub reload ${Date.now()}`;
@@ -72,6 +74,26 @@ test.describe('Reload During Active Run', () => {
 
         await chatPage.expandThoughts();
         await assertNoDuplicateThoughtMarkers(page);
+    });
+
+    test('the computer can sleep once a run ends, though the page reloaded during it', async ({ page }) => {
+        const { isKeptAwake } = await runInDesktopApp(page);
+        const homePage = new HomePage(page);
+        await homePage.goto();
+
+        const reproQuery = makeReproQuery();
+        await homePage.sendBackgroundMessage(reproQuery);
+        const toast = page.locator(Selectors.confirmationToast, { hasText: reproQuery });
+        await expect(toast).toBeVisible({ timeout: 15000 });
+        await expect.poll(isKeptAwake).toBe(true);
+
+        // The unanswered question keeps the run going across the reload
+        await page.reload();
+        await expect(toast).toBeVisible({ timeout: 15000 });
+        await expect.poll(isKeptAwake).toBe(true);
+
+        await toast.getByRole('button', { name: 'Yes', exact: true }).click();
+        await expect.poll(isKeptAwake, { timeout: 15000 }).toBe(false);
     });
 
     test('home reload mid-run does not duplicate steps or re-show acknowledged confirmation toast', async ({ page }) => {

@@ -8,6 +8,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { ChatPage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
+import { runInDesktopApp } from '../helpers/desktop-app';
 import type { BillingSummary, TopUpResult } from '../../../src/shared';
 
 async function signedInAs(page: Page, role: 'admin' | 'member') {
@@ -75,6 +76,23 @@ test.describe('Billing', () => {
         await expect(chatPage.assistantMessages.last()).toContainText('Picked up where we left off.');
         await expect(spinners).toHaveCount(0);
         expect(charges).toEqual([4000]);
+    });
+
+    test('the computer is kept awake only while a run is going', async ({ page }) => {
+        await signedInAs(page, 'member');
+        const { isKeptAwake } = await runInDesktopApp(page);
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+
+        await chatPage.sendMessage('spend my last free credit');
+        const resume = page.getByRole('button', { name: 'Done, Continue' });
+        await expect(resume).toBeVisible();
+        await expect.poll(isKeptAwake).toBe(false);
+
+        await resume.click();
+        await expect.poll(isKeptAwake).toBe(true);
+        await expect(chatPage.assistantMessages.last()).toContainText('Picked up where we left off.');
+        await expect.poll(isKeptAwake).toBe(false);
     });
 
     test('a member who does not manage billing is asked to reach an admin', async ({ page }) => {
