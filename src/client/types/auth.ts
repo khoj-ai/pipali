@@ -6,6 +6,8 @@ export interface PlatformUser {
     name?: string;
     profilePictureUrl?: string | null;
     isServerOwner?: boolean;
+    /** Admins of their active organization manage its billing */
+    isOrgAdmin?: boolean;
 }
 
 export interface AuthStatus {

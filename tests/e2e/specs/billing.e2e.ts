@@ -1,14 +1,28 @@
 /**
  * Billing Tests
  *
- * What the chat shows when the platform refuses a run the account can't pay for.
+ * What the chat shows when the platform refuses a run the account can't pay for. The test
+ * server runs without a platform account, so each test says who the platform signed in.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { ChatPage } from '../helpers/page-objects';
+import type { BillingSummary, TopUpResult } from '../../../src/shared';
+
+async function signedInAs(page: Page, role: 'admin' | 'member') {
+    await page.route('**/api/auth/status', (route) => route.fulfill({
+        json: {
+            anonMode: false,
+            authenticated: true,
+            user: { id: 'user-1', email: 'ada@example.test', name: 'Ada', isOrgAdmin: role === 'admin' },
+        },
+    }));
+}
 
 test.describe('Billing', () => {
-    test('running out of starter credits offers free credits for adding a card', async ({ page }) => {
+    test('running out of starter credits offers an admin free credits for adding a card', async ({ page, context }) => {
+        await signedInAs(page, 'admin');
+        await context.route(/\/dashboard\/billing/, (route) => route.fulfill({ body: 'dashboard' }));
         const chatPage = new ChatPage(page);
         await chatPage.goto();
         await chatPage.sendMessage('spend my last free credit');
@@ -19,8 +33,56 @@ test.describe('Billing', () => {
         await expect(offer.locator('.billing-message-text')).toHaveText(
             "Add a card to get $20 more in free credits. Your card won't be charged."
         );
-        const addCard = offer.locator('.billing-message-action');
-        await expect(addCard).toHaveText('Add Card');
-        await expect(addCard).toHaveAttribute('href', /\/dashboard\/billing$/);
+
+        // Card entry stays on the dashboard, opened at its add-card form
+        const [dashboard] = await Promise.all([
+            context.waitForEvent('page'),
+            offer.getByRole('button', { name: 'Add Card' }).click(),
+        ]);
+        await expect(dashboard).toHaveURL(/\/dashboard\/billing#add-card$/);
+    });
+
+    test('an admin with a saved card tops up and resumes in one click', async ({ page }) => {
+        await signedInAs(page, 'admin');
+        const summary: BillingSummary = {
+            balanceCents: 0,
+            card: { brand: 'visa', last4: '4242' },
+            cardBonusUsd: null,
+            periodSpentCents: 0,
+            spendLimits: { hardCents: null, warningCents: null },
+            autoTopup: { enabled: false, thresholdCents: null, amountCents: null, failureReason: null },
+        };
+        await page.route('**/api/billing', (route) => route.fulfill({ json: summary }));
+        const charges: number[] = [];
+        await page.route('**/api/billing/top-up', (route) => {
+            charges.push(route.request().postDataJSON().amountCents);
+            return route.fulfill({ json: { status: 'paid' } satisfies TopUpResult });
+        });
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.sendMessage('spend my last credit');
+
+        const offer = page.locator('.billing-message');
+        await expect(offer.getByRole('radio', { checked: true })).toHaveText('$40');
+        await offer.getByRole('button', { name: 'Add $40 & continue' }).click();
+
+        await expect(offer).toHaveCount(0);
+        await expect(chatPage.userMessages).toHaveText([/spend my last credit/, /Continue/]);
+        await expect(chatPage.assistantMessages.last()).toContainText('This is a mock response for testing.');
+        expect(charges).toEqual([4000]);
+    });
+
+    test('a member who does not manage billing is asked to reach an admin', async ({ page }) => {
+        await signedInAs(page, 'member');
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.sendMessage('spend my last free credit');
+
+        const offer = page.locator('.billing-message');
+        await expect(offer.locator('.billing-message-hint')).toHaveText(
+            'Ask an admin of your team to add credits or raise its spend limit, then continue.'
+        );
+        await expect(offer.getByRole('button', { name: 'Add Card' })).toHaveCount(0);
+        await expect(offer.getByRole('button', { name: 'Done, Continue' })).toBeVisible();
     });
 });

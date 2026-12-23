@@ -1,7 +1,7 @@
 // Sidebar with conversation list, collapsible to an icon rail
 
 import React, { memo, useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Loader2, MessageSquare, AlertCircle, CheckCircle, Plus, MoreVertical, Trash2, ChevronRight, Search, X, ScrollText, Clock, Hammer, Settings, LogOut, Shield, Sun, Moon, Monitor, Pencil, Pin, PinOff, Copy, Link, FileText, Gift, PanelLeft, PanelLeftClose } from 'lucide-react';
+import { Loader2, MessageSquare, AlertCircle, CheckCircle, Plus, MoreVertical, Trash2, ChevronRight, Search, X, ScrollText, Clock, Hammer, Settings, LogOut, Shield, Sun, Moon, Monitor, Pencil, Pin, PinOff, Copy, Link, FileText, Gift, PanelLeft, PanelLeftClose, CreditCard } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import type { ConversationSummary, ConversationState, ConfirmationRequest, AuthStatus, BillingAlert } from '../../types';
 import { useTheme } from '../../hooks';
@@ -14,6 +14,7 @@ import { containsTerm, parseConversationSearch, termsPattern } from '../../../sh
 
 import { IS_MAC, MOD_KEY } from '../../utils/platform';
 import { openInBrowser } from '../../utils/tauri';
+import { useManageBilling } from '../../hooks/useBilling';
 import { useTranslation } from 'react-i18next';
 
 const MAX_VISIBLE_CHATS = 5;
@@ -322,7 +323,6 @@ interface SidebarProps {
     authStatus?: AuthStatus | null;
     userName?: string;
     billingAlerts?: BillingAlert[];
-    platformFrontendUrl?: string;
     onNewChat: () => void;
     /** `find` carries a search into the conversation; null closes any find a previous search left open */
     onSelectConversation: (id: string, find?: string | null) => void;
@@ -354,7 +354,6 @@ export function Sidebar({
     authStatus,
     userName,
     billingAlerts,
-    platformFrontendUrl,
     onNewChat,
     onSelectConversation,
     onDeleteConversation,
@@ -373,6 +372,7 @@ export function Sidebar({
     onExpand,
     onDismissAllBillingAlerts,
 }: SidebarProps) {
+    const manageBilling = useManageBilling();
     const [openConversationMenuId, setOpenConversationMenuId] = useState<string | null>(null);
     const [openMenuContext, setOpenMenuContext] = useState<'sidebar' | 'modal' | null>(null);
     const [showCopySubmenu, setShowCopySubmenu] = useState(false);
@@ -872,12 +872,11 @@ export function Sidebar({
                 </div>
 
                 {/* Billing Alert Banner - too wide for the rail, so collapse it to a nudge that expands the sidebar */}
-                {billingAlerts && billingAlerts.length > 0 && platformFrontendUrl && onDismissAllBillingAlerts && (
+                {billingAlerts && billingAlerts.length > 0 && onDismissAllBillingAlerts && (
                     <div className="sidebar-billing-section">
                         {isOpen ? (
                             <BillingAlertBanner
                                 alerts={billingAlerts}
-                                platformFrontendUrl={platformFrontendUrl}
                                 onDismissAll={onDismissAllBillingAlerts}
                             />
                         ) : (
@@ -987,6 +986,19 @@ export function Sidebar({
                                             <Gift size={14} />
                                             <span>{t('sidebar.whatsNew')}</span>
                                             <span className="user-menu-version-badge">v{authStatus.version}</span>
+                                        </button>
+                                    )}
+                                    {manageBilling && (
+                                        <button
+                                            className="user-menu-item"
+                                            onClick={() => {
+                                                setShowUserMenu(false);
+                                                goTo(manageBilling)();
+                                            }}
+                                            role="menuitem"
+                                        >
+                                            <CreditCard size={14} />
+                                            <span>{t('sidebar.billing')}</span>
                                         </button>
                                     )}
                                     {!authStatus.anonMode && (

@@ -1,7 +1,7 @@
 // Settings page component
 
 import React, { useState, useEffect } from 'react';
-import { Save, Loader2, Check, AlertCircle, Shield, User, FolderLock, Headphones } from 'lucide-react';
+import { Save, Loader2, Check, AlertCircle, Shield, User, FolderLock, Headphones, CreditCard } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../utils/api';
 import { getSandboxSettingsHeaders, isTauri } from '../../utils/tauri';
@@ -10,10 +10,11 @@ import { PathListEditor } from './PathListEditor';
 import { MemorySettingsSection } from './MemorySettingsSection';
 import { NotificationsSection } from './NotificationsSection';
 import { ApprovalsSection } from './ApprovalsSection';
+import { BillingSection } from './BillingSection';
 import { useVoiceSettings } from '../../hooks/useVoiceSettings';
 import type { VoiceGender } from '../../utils/voice/voice-config';
 
-type SettingsTab = 'profile' | 'permissions';
+export type SettingsTab = 'profile' | 'permissions' | 'billing';
 
 interface UserContext {
     name?: string;
@@ -61,11 +62,16 @@ type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 interface SettingsPageProps {
     onUserContextSaved?: () => void;
+    /** Org admins signed in to the Pipali platform manage its billing here */
+    showBilling?: boolean;
+    initialTab?: SettingsTab;
 }
 
-export function SettingsPage({ onUserContextSaved }: SettingsPageProps) {
+export function SettingsPage({ onUserContextSaved, showBilling = false, initialTab }: SettingsPageProps) {
     const { t, i18n } = useTranslation();
-    const [activeTab, setActiveTab] = useState<SettingsTab>('permissions');
+    const [chosenTab, setActiveTab] = useState<SettingsTab>(initialTab ?? 'permissions');
+    // Billing shows once the sign-in says this user manages it, which can come after a link to it
+    const activeTab = chosenTab === 'billing' && !showBilling ? 'permissions' : chosenTab;
     const [name, setName] = useState('');
     const [location, setLocation] = useState('');
     const [instructions, setInstructions] = useState('');
@@ -279,6 +285,15 @@ export function SettingsPage({ onUserContextSaved }: SettingsPageProps) {
                                 <Shield size={16} />
                                 <span>{t('settings.tabPermissions')}</span>
                             </button>
+                            {showBilling && (
+                                <button
+                                    className={`settings-tab ${activeTab === 'billing' ? 'active' : ''}`}
+                                    onClick={() => setActiveTab('billing')}
+                                >
+                                    <CreditCard size={16} />
+                                    <span>{t('settings.tabBilling')}</span>
+                                </button>
+                            )}
                         </div>
                     </div>
 
@@ -580,6 +595,8 @@ export function SettingsPage({ onUserContextSaved }: SettingsPageProps) {
                         )}
                     </>
                     )}
+
+                    {activeTab === 'billing' && <BillingSection />}
                 </div>
             </div>
         </main>

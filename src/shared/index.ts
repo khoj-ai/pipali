@@ -133,3 +133,42 @@ export const CHROME_SCRIPT_TOOLS: ReadonlySet<string> = new Set([
     'chrome-browser__evaluate_script',
     'chrome-browser__evaluate_script_file',
 ]);
+
+/** The signed-in organization's billing, as the app's billing settings show it */
+export interface BillingSummary {
+    balanceCents: number;
+    /** The card top-ups and auto top-ups charge. Null until one is added on the platform */
+    card: { brand: string; last4: string } | null;
+    /** Free credits adding a card unlocks, while on offer */
+    cardBonusUsd: number | null;
+    /** Spent since the billing period began */
+    periodSpentCents: number;
+    spendLimits: {
+        /** Requests stop past this. Null for no limit */
+        hardCents: number | null;
+        /** Admins are emailed past this */
+        warningCents: number | null;
+    };
+    autoTopup: {
+        enabled: boolean;
+        thresholdCents: number | null;
+        amountCents: number | null;
+        /** Why the last automatic charge failed, until it is turned on again */
+        failureReason: string | null;
+    };
+}
+
+/** What topping up with the saved card did */
+export type TopUpResult =
+    | { status: 'paid' }
+    /** The card's bank asks the cardholder to confirm, which only the platform's page can do */
+    | { status: 'needs_confirmation' };
+
+/** What a new Pipali platform account gets for free, as the platform offers it now */
+export interface NewAccountOffer {
+    starterCreditsUsd: number;
+    /** More free credits, unlocked by adding a card */
+    cardBonusUsd: number;
+    /** How long the free credits last. Null when they never expire */
+    expiryDays: number | null;
+}

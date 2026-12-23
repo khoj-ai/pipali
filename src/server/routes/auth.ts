@@ -6,6 +6,7 @@ import {
     clearTokens,
     getPlatformUserInfo,
     getPlatformUrl,
+    getPlatformFrontendUrl,
     getPlatformAuthCapabilities,
     getStoredPlatformName,
     updateStoredPlatformName,
@@ -13,6 +14,8 @@ import {
     syncPlatformWebTools,
 } from '../auth';
 import { createPendingAuthState, consumePendingAuthState } from '../auth/pending-state';
+import { platformFetch } from '../http/platform-fetch';
+import { requestMayApprove } from '../security/approvers';
 import { initializeUserContext } from '../user-context';
 import { createChildLogger } from '../logger';
 
@@ -145,17 +148,31 @@ auth.get('/oauth/google/url', async (c) => {
 
 // Get platform URL for email auth
 auth.get('/platform-url', async (c) => {
-    const platformUrl = getPlatformUrl();
-    // Derive frontend URL: platform.pipali.ai -> pipali.ai, otherwise use platform URL as-is
-    let frontendUrl = platformUrl;
+    return c.json({ url: getPlatformUrl() });
+});
+
+// A link to a dashboard page that signs the browser in as the app's user. That hands the
+// browser the user's account, so only an approved client gets one. Others, and any link the
+// platform cannot make, go to the page plainly, to sign in there.
+auth.post('/platform-link', async (c) => {
+    const { path } = await c.req.json<{ path?: unknown }>();
+    if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) {
+        return c.json({ error: 'A dashboard path is required' }, 400);
+    }
+
+    const plainUrl = `${getPlatformFrontendUrl()}${path}`;
+    if (isAnonMode() || !await requestMayApprove(c.req.raw)) return c.json({ url: plainUrl });
     try {
-        const parsed = new URL(platformUrl);
-        if (parsed.hostname === 'platform.pipali.ai') {
-            parsed.hostname = 'pipali.ai';
-            frontendUrl = parsed.origin;
-        }
-    } catch { /* use platformUrl as fallback */ }
-    return c.json({ url: platformUrl, frontendUrl });
+        const { data } = await platformFetch<{ url: string }>(`${getPlatformUrl()}/auth/handoff`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ next: path }),
+        });
+        return c.json({ url: data.url });
+    } catch (err) {
+        log.warn({ err }, 'Could not sign the dashboard in, linking to it plainly');
+        return c.json({ url: plainUrl });
+    }
 });
 
 // Get platform auth capabilities (which auth methods are enabled)

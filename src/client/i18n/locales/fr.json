@@ -52,6 +52,7 @@
         "systemTheme": "Th\u00e8me syst\u00e8me",
         "whatsNew": "Nouveaut\u00e9s",
         "whatsNewVersion": "Nouveaut\u00e9s de la v{{version}}",
+        "billing": "Facturation",
         "signOut": "Se d\u00e9connecter",
         "anonymousMode": "Mode anonyme",
         "usingLocalApiKeys": "Cl\u00e9s API locales utilis\u00e9es",
@@ -203,7 +204,15 @@
         "continueWithEmail": "Continuer avec Email",
         "termsNotice": "En continuant, tu acceptes les Conditions d'utilisation et la Politique de confidentialit\u00e9 de Pipali.",
         "googleSignInError": "\u00c9chec de la connexion Google. R\u00e9essaie.",
-        "emailSignInError": "\u00c9chec de la connexion. R\u00e9essaie."
+        "emailSignInError": "\u00c9chec de la connexion. R\u00e9essaie.",
+        "offer": {
+            "starter": "Les nouveaux comptes démarrent avec {{amount}} de crédits gratuits.",
+            "starterExpiring_one": "Les nouveaux comptes démarrent avec {{amount}} de crédits gratuits, valables {{count}} jour.",
+            "starterExpiring_other": "Les nouveaux comptes démarrent avec {{amount}} de crédits gratuits, valables {{count}} jours.",
+            "cardBonus": "Ajoute une carte pour obtenir {{amount}} de crédits bonus. Ta carte ne sera pas débitée.",
+            "payAsYouGo": "Paiement à l'usage. Aucun abonnement nécessaire. Tu ne paies que ce que tu utilises.",
+            "payAsYouGoAfter": "Ensuite, paiement à l'usage. Aucun abonnement nécessaire. Tu ne paies que ce que tu utilises."
+        }
     },
     "billing": {
         "insufficientCredits": {
@@ -231,10 +240,52 @@
             ]
         },
         "doneContinue": "Termin\u00e9, Continuer",
+        "topUpAndContinue": "Ajouter {{amount}} et continuer",
+        "askAdmin": "Demande à un admin de ton équipe d'ajouter des crédits ou de relever sa limite de dépenses, puis continue.",
         "addCreditsMessage": "Ajoute des cr\u00e9dits pour continuer \u00e0 utiliser Pipali.",
         "increaseLimitMessage": "Augmente ta limite de d\u00e9penses pour continuer.",
         "moreTasksAffected_one": "+{{count}} t\u00e2che suppl\u00e9mentaire affect\u00e9e",
         "moreTasksAffected_other": "+{{count}} t\u00e2ches suppl\u00e9mentaires affect\u00e9es"
+    },
+    "billingSettings": {
+        "approveBrowser": "Approuve ce navigateur pour gérer la facturation depuis celui-ci.",
+        "approveBrowserHint": "Dans Pipali sur ton ordinateur, ouvre les Paramètres, choisis « Afficher un code » et saisis-le ici.",
+        "loadFailed": "Impossible de charger la facturation : {{error}}",
+        "credits": {
+            "title": "Crédits",
+            "description": "Pipali se paie à l'usage. Les crédits sont dépensés pendant que Pipali travaille pour toi.",
+            "spentThisPeriod": "{{amount}} dépensés sur cette période de facturation",
+            "addCredits": "Ajouter des crédits",
+            "add": "Ajouter {{amount}}",
+            "added": "{{amount}} ajoutés à tes crédits.",
+            "chargedTo": "Débité sur {{card}}",
+            "changeCard": "Modifier",
+            "needsCard": "Ajoute une carte pour acheter des crédits ici et recharger automatiquement.",
+            "addCard": "Ajouter une carte",
+            "needsConfirmation": "Ta banque veut que tu confirmes ce paiement.",
+            "confirmInBrowser": "Confirmer dans ton navigateur",
+            "receipts": "Reçus",
+            "usage": "Utilisation"
+        },
+        "autoTopUp": {
+            "title": "Recharge automatique",
+            "description": "Ajoute des crédits automatiquement quand ils baissent, pour que Pipali ne s'arrête jamais en pleine tâche.",
+            "needsCard": "Ajoute une carte pour activer la recharge automatique.",
+            "below": "Quand les crédits passent sous",
+            "amount": "Ajouter",
+            "failed": "La dernière recharge automatique a échoué : {{reason}}"
+        },
+        "spendLimits": {
+            "title": "Limites de dépenses",
+            "description": "Plafonne ce que ton équipe dépense par période de facturation. Laisse une limite vide pour n'en fixer aucune.",
+            "hard": "Arrêter à",
+            "hardHint": "Pipali se met en pause quand les dépenses atteignent ce montant.",
+            "warning": "Prévenir les admins par e-mail à",
+            "warningHint": "Une alerte avant que Pipali se mette en pause.",
+            "progress": "{{spent}} sur {{limit}} dépensés sur cette période de facturation",
+            "save": "Enregistrer les limites",
+            "saved": "Enregistré"
+        }
     },
     "authError": {
         "sessionExpired": {
@@ -368,6 +419,7 @@
         "loading": "Chargement des param\u00e8tres...",
         "tabProfile": "Profil",
         "tabPermissions": "Autorisations",
+        "tabBilling": "Facturation",
         "aboutYou": "\u00c0 propos de toi",
         "aboutYouDescription": "Ces infos aident Pipali \u00e0 personnaliser ses r\u00e9ponses et \u00e0 comprendre ton contexte.",
         "memories": "Souvenirs",

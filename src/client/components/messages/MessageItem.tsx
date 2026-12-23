@@ -16,7 +16,6 @@ import { IS_TOUCH } from '../../utils/platform';
 
 interface MessageItemProps {
     message: Message;
-    platformFrontendUrl?: string;
     onDelete?: (messageId: string, role: 'user' | 'assistant') => void;
     onEdit?: (messageId: string, text: string) => void;
     onFork?: (messageId: string) => void;
@@ -30,7 +29,7 @@ interface MessageItemProps {
 
 // The reducer keeps an unchanged message's identity, so a streaming update redraws the
 // one message it touched rather than the whole conversation.
-export const MessageItem = memo(function MessageItem({ message, platformFrontendUrl, onDelete, onEdit, onFork, onBillingContinue, onBillingDismiss, onAuthSignIn, onAuthDismiss, onRunErrorDismiss, isActiveRun = false }: MessageItemProps) {
+export const MessageItem = memo(function MessageItem({ message, onDelete, onEdit, onFork, onBillingContinue, onBillingDismiss, onAuthSignIn, onAuthDismiss, onRunErrorDismiss, isActiveRun = false }: MessageItemProps) {
     const { t, i18n } = useTranslation();
     const isUser = message.role === 'user';
     const isStreaming = message.isStreaming || isActiveRun;
@@ -73,14 +72,13 @@ export const MessageItem = memo(function MessageItem({ message, platformFrontend
     };
 
     // Render billing message if present
-    if (message.billingInfo && platformFrontendUrl) {
+    if (message.billingInfo) {
         return (
             <div className="message assistant-message">
                 <BillingMessage
                     code={message.billingInfo.code}
                     message={message.billingInfo.message}
                     cardBonusUsd={message.billingInfo.cardBonusUsd}
-                    platformFrontendUrl={platformFrontendUrl}
                     onContinue={onBillingContinue ? () => onBillingContinue(message.id) : undefined}
                     onDismiss={onBillingDismiss ? () => onBillingDismiss(message.id) : undefined}
                 />

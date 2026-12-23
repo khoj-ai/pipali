@@ -53,6 +53,8 @@ import { SkillsPage } from "./components/skills";
 import { AutomationsPage } from "./components/automations";
 import { McpToolsPage } from "./components/mcp-tools";
 import { SettingsPage } from "./components/settings";
+import type { SettingsTab } from "./components/settings/SettingsPage";
+import { ManageBillingContext } from "./hooks/useBilling";
 import { LoginPage } from "./components/auth";
 import { FindInPage, type FindRequest } from "./components/FindInPage";
 import { FileViewerPanel } from "./components/file-viewer";
@@ -78,6 +80,11 @@ function pageFromUrl(): PageType {
         default: return 'home';
     }
 }
+/** The settings tab a URL names, like /settings?tab=billing */
+function settingsTabFromUrl(): SettingsTab | undefined {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return tab === 'billing' ? tab : undefined;
+}
 type ConversationModelId = number | null;
 
 // Sidebar starts collapsed to an icon rail; the user's choice sticks across sessions
@@ -96,16 +103,6 @@ const App = () => {
     }, [baseUrl]);
 
     useEffect(fitAppAboveKeyboard, []);
-
-    // Fetch platform URL on mount
-    useEffect(() => {
-        apiFetch('/api/auth/platform-url')
-            .then(res => res.ok ? res.json() : null)
-            .then(data => {
-                if (data?.frontendUrl) setPlatformFrontendUrl(data.frontendUrl);
-            })
-            .catch(() => { /* Use default platform URL */ });
-    }, []);
 
     // Fetch user context name on sidecar ready
     const fetchUserName = () => {
@@ -127,6 +124,7 @@ const App = () => {
     const [userName, setUserName] = useState<string | undefined>(undefined);
     // Current page state - determine from URL
     const [currentPage, setCurrentPage] = useState<PageType>(pageFromUrl);
+    const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(settingsTabFromUrl);
 
     // Set while restoring from a history entry, so the effect that mirrors the
     // conversation into the URL does not push the entry back on and trap the user
@@ -150,7 +148,6 @@ const App = () => {
     const openInViewer = useCallback<OpenInViewer>((path, target = null) => setViewer({ path, target }), []);
     // Billing alerts state
     const [billingAlerts, setBillingAlerts] = useState<BillingAlert[]>([]);
-    const [platformFrontendUrl, setPlatformFrontendUrl] = useState<string>('https://pipali.ai');
 
     // Refs
     const prevConversationIdRef = useRef<string | undefined>(undefined);
@@ -1283,17 +1280,19 @@ const App = () => {
         window.history.pushState({}, '', '/tools');
     };
 
-    const goToSettingsPage = () => {
+    const goToSettingsPage = (tab?: SettingsTab) => {
         if (conversationId) {
             syncConversationState(conversationId, messages);
         }
 
         setCurrentPage('settings');
+        setSettingsTab(tab);
         clearConversation();
 
-        // Update URL to /settings
-        window.history.pushState({}, '', '/settings');
+        window.history.pushState({}, '', tab ? `/settings?tab=${tab}` : '/settings');
     };
+    const goToBillingPage = () => goToSettingsPage('billing');
+    const showBilling = !!authStatus?.authenticated && !authStatus.anonMode && !!authStatus.user?.isOrgAdmin;
 
     // Back and forward move between conversations and pages. Without this the URL
     // changes and the view does not, so leaving a conversation appears to do nothing.
@@ -1301,6 +1300,7 @@ const App = () => {
         const restoreFromHistory = () => {
             const urlConversationId = new URLSearchParams(window.location.search).get('conversationId') || undefined;
             setCurrentPage(pageFromUrl());
+            setSettingsTab(settingsTabFromUrl());
 
             if (urlConversationId === conversationIdRef.current) return;
 
@@ -1839,6 +1839,7 @@ const App = () => {
     return (
         <ConversationNavigationContext.Provider value={navigateToConversation}>
         <FileViewerContext.Provider value={openInViewer}>
+        <ManageBillingContext.Provider value={showBilling ? goToBillingPage : null}>
         <ErrorBoundary>
             <div className="app-wrapper">
                 <Sidebar
@@ -1852,7 +1853,6 @@ const App = () => {
                     authStatus={authStatus}
                     userName={userName}
                     billingAlerts={billingAlerts}
-                    platformFrontendUrl={platformFrontendUrl}
                     onNewChat={startNewConversation}
                     onSelectConversation={selectConversation}
                     onDeleteConversation={deleteConversation}
@@ -1864,7 +1864,7 @@ const App = () => {
                     onGoToSkills={goToSkillsPage}
                     onGoToAutomations={goToAutomationsPage}
                     onGoToMcpTools={goToMcpToolsPage}
-                    onGoToSettings={goToSettingsPage}
+                    onGoToSettings={() => goToSettingsPage()}
                     onGoHome={goToHomePage}
                     onLogout={handleLogout}
                     onClose={() => updateSidebarOpen(false)}
@@ -1912,12 +1912,17 @@ const App = () => {
                         <McpToolsPage />
                     )}
                     {currentPage === 'settings' && (
-                        <SettingsPage onUserContextSaved={fetchUserName} />
+                        <SettingsPage
+                            key={settingsTab}
+                            onUserContextSaved={fetchUserName}
+                            showBilling={showBilling}
+                            initialTab={settingsTab}
+                        />
                     )}
                     {currentPage === 'chat' && (
                         <div className={`chat-split${viewerPath ? ' has-viewer' : ''}`}>
                             <ErrorBoundary>
-                                <MessageList messages={messages} conversationId={conversationId} platformFrontendUrl={platformFrontendUrl} onDeleteMessage={deleteMessage} onEditMessage={editMessage} onForkConversation={forkConversationFrom} onBillingContinue={handleBillingContinue} onBillingDismiss={handleBillingDismiss} onAuthSignIn={handleAuthSignIn} onAuthDismiss={handleAuthDismiss} onRunErrorDismiss={handleRunErrorDismiss} userFirstName={userName?.split(' ')[0] ?? authStatus?.user?.name?.split(' ')[0]} draft={composerDraft} isProcessing={isProcessing} zoom={mainViewZoom} />
+                                <MessageList messages={messages} conversationId={conversationId} onDeleteMessage={deleteMessage} onEditMessage={editMessage} onForkConversation={forkConversationFrom} onBillingContinue={handleBillingContinue} onBillingDismiss={handleBillingDismiss} onAuthSignIn={handleAuthSignIn} onAuthDismiss={handleAuthDismiss} onRunErrorDismiss={handleRunErrorDismiss} userFirstName={userName?.split(' ')[0] ?? authStatus?.user?.name?.split(' ')[0]} draft={composerDraft} isProcessing={isProcessing} zoom={mainViewZoom} />
                             </ErrorBoundary>
                             {viewer && (
                                 <ErrorBoundary>
@@ -2012,6 +2017,7 @@ const App = () => {
                 <ApproveBrowserDialog />
             </div>
         </ErrorBoundary>
+        </ManageBillingContext.Provider>
         </FileViewerContext.Provider>
         </ConversationNavigationContext.Provider>
     );

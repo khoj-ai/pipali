@@ -52,6 +52,7 @@
         "systemTheme": "システムテーマ",
         "whatsNew": "新着情報",
         "whatsNewVersion": "v{{version}}の新着情報",
+        "billing": "請求",
         "signOut": "サインアウト",
         "anonymousMode": "匿名モード",
         "usingLocalApiKeys": "ローカルAPIキーを使用中",
@@ -203,7 +204,15 @@
         "continueWithEmail": "メールで続行",
         "termsNotice": "続行すると、Pipaliの利用規約とプライバシーポリシーに同意したことになります。",
         "googleSignInError": "Googleサインインを開始できませんでした。もう一度お試しください。",
-        "emailSignInError": "サインインを開始できませんでした。もう一度お試しください。"
+        "emailSignInError": "サインインを開始できませんでした。もう一度お試しください。",
+        "offer": {
+            "starter": "新規アカウントには {{amount}} 分の無料クレジットが付きます。",
+            "starterExpiring_one": "新規アカウントには {{amount}} 分の無料クレジットが付きます（{{count}} 日間有効）。",
+            "starterExpiring_other": "新規アカウントには {{amount}} 分の無料クレジットが付きます（{{count}} 日間有効）。",
+            "cardBonus": "カードを登録すると、{{amount}} 分のボーナスクレジットがもらえます。カードに請求は発生しません。",
+            "payAsYouGo": "従量課金制です。サブスクリプションは不要です。お支払いは使った分だけです。",
+            "payAsYouGoAfter": "その後は従量課金制です。サブスクリプションは不要です。お支払いは使った分だけです。"
+        }
     },
     "billing": {
         "insufficientCredits": {
@@ -231,10 +240,52 @@
             ]
         },
         "doneContinue": "完了して続行",
+        "topUpAndContinue": "{{amount}} を追加して続ける",
+        "askAdmin": "チームの管理者にクレジットの追加か利用上限の引き上げを依頼してから、続けてください。",
         "addCreditsMessage": "Pipaliを使い続けるにはクレジットを追加してください。",
         "increaseLimitMessage": "続けるには利用上限を引き上げてください。",
         "moreTasksAffected_one": "+{{count}}件の追加タスクに影響",
         "moreTasksAffected_other": "+{{count}}件の追加タスクに影響"
+    },
+    "billingSettings": {
+        "approveBrowser": "このブラウザから請求を管理するには、ブラウザを承認してください。",
+        "approveBrowserHint": "パソコンの Pipali で設定を開き、「コードを表示」を選んで、ここに入力してください。",
+        "loadFailed": "請求情報を読み込めませんでした: {{error}}",
+        "credits": {
+            "title": "クレジット",
+            "description": "Pipaliは従量課金制です。Pipaliが作業するたびにクレジットが消費されます。",
+            "spentThisPeriod": "今回の請求期間の利用額: {{amount}}",
+            "addCredits": "クレジットを追加",
+            "add": "{{amount}} を追加",
+            "added": "クレジットに {{amount}} を追加しました。",
+            "chargedTo": "{{card}} に請求",
+            "changeCard": "変更",
+            "needsCard": "カードを登録すると、ここでクレジットを購入したり自動チャージしたりできます。",
+            "addCard": "カードを登録",
+            "needsConfirmation": "カード会社がこの支払いの確認を求めています。",
+            "confirmInBrowser": "ブラウザで確認",
+            "receipts": "領収書",
+            "usage": "利用状況"
+        },
+        "autoTopUp": {
+            "title": "自動チャージ",
+            "description": "残高が少なくなったら自動でクレジットを追加し、Pipaliが作業の途中で止まらないようにします。",
+            "needsCard": "自動チャージを有効にするにはカードを登録してください。",
+            "below": "残高がこの額を下回ったら",
+            "amount": "追加する額",
+            "failed": "前回の自動チャージに失敗しました: {{reason}}"
+        },
+        "spendLimits": {
+            "title": "利用上限",
+            "description": "請求期間ごとのチームの利用額に上限を設定します。空欄にすると上限なしになります。",
+            "hard": "停止する額",
+            "hardHint": "利用額がこの額に達するとPipaliは一時停止します。",
+            "warning": "管理者にメールする額",
+            "warningHint": "Pipaliが一時停止する前のお知らせです。",
+            "progress": "今回の請求期間: {{limit}} 中 {{spent}} を利用",
+            "save": "上限を保存",
+            "saved": "保存しました"
+        }
     },
     "authError": {
         "sessionExpired": {
@@ -368,6 +419,7 @@
         "loading": "設定を読み込み中...",
         "tabProfile": "プロフィール",
         "tabPermissions": "権限",
+        "tabBilling": "請求",
         "aboutYou": "あなたについて",
         "aboutYouDescription": "この情報は、Pipaliが応答をパーソナライズし、あなたの状況を理解するのに役立ちます。",
         "memories": "メモリ",

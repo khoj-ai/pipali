@@ -44,6 +44,21 @@ export function getPlatformUrl(): string {
 }
 
 /**
+ * The platform's dashboard: pipali.ai for the hosted platform's API at platform.pipali.ai,
+ * else the platform URL itself
+ */
+export function getPlatformFrontendUrl(): string {
+    try {
+        const parsed = new URL(platformUrl);
+        if (parsed.hostname === 'platform.pipali.ai') {
+            parsed.hostname = 'pipali.ai';
+            return parsed.origin;
+        }
+    } catch { /* use the platform URL */ }
+    return platformUrl;
+}
+
+/**
  * Check if running in anonymous mode
  */
 export function isAnonMode(): boolean {
@@ -384,6 +399,7 @@ export async function getPlatformUserInfo(): Promise<PlatformUserInfo | null> {
             name: data.user.name,
             profilePictureUrl: data.user.profilePictureUrl ?? null,
             isServerOwner: data.user.isServerOwner,
+            isOrgAdmin: data.organizations?.find((org: { isActive: boolean }) => org.isActive)?.role === 'admin',
         };
     } catch (error) {
         log.error({ err: error }, 'Failed to get user info');
@@ -728,18 +744,19 @@ export async function getPlatformAuthCapabilities(): Promise<PlatformAuthCapabil
 
         if (!response.ok) {
             log.warn({ status: response.status }, 'Failed to fetch platform auth config, defaulting to all enabled');
-            return { emailEnabled: true, googleEnabled: true };
+            return { emailEnabled: true, googleEnabled: true, newAccountOffer: null };
         }
 
         const data = await response.json();
         return {
             emailEnabled: data.emailEnabled ?? true,
             googleEnabled: data.googleEnabled ?? true,
+            newAccountOffer: data.newAccountOffer ?? null,
         };
     } catch (error) {
         log.error({ err: error }, 'Failed to get platform auth capabilities');
         // Default to showing all auth methods if we can't reach the platform
-        return { emailEnabled: true, googleEnabled: true };
+        return { emailEnabled: true, googleEnabled: true, newAccountOffer: null };
     }
 }
 

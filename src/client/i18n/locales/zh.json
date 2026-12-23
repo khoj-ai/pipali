@@ -52,6 +52,7 @@
         "systemTheme": "跟随系统主题",
         "whatsNew": "更新内容",
         "whatsNewVersion": "v{{version}} 更新内容",
+        "billing": "账单",
         "signOut": "退出登录",
         "anonymousMode": "匿名模式",
         "usingLocalApiKeys": "使用本地 API 密钥",
@@ -203,7 +204,15 @@
         "continueWithEmail": "使用邮箱继续",
         "termsNotice": "继续即表示你同意 Pipali 的服务条款和隐私政策。",
         "googleSignInError": "Google 登录失败。请重试。",
-        "emailSignInError": "登录失败。请重试。"
+        "emailSignInError": "登录失败。请重试。",
+        "offer": {
+            "starter": "新账户可获得 {{amount}} 免费额度。",
+            "starterExpiring_one": "新账户可获得 {{amount}} 免费额度，有效期 {{count}} 天。",
+            "starterExpiring_other": "新账户可获得 {{amount}} 免费额度，有效期 {{count}} 天。",
+            "cardBonus": "添加一张卡即可获得 {{amount}} 奖励额度，不会向你的卡扣费。",
+            "payAsYouGo": "按用量付费。无需订阅，用多少付多少。",
+            "payAsYouGoAfter": "之后按用量付费。无需订阅，用多少付多少。"
+        }
     },
     "billing": {
         "insufficientCredits": {
@@ -231,10 +240,52 @@
             ]
         },
         "doneContinue": "完成，继续",
+        "topUpAndContinue": "充值 {{amount}} 并继续",
+        "askAdmin": "请让团队管理员充值额度或提高支出上限，然后继续。",
         "addCreditsMessage": "请充值额度以继续使用 Pipali。",
         "increaseLimitMessage": "请提高消费限额以继续。",
         "moreTasksAffected_one": "还有 {{count}} 个任务受影响",
         "moreTasksAffected_other": "还有 {{count}} 个任务受影响"
+    },
+    "billingSettings": {
+        "approveBrowser": "批准此浏览器后，即可在这里管理账单。",
+        "approveBrowserHint": "请在电脑上的 Pipali 中打开设置，选择“显示验证码”，然后在此输入。",
+        "loadFailed": "无法加载账单：{{error}}",
+        "credits": {
+            "title": "额度",
+            "description": "Pipali 按用量付费。Pipali 为你工作时会消耗额度。",
+            "spentThisPeriod": "本计费周期已花费 {{amount}}",
+            "addCredits": "充值额度",
+            "add": "充值 {{amount}}",
+            "added": "已为你的额度充值 {{amount}}。",
+            "chargedTo": "从 {{card}} 扣款",
+            "changeCard": "更换",
+            "needsCard": "添加一张卡，即可在这里购买额度并自动充值。",
+            "addCard": "添加卡片",
+            "needsConfirmation": "你的银行需要确认这笔付款。",
+            "confirmInBrowser": "在浏览器中确认",
+            "receipts": "收据",
+            "usage": "用量"
+        },
+        "autoTopUp": {
+            "title": "自动充值",
+            "description": "额度不足时自动充值，让 Pipali 不会在任务中途停下。",
+            "needsCard": "添加一张卡即可开启自动充值。",
+            "below": "当额度低于",
+            "amount": "充值",
+            "failed": "上次自动充值失败：{{reason}}"
+        },
+        "spendLimits": {
+            "title": "支出上限",
+            "description": "限制团队每个计费周期的支出。留空表示不设上限。",
+            "hard": "达到此金额时停止",
+            "hardHint": "支出达到此金额后，Pipali 会暂停。",
+            "warning": "达到此金额时邮件通知管理员",
+            "warningHint": "在 Pipali 暂停前提醒你。",
+            "progress": "本计费周期已花费 {{spent}}，上限 {{limit}}",
+            "save": "保存上限",
+            "saved": "已保存"
+        }
     },
     "authError": {
         "sessionExpired": {
@@ -368,6 +419,7 @@
         "loading": "正在加载设置...",
         "tabProfile": "个人资料",
         "tabPermissions": "权限",
+        "tabBilling": "账单",
         "aboutYou": "关于你",
         "aboutYouDescription": "这些信息帮助 Pipali 个性化回复并理解你的情境。",
         "memories": "记忆",

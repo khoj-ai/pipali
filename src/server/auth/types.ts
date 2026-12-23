@@ -2,6 +2,8 @@
  * Type definitions for Platform authentication
  */
 
+import type { NewAccountOffer } from '../../shared';
+
 export interface AuthTokens {
     accessToken: string;
     refreshToken: string;
@@ -14,6 +16,8 @@ export interface PlatformUserInfo {
     name: string | null;
     profilePictureUrl: string | null;
     isServerOwner: boolean;
+    /** Admins of their active organization manage its billing */
+    isOrgAdmin: boolean;
 }
 
 export interface OAuthFlowResult {
@@ -32,4 +36,6 @@ export interface AuthConfig {
 export interface PlatformAuthCapabilities {
     emailEnabled: boolean;
     googleEnabled: boolean;
+    /** Null when the platform does not say */
+    newAccountOffer: NewAccountOffer | null;
 }

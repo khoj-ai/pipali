@@ -22,6 +22,7 @@ The bun server is usually at: `http://127.0.0.1:6464`. If not, find your bun ser
 - What tools are connected?:  GET /api/mcp/servers
 - What automations are set up?: GET /api/automations
 - What models are available?: GET /api/models
+- Is the user a team admin?: GET /api/auth/status (`user.isOrgAdmin`)
 - What shell sandbox restrictions apply?: GET /api/user/sandbox
 
 ## Key Paths
@@ -43,9 +44,9 @@ Exact UI labels are in `src/client/i18n/locales/en.json`.
 - Skills — view, manage installed skills to give you specialized knowledge and workflows
 - Routines — view, manage scheduled/triggered tasks for you to work on (~cron)
 - Tools — view, manage MCP server integrations to give you tools for work
-- Settings — user profile, sandbox permissions tabs
+- Settings — user profile, permissions, billing tabs
 - Conversation list — recent chats. Button below to open modal to view and search all chats
-- User menu (bottom) — account, theme toggle, logout
+- User menu (bottom) — account, billing (team admins), theme toggle, logout
 
 ### Home Page
 - New tasks/chats are started from the home page
@@ -64,6 +65,7 @@ Exact UI labels are in `src/client/i18n/locales/en.json`.
 - **Profile tab**: User name, location, language, and custom instructions stored in ~/.pipali/USER.md
   - The app UI supports localization to Chinese, Japanese, German or French. It is localized to the user's language (via Language dropdown) when supported. Refer to UI elements by their localized names when helping user navigate.
 - **Permissions tab**: Enable or disable memories and voice mode, and configure which files/dirs require user confirmation to read/write from your sandboxed shell and other tools
+- **Billing tab**: Credits, auto top-up and spend limits. Shown to team admins only. See [Billing](#billing)
 
 ### Routines Page
 - Create automations with cron schedules (e.g., "every Monday at 9am"), optionally starting from a later date
@@ -83,9 +85,16 @@ View, create, update, delete skills
 ## Billing
 Pipali runs on prepaid, pay-as-you-use credits. There is no subscription, plan or monthly fee.
 - Every model step, web search/read, generated image, email to the user, and voice transcription or speech spends credits. Models per token costs vary ($, $$, $$$ price tier). Longer tasks, more skills & mcp tools raise costs
-- A team shares one credit balance. A solo user is a team of one
-- Credits are managed on the dashboard at https://pipali.ai/dashboard. "Usage" shows spend. "Billing" lets team admins buy credits ($10–$1,000 at a time), turn on auto top-up, and set monthly spend limits (the hard limit stops work, the warning limit emails admins)
+- A team shares one credit balance, managed by its admins. A solo user is the admin of their own team
+- Members who aren't admins can view their own usage at https://pipali.ai/dashboard, but need an admin to add credits or change spend limits
+- New accounts may be eligible for free starter credits, and for bonus credits when they add a card. The sign-in screen shows the current offer
+- Only the user can manage billing. The billing API refuses requests from your shell
 - Purchased credits are non-refundable
+
+For team admins:
+- In Settings → Billing, users can check the balance, buy credits in one click with the saved card, turn on auto top-up, and set monthly spend limits (the hard limit stops work, the warning limit emails admins)
+- When credits run out mid-task, the chat shows a billing card. With a saved card, users can top up and resume the task in one click. Without one, it links to adding a card
+- On the dashboard, users can add/change cards, view receipts and team usage. Links to it from Settings → Billing sign them in
 
 ## Source Code
 For deep implementation questions, read the code in the Pipali GitHub repo. Raw file URLs pattern: `https://raw.githubusercontent.com/khoj-ai/pipali/main/<path>`
