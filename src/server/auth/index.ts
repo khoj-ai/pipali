@@ -7,9 +7,11 @@
  */
 
 import { db } from '../db';
-import { PlatformAuth, User, AiModelApi, ChatModel, UserChatModel, Conversation, WebSearchProvider, WebScraper } from '../db/schema';
+import { PlatformAuth, User, AiModelApi, ChatModel, UserChatModel, Conversation, Automation, WebSearchProvider, WebScraper } from '../db/schema';
 import { and, eq, desc } from 'drizzle-orm';
+import { PLATFORM_AUTO_MODEL, PLATFORM_TIER_MODELS, type PlatformModelTier } from '../../shared';
 import type { AuthTokens, PlatformUserInfo, PlatformAuthCapabilities } from './types';
+import { getClientHeaders } from '../http/client-info';
 import { createChildLogger } from '../logger';
 
 const log = createChildLogger({ component: 'auth' });
@@ -409,6 +411,17 @@ export function matchPlatformModels<Row extends { name: string; platformKey: str
 }
 
 /**
+ * Where selections of a retired platform model of each tier move, the first listed
+ * entry taking them. Flagship ones prefer Auto, which picks a model for each new
+ * conversation. Balanced and lite ones stay on the cheaper, faster tier picked.
+ */
+const RETIRED_MODEL_SUCCESSORS: Record<PlatformModelTier, string[]> = {
+    flagship: [PLATFORM_AUTO_MODEL, PLATFORM_TIER_MODELS.flagship],
+    balanced: [PLATFORM_TIER_MODELS.balanced],
+    lite: [PLATFORM_TIER_MODELS.lite],
+};
+
+/**
  * Sync platform models to the app's local database
  * This sets up Pipali Platform as an AI provider and adds available models
  */
@@ -428,6 +441,7 @@ export async function syncPlatformModels(): Promise<void> {
 
         const response = await fetch(modelsUrl, {
             headers: {
+                ...getClientHeaders(), // The platform lists models by app version
                 Authorization: `Bearer ${tokens.accessToken}`,
             },
         });
@@ -522,6 +536,7 @@ export async function syncPlatformModels(): Promise<void> {
         // survive. The platform returns models ordered by priority, so the array
         // index is the display order we persist for a stable, priority-sorted selector.
         const { matches, unmatched } = matchPlatformModels(existingModels, platformModels);
+        const syncedIds = new Map<string, number>();
         let addedCount = 0;
         let updatedCount = 0;
         for (const [sortOrder, model] of platformModels.entries()) {
@@ -543,9 +558,13 @@ export async function syncPlatformModels(): Promise<void> {
             };
             const existingModel = matches[sortOrder];
             if (!existingModel) {
-                await db.insert(ChatModel).values({ ...values, aiModelApiId: providerId });
+                const [added] = await db.insert(ChatModel).values({ ...values, aiModelApiId: providerId }).returning({ id: ChatModel.id });
+                syncedIds.set(model.id, added!.id);
                 addedCount++;
-            } else if (Object.entries(values).some(([field, value]) => existingModel[field as keyof typeof values] !== value)) {
+                continue;
+            }
+            syncedIds.set(model.id, existingModel.id);
+            if (Object.entries(values).some(([field, value]) => existingModel[field as keyof typeof values] !== value)) {
                 await db.update(ChatModel)
                     .set({ ...values, updatedAt: new Date() })
                     .where(eq(ChatModel.id, existingModel.id));
@@ -553,13 +572,24 @@ export async function syncPlatformModels(): Promise<void> {
             }
         }
 
-        // Remove models that are no longer available on the platform
+        // Remove models that are no longer available on the platform. What used one
+        // moves to its tier's successor. Without one, conversations and routines
+        // follow the user's default, and a default selection is reset below.
+        // Auto is listed under a tier only for display, so it has no successor.
         let removedCount = 0;
         for (const existingModel of unmatched) {
-            // Nullify conversation references so they fall back to user's default model
+            const successorId = existingModel.tier && existingModel.name !== PLATFORM_AUTO_MODEL
+                ? RETIRED_MODEL_SUCCESSORS[existingModel.tier].map(name => syncedIds.get(name)).find(id => id !== undefined)
+                : undefined;
             await db.update(Conversation)
-                .set({ chatModelId: null })
+                .set({ chatModelId: successorId ?? null })
                 .where(eq(Conversation.chatModelId, existingModel.id));
+            await db.update(Automation)
+                .set({ chatModelId: successorId ?? null })
+                .where(eq(Automation.chatModelId, existingModel.id));
+            if (successorId !== undefined) {
+                await db.update(UserChatModel).set({ modelId: successorId }).where(eq(UserChatModel.modelId, existingModel.id));
+            }
             await db.delete(ChatModel).where(eq(ChatModel.id, existingModel.id));
             removedCount++;
         }

@@ -16,12 +16,8 @@ import { getActiveStatus } from '../../sessions/activeSessionsStore';
 import { atifConversationService } from '../conversation/atif/atif.service';
 import type { ATIFStep } from '../conversation/atif/atif.types';
 import type { ConfirmationPreferences } from '../confirmation';
-import { formatConversationHeader } from '../../../shared';
+import { formatConversationHeader, PLATFORM_TIER_MODELS, type PlatformModelTier } from '../../../shared';
 import { createChildLogger } from '../../logger';
-import {
-    PLATFORM_TIER_MODELS,
-    type PlatformModelTier,
-} from '../conversation';
 
 const log = createChildLogger({ component: 'delegate_task' });
 

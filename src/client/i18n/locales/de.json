@@ -97,6 +97,7 @@
         "tierBalanced": "Ausgewogen",
         "tierLite": "Leicht",
         "tierOther": "Sonstige",
+        "tierDefault": "Standard",
         "recommended": "Empfohlen"
     },
     "thoughts": {

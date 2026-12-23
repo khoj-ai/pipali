@@ -196,6 +196,13 @@ mock.module(dbModule, () => {
                                 }
                                 throw new Error('DB disabled in unit tests');
                             },
+                            // A select with no condition, ordered or limited before it is awaited
+                            orderBy() {
+                                return builder.where(undefined);
+                            },
+                            limit() {
+                                return builder.where(undefined);
+                            },
                             // A select with no condition is awaited as it stands
                             then(resolve: (rows: unknown) => unknown, reject: (error: unknown) => unknown) {
                                 return Promise.resolve().then(() => builder.where(undefined)).then(resolve, reject);

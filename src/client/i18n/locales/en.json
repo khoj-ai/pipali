@@ -97,6 +97,7 @@
         "tierBalanced": "Balanced",
         "tierLite": "Lite",
         "tierOther": "Other",
+        "tierDefault": "Default",
         "recommended": "Recommended"
     },
     "thoughts": {

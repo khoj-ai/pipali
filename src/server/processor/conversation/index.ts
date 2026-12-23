@@ -148,15 +148,6 @@ const DIRECT_PROVIDER_STORAGE = {
  */
 export const PLATFORM_FAST_MODEL = 'pipali:fast';
 
-export type PlatformModelTier = 'flagship' | 'balanced' | 'lite';
-
-/** Model tier aliases resolved by the platform. */
-export const PLATFORM_TIER_MODELS = {
-    flagship: 'pipali:flagship',
-    balanced: 'pipali:balanced',
-    lite: 'pipali:lite',
-} as const satisfies Record<PlatformModelTier, string>;
-
 /**
  * One-shot utility call to the fastest model available: the platform's fast
  * model when signed in, else whichever model the user configured in the app.
