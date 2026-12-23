@@ -39,6 +39,34 @@ test.describe('Home Page Task Gallery', () => {
         expect(isEmpty || taskCount === 0).toBe(true);
     });
 
+    test('should render home and new chat when WebGL is unavailable', async ({ page }) => {
+        await page.addInitScript(() => {
+            const getContext = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
+                return type.startsWith('webgl') ? null : Reflect.apply(getContext, this, [type, ...args]);
+            } as typeof getContext;
+        });
+
+        await homePage.goto();
+        await expect(homePage.emptyState.locator('h2')).toBeVisible();
+        await expect(page.locator('.ribbon-animation canvas')).toHaveCount(0);
+
+        await homePage.startNewChat();
+        await expect(homePage.emptyState.locator('h2')).toBeVisible();
+        await expect(homePage.inputTextarea).toBeEnabled();
+    });
+
+    test('should release the WebGL context when leaving home', async ({ page }) => {
+        const canvas = page.locator('.ribbon-animation canvas');
+        await expect(canvas).toBeVisible();
+        const context = await canvas.evaluateHandle((el) => (el as HTMLCanvasElement).getContext('webgl2')!);
+        expect(await context.evaluate((gl) => gl.isContextLost())).toBe(false);
+
+        await homePage.sendMessage(uniqueQuery('list all files'));
+        await expect(canvas).toHaveCount(0);
+        expect(await context.evaluate((gl) => gl.isContextLost())).toBe(true);
+    });
+
     test('should show task card when background task is started', async ({ page }) => {
         // Start a background task (Cmd+Enter)
         const query = uniqueQuery('analyze this slowly');

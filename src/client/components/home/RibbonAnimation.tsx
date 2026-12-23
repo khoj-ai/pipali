@@ -55,6 +55,14 @@ export function RibbonAnimation({ resolved }: RibbonAnimationProps) {
         const container = containerRef.current;
         if (!container) return;
 
+        // The ribbon is decorative, so without WebGL the page renders without it
+        let renderer: THREE.WebGLRenderer;
+        try {
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+        } catch {
+            return;
+        }
+
         // Scene setup
         const camera = new THREE.PerspectiveCamera(65, CANVAS_WIDTH / CANVAS_HEIGHT, 1, 10000);
         camera.position.z = 50;
@@ -105,7 +113,6 @@ export function RibbonAnimation({ resolved }: RibbonAnimationProps) {
         }
 
         // Renderer with page background color
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setPixelRatio(window.devicePixelRatio);
         renderer.setSize(CANVAS_WIDTH, CANVAS_HEIGHT);
         renderer.setClearColor(readBgColor());
@@ -186,6 +193,8 @@ export function RibbonAnimation({ resolved }: RibbonAnimationProps) {
                 }
             });
             renderer.dispose();
+            // dispose() keeps the context, which holds a browser slot until garbage collected
+            renderer.forceContextLoss();
             if (container.contains(renderer.domElement)) {
                 container.removeChild(renderer.domElement);
             }
