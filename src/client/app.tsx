@@ -1896,6 +1896,7 @@ const App = () => {
                             key={settingsTab}
                             onUserContextSaved={fetchUserName}
                             showBilling={showBilling}
+                            accountEmail={authStatus.anonMode ? undefined : authStatus.user?.email}
                             initialTab={settingsTab}
                         />
                     )}

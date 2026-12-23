@@ -1,17 +1,20 @@
 /**
  * Email User Actor Tool
  *
- * Sends an email to the user via the Pipali Platform's email service.
+ * Sends an email to an approved address via the Pipali Platform's email service.
  * Useful for notifications, summaries, and reports from background tasks and automations.
  */
 
-import { platformFetch } from '../../http/platform-fetch';
+import { PlatformApiError, platformFetch } from '../../http/platform-fetch';
 import { getPlatformUrl } from '../../auth';
+import { approvedRecipients, fetchEmailAddresses } from '../../email/addresses';
 import { createChildLogger } from '../../logger';
 import { basename } from 'path';
 import { expandPath } from '../../utils';
-import { isNetworkPath } from '../../security';
-import { NETWORK_PATH_REFUSAL } from './actor.utils';
+import { getSensitivePathReason, isNetworkPath } from '../../security';
+import { isPathDeniedForRead } from '../../sandbox';
+import { requestOperationConfirmation, type ConfirmationContext } from '../confirmation';
+import { NETWORK_PATH_REFUSAL, resolveLinks } from './actor.utils';
 
 const log = createChildLogger({ component: 'email_user' });
 
@@ -23,10 +26,21 @@ export interface EmailAttachment {
 }
 
 export interface EmailUserArgs {
+    /** An approved address. Defaults to the one the user signed in with */
+    to?: string;
     subject: string;
     body: string;
     conversation_id?: string;
     attachments?: EmailAttachment[];
+}
+
+interface LoadedAttachment {
+    filename: string;
+    path: string;
+    /** Base64 encoded */
+    content: string;
+    /** Why the file is protected, if it is. Pipali needs the user's approval to read such a file */
+    protectedBecause?: string;
 }
 
 interface EmailUserResult {
@@ -34,25 +48,21 @@ interface EmailUserResult {
 }
 
 /**
- * Process attachments for email sending.
- * Reads local files and converts them to base64 for sending via email.
- * If filename is not provided, infers it from the file path.
- * Throws on invalid or inaccessible attachments.
+ * Reads the files to attach. Throws if one is invalid or inaccessible. Call this before asking
+ * the user, so that a file changed while they decide isn't what gets sent.
  */
-async function processAttachments(attachments?: EmailAttachment[]): Promise<{ filename: string; content: string }[] | undefined> {
-    if (!attachments || attachments.length === 0) return undefined;
-
-    const processed: { filename: string; content: string }[] = [];
-
-    for (const attachment of attachments) {
-        if (!attachment.path) {
-            throw new Error('Attachment missing file path');
+async function loadAttachments(attachments: EmailAttachment[] = []): Promise<LoadedAttachment[]> {
+    return Promise.all(attachments.map(async (attachment) => {
+        if (!attachment.path?.trim()) {
+            throw new Error('Invalid attachment: path is empty');
         }
         if (isNetworkPath(attachment.path)) {
             throw new Error(`${NETWORK_PATH_REFUSAL} Attachment: ${attachment.path}`);
         }
 
-        const resolvedPath = expandPath(attachment.path);
+        const namedPath = expandPath(attachment.path);
+        const resolvedPath = await resolveLinks(namedPath);
+        const protectedPath = [resolvedPath, namedPath].find(p => isPathDeniedForRead(p));
         const file = Bun.file(resolvedPath);
         if (!(await file.exists())) {
             throw new Error(`Attachment file not found: ${resolvedPath}`);
@@ -62,17 +72,66 @@ async function processAttachments(attachments?: EmailAttachment[]): Promise<{ fi
             throw new Error(`Attachment too large (${(file.size / 1024 / 1024).toFixed(1)}MB, max ${MAX_ATTACHMENT_SIZE / 1024 / 1024}MB): ${resolvedPath}`);
         }
 
-        const filename = attachment.filename || basename(resolvedPath);
-        const buffer = Buffer.from(await file.arrayBuffer());
-        processed.push({ filename, content: buffer.toString('base64') });
-        log.debug(`Read attachment: ${filename} (${file.size} bytes)`);
-    }
-
-    return processed.length > 0 ? processed : undefined;
+        return {
+            filename: attachment.filename || basename(namedPath),
+            path: resolvedPath,
+            content: Buffer.from(await file.arrayBuffer()).toString('base64'),
+            protectedBecause: protectedPath && (getSensitivePathReason(protectedPath) || 'protected file'),
+        };
+    }));
 }
 
-export async function emailUser(args: EmailUserArgs, conversationId?: string): Promise<EmailUserResult> {
-    const { subject, body, attachments } = args;
+const HTML_ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' };
+
+/** Turns an email's HTML into text for the user to check, showing the URLs in its tags in brackets */
+function readableBody(html: string): string {
+    return html
+        .replace(/<[a-z][^>]*>/gi, (tag) => tag + (tag.match(/(https?:|mailto:|\/\/)[^\s"'<>]+/gi) ?? []).map((url) => `[${url}] `).join(''))
+        .replace(/<li\b[^>]*>/gi, '- ')
+        .replace(/<br\b[^>]*>|<\/(p|div|li|tr|h[1-6])>/gi, '\n')
+        .replace(/<\/?[a-z][^>]*>/gi, '')
+        .replace(/&(nbsp|lt|gt|quot|#39|amp);/g, (_, name: string) => HTML_ENTITIES[name]!)
+        .replace(/[ \t]*\n\s*/g, '\n')
+        .trim();
+}
+
+/**
+ * Asks the user before an email goes to an address they added. Throws if they decline.
+ * - Doesn't ask if they turned the question off for the address
+ * - Always asks about protected files, as attaching one skips the approval to read it
+ * - Doesn't ask about addresses that aren't approved, as the platform refuses those
+ */
+async function confirmSend(
+    to: string,
+    { subject, body }: EmailUserArgs,
+    attachments: LoadedAttachment[],
+    confirmationContext?: ConfirmationContext,
+): Promise<void> {
+    const addresses = await fetchEmailAddresses();
+    if (to === addresses.accountEmail.toLowerCase()) return;
+    const recipient = approvedRecipients(addresses).find(({ email }) => email === to);
+    const hasProtected = attachments.some(({ protectedBecause }) => protectedBecause);
+    if (!recipient || (recipient.autoApprove && !hasProtected)) return;
+
+    const files = attachments.map(({ path, protectedBecause }) => `Attached: ${path}${protectedBecause ? ` (contains ${protectedBecause})` : ''}`);
+    const { approved, denialReason } = await requestOperationConfirmation('send_email', to, confirmationContext, {
+        toolName: 'email_user',
+        toolArgs: { to, subject },
+        additionalMessage: [`To: ${to}`, `Subject: ${subject}`, ...files, '', readableBody(body)].join('\n'),
+        summary: `${to}, ${subject}`,
+        // "Don't ask again" for an address's emails doesn't extend to protected files
+        operationSubType: hasProtected ? `protected files to ${to}` : to,
+    });
+    if (!approved) throw new Error(denialReason || 'User declined to send this email');
+}
+
+export async function emailUser(
+    args: EmailUserArgs,
+    conversationId?: string,
+    confirmationContext?: ConfirmationContext,
+): Promise<EmailUserResult> {
+    const { subject, body } = args;
+    const to = args.to?.trim().toLowerCase();
 
     if (!subject?.trim()) {
         return { compiled: 'Error: subject is required for sending email.' };
@@ -86,9 +145,10 @@ export async function emailUser(args: EmailUserArgs, conversationId?: string): P
     const endpoint = `${platformUrl}/tools/email-user`;
 
     try {
-        const processedAttachments = await processAttachments(attachments);
+        const attachments = await loadAttachments(args.attachments);
+        if (to) await confirmSend(to, args, attachments, confirmationContext);
 
-        log.info(`Sending email with subject: "${subject.slice(0, 100)}"${processedAttachments?.length ? ` and ${processedAttachments.length} attachment(s)` : ''}`);
+        log.info(`Sending email with subject: "${subject.slice(0, 100)}"${attachments.length ? ` and ${attachments.length} attachment(s)` : ''}`);
 
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (conversationId) headers['X-Pipali-Conversation-ID'] = conversationId;
@@ -97,10 +157,11 @@ export async function emailUser(args: EmailUserArgs, conversationId?: string): P
             method: 'POST',
             headers,
             body: JSON.stringify({
+                to: to || undefined,
                 subject,
                 body,
                 conversation_id: args.conversation_id ?? conversationId,
-                attachments: processedAttachments,
+                attachments: attachments.length ? attachments.map(({ filename, content }) => ({ filename, content })) : undefined,
             }),
         });
 
@@ -108,11 +169,14 @@ export async function emailUser(args: EmailUserArgs, conversationId?: string): P
             log.debug('Platform email send succeeded after token refresh');
         }
 
-        const attachmentMsg = processedAttachments?.length ? ` with ${processedAttachments.length} attachment(s)` : '';
+        const attachmentMsg = attachments.length ? ` with ${attachments.length} attachment(s)` : '';
         return { compiled: `Email sent successfully to ${result.data.email} with subject: "${subject}"${attachmentMsg}` };
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = error instanceof PlatformApiError ? error.detail : error instanceof Error ? error.message : String(error);
+        const howToAdd = error instanceof PlatformApiError && error.code === 'recipient_not_allowed'
+            ? ' The user can add an address in Settings > Permissions. It can be emailed once its owner approves.'
+            : '';
         log.error({ err: error }, 'Email send failed');
-        return { compiled: `Error sending email: ${message}` };
+        return { compiled: `Error sending email: ${message}${howToAdd}` };
     }
 }

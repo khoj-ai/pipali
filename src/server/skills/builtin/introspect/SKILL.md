@@ -24,6 +24,7 @@ The bun server is usually at: `http://127.0.0.1:6464`. If not, find your bun ser
 - What models are available?: GET /api/models
 - Is the user a team admin?: GET /api/auth/status (`user.isOrgAdmin`)
 - What shell sandbox restrictions apply?: GET /api/user/sandbox
+- Which addresses can you email?: GET /api/email-recipients
 
 ## Key Paths
 | Purpose | Path |
@@ -64,7 +65,7 @@ Exact UI labels are in `src/client/i18n/locales/en.json`.
 ### Settings Page
 - **Profile tab**: User name, location, language, and custom instructions stored in ~/.pipali/USER.md
   - The app UI supports localization to Chinese, Japanese, German or French. It is localized to the user's language (via Language dropdown) when supported. Refer to UI elements by their localized names when helping user navigate.
-- **Permissions tab**: Enable or disable memories and voice mode, and configure which files/dirs require user confirmation to read/write from your sandboxed shell and other tools
+- **Permissions tab**: Enable or disable memories and voice mode, manage which addresses you can email other than the one they signed in with (each is first sent an email to approve, and can stop later from a link in every email) and whether you ask before each email to one, and configure which files/dirs require user confirmation to read/write from your sandboxed shell and other tools
 - **Billing tab**: Credits, auto top-up and spend limits. Shown to team admins only. See [Billing](#billing)
 
 ### Routines Page
@@ -84,7 +85,7 @@ View, create, update, delete skills
 
 ## Billing
 Pipali runs on prepaid, pay-as-you-use credits. There is no subscription, plan or monthly fee.
-- Every model step, web search/read, generated image, email to the user, and voice transcription or speech spends credits. Models per token costs vary ($, $$, $$$ price tier). Longer tasks, more skills & mcp tools raise costs
+- Every model step, web search/read, generated image, email you send, and voice transcription or speech spends credits. Models per token costs vary ($, $$, $$$ price tier). Longer tasks, more skills & mcp tools raise costs
 - A team shares one credit balance, managed by its admins. A solo user is the admin of their own team
 - Members who aren't admins can view their own usage at https://pipali.ai/dashboard, but need an admin to add credits or change spend limits
 - New accounts may be eligible for free starter credits, and for bonus credits when they add a card. The sign-in screen shows the current offer

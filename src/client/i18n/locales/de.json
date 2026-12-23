@@ -314,9 +314,11 @@
             "mcp_tool_call": "Tool-Aufruf bestätigen",
             "read_sensitive_file": "Zugriff auf sensible Datei bestätigen",
             "grep_sensitive_path": "Suche in sensiblem Pfad bestätigen",
+            "send_email": "E-Mail bestätigen",
             "fetch_internal_url": "Zugriff auf internes Netzwerk bestätigen",
             "change_sandbox_settings": "Berechtigungsänderung bestätigen",
-            "change_mcp_server": "Tool-Änderung bestätigen"
+            "change_mcp_server": "Tool-Änderung bestätigen",
+            "change_email_recipients": "Änderung der E-Mail-Adressen bestätigen"
         },
         "options": {
             "yes": "Ja",
@@ -413,6 +415,24 @@
         "code": "Code",
         "allowThisBrowser": "Diesen Browser freigeben",
         "wrongCode": "Der Code ist falsch oder abgelaufen. Hol dir einen neuen und versuche es erneut."
+    },
+    "emailRecipients": {
+        "title": "E-Mail",
+        "description": "Adressen, an die Pipali E-Mails senden kann. Eine neue bekommt zuerst eine E-Mail zur Freigabe.",
+        "you": "Mit dieser Adresse meldest du dich an",
+        "status": {
+            "pending": "Wartet auf Freigabe aus diesem Postfach",
+            "allowed": "Fragt dich vor jeder E-Mail",
+            "autoApproved": "Sendet, ohne dich zu fragen",
+            "stopped": "Gestoppt. Nur dieses Postfach kann es wieder erlauben."
+        },
+        "resent": "Freigabe-E-Mail erneut gesendet",
+        "autoApprove": "Ohne Nachfrage senden",
+        "resend": "Freigabe-E-Mail erneut senden",
+        "remove": "Diese Adresse entfernen",
+        "address": "E-Mail-Adresse",
+        "placeholder": "name@example.com",
+        "add": "Hinzufügen"
     },
     "settings": {
         "title": "Einstellungen",

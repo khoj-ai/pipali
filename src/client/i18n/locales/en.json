@@ -360,9 +360,11 @@
             "mcp_tool_call": "Confirm Tool Call",
             "read_sensitive_file": "Confirm Sensitive File Access",
             "grep_sensitive_path": "Confirm Sensitive Path Search",
+            "send_email": "Confirm Email",
             "fetch_internal_url": "Confirm Internal Network Access",
             "change_sandbox_settings": "Confirm Permission Change",
-            "change_mcp_server": "Confirm Tool Change"
+            "change_mcp_server": "Confirm Tool Change",
+            "change_email_recipients": "Confirm Email Address Change"
         },
         "options": {
             "yes": "Yes",
@@ -413,6 +415,24 @@
         "code": "Code",
         "allowThisBrowser": "Approve this browser",
         "wrongCode": "That code is wrong or has expired. Get a new one and try again."
+    },
+    "emailRecipients": {
+        "title": "Email",
+        "description": "Addresses Pipali can send email to. A new one gets an email asking its owner to approve.",
+        "you": "You sign in with this address",
+        "status": {
+            "pending": "Waiting for approval from this inbox",
+            "allowed": "Asks you before each email",
+            "autoApproved": "Sends without asking you",
+            "stopped": "Stopped. Only this inbox can allow it again."
+        },
+        "resent": "Approval email sent again",
+        "autoApprove": "Send without asking",
+        "resend": "Send the approval email again",
+        "remove": "Remove this address",
+        "address": "Email address",
+        "placeholder": "name@example.com",
+        "add": "Add"
     },
     "settings": {
         "title": "Settings",

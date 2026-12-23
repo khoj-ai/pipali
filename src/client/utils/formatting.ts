@@ -345,6 +345,9 @@ export function formatToolCallsForSidebar(toolCalls: any[]): string {
             case 'ask_user':
                 detail = args.title ? ` ${args.title}` : '';
                 break;
+            case 'email_user':
+                detail = args.subject ? ` ${args.subject}` : '';
+                break;
             case 'stop_process':
                 detail = args.pid ? ` pid ${args.pid}` : '';
                 break;
@@ -455,6 +458,7 @@ export function getFriendlyToolName(toolName: string): string {
         "search_web": "Search",
         "read_webpage": "Read",
         "generate_image": "Generate",
+        "email_user": "Email",
         "delegate_task": "Delegate",
         "inspect_task": "Check",
         "stop_task": "Stop",
@@ -608,6 +612,11 @@ export function formatToolArgsRich(
                 text: title ?? args.conversation_id,
                 hoverText: args.conversation_id,
             };
+        }
+
+        case 'email_user': {
+            if (!args.subject) return null;
+            return { text: args.subject, secondary: args.to ? `to ${args.to}` : undefined };
         }
 
         case 'generate_image': {

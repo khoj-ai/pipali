@@ -59,9 +59,11 @@ export type ConfirmableOperation =
     | 'mcp_tool_call'
     | 'read_sensitive_file'
     | 'grep_sensitive_path'
+    | 'send_email'
     | 'fetch_internal_url'
     | 'change_sandbox_settings'
-    | 'change_mcp_server';
+    | 'change_mcp_server'
+    | 'change_email_recipients';
 
 /**
  * Get risk level based on operation and optional sub-type.
@@ -101,9 +103,11 @@ function getRiskLevel(
         mcp_tool_call: 'medium',
         read_sensitive_file: 'medium',
         grep_sensitive_path: 'medium',
+        send_email: 'medium',
         fetch_internal_url: 'medium',
         change_sandbox_settings: 'high',
         change_mcp_server: 'high',
+        change_email_recipients: 'high',
     };
 
     return defaultRiskLevels[operation];
@@ -118,9 +122,11 @@ const CONFIRMATION_TITLES: Record<ConfirmableOperation, string> = {
     mcp_tool_call: 'Confirm Tool Call',
     read_sensitive_file: 'Confirm Sensitive File Access',
     grep_sensitive_path: 'Confirm Sensitive Path Search',
+    send_email: 'Confirm Email',
     fetch_internal_url: 'Confirm Internal Network Access',
     change_sandbox_settings: 'Confirm Permission Change',
     change_mcp_server: 'Confirm Tool Change',
+    change_email_recipients: 'Confirm Email Address Change',
 };
 
 /**
@@ -133,6 +139,7 @@ export function createFileOperationConfirmation(
         toolName: string;
         toolArgs: Record<string, unknown>;
         additionalMessage?: string;
+        summary?: string;
         diff?: DiffInfo;
         operationSubType?: string;
         /** Structured command execution info (for shell_command operations) */
@@ -144,12 +151,13 @@ export function createFileOperationConfirmation(
         inputType: 'choice',
         title: CONFIRMATION_TITLES[operation],
         message: details.additionalMessage,
+        summary: details.summary,
         operation,
         context: {
             toolName: details.toolName,
             toolArgs: details.toolArgs,
-            // Only include affectedFiles for actual file operations, not MCP tool calls
-            affectedFiles: operation === 'mcp_tool_call' ? [] : [filePath],
+            // Only include affectedFiles for actual file operations, not MCP tool calls or email
+            affectedFiles: operation === 'mcp_tool_call' || operation === 'send_email' ? [] : [filePath],
             riskLevel: getRiskLevel(operation, details.operationSubType),
             operationType: details.operationSubType,
             commandInfo: details.commandInfo,
@@ -168,7 +176,7 @@ export function createFileOperationConfirmation(
  * "don't ask again" would stop the user seeing.
  */
 function createOwnChangeConfirmation(
-    operation: 'change_sandbox_settings' | 'change_mcp_server',
+    operation: 'change_sandbox_settings' | 'change_mcp_server' | 'change_email_recipients',
     change: { asked: string; toolName: string; changes: string[]; yes: string; no: string },
 ): ConfirmationRequest {
     return {
@@ -213,6 +221,16 @@ export function createMcpServerChangeConfirmation(changes: string[]): Confirmati
         changes,
         yes: 'Apply this tool change',
         no: 'Leave tools as they are',
+    });
+}
+
+export function createEmailRecipientChangeConfirmation(change: string): ConfirmationRequest {
+    return createOwnChangeConfirmation('change_email_recipients', {
+        asked: 'Pipali asked to change the addresses it can email:',
+        toolName: 'email_recipients',
+        changes: [change],
+        yes: 'Make this change',
+        no: 'Leave the addresses as they are',
     });
 }
 
@@ -336,6 +354,7 @@ export async function requestOperationConfirmation(
         toolName: string;
         toolArgs: Record<string, unknown>;
         additionalMessage?: string;
+        summary?: string;
         diff?: DiffInfo;
         /** Optional read/read-write sub-type for finer-grained confirmation tracking (used by shell_command) */
         operationSubType?: string;

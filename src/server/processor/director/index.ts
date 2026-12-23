@@ -26,6 +26,7 @@ import {
 } from '../actor/delegate_task';
 import { generateImage, type GenerateImageArgs } from '../actor/generate_image';
 import { emailUser, type EmailUserArgs } from '../actor/email_user';
+import { approvedRecipients, knownEmailAddresses, type EmailAddresses } from '../../email/addresses';
 import { applyProviderToolSearch, applyToolDeferral, buildMcpInventoryForPrompt, searchTools, SEARCH_TOOLS_TOOL_NAME, type SearchToolsArgs } from '../actor/search_tools';
 import { getFunctionCallName } from '../conversation/openai/utils';
 import { omitOversizedImage } from '../conversation/images';
@@ -161,6 +162,8 @@ interface ResearchConfig {
     // OpenAI Responses API, 'flat' via provider translation) or the app-side
     // search_tools actor ('off')
     providerToolSearch?: ProviderToolSearchMode;
+    // Addresses listed in the email tool. Fixed for the run, as changing a tool misses the prompt cache
+    emailAddresses?: EmailAddresses;
     // Returns and clears steps delivered to this conversation while the run is in flight
     drainInjectedSteps?: () => ATIFStep[];
 }
@@ -244,6 +247,8 @@ export async function buildSystemPrompt(args: {
         provide_updates_preamble: provideUpdatesPreamble,
     });
 }
+
+const EMAIL_TO_DESCRIPTION = 'Approved address to send to. Defaults to the address the user signed in with.';
 
 // Built-in tool definitions for the research agent
 const builtInTools: ToolDefinition[] = [
@@ -509,10 +514,14 @@ REQUIRED:
     },
     {
         name: 'email_user',
-        description: 'Send an email to the user. Use this to deliver reports, summaries, notifications, or any content the user should receive in their inbox. Especially useful for background tasks and automations where the user may not be actively watching the chat.',
+        description: 'Send an email. It goes to the address the user signed in with, unless "to" names another approved address. Use this to deliver reports, summaries, notifications, or any content that belongs in an inbox. Especially useful for background tasks and automations where the user may not be actively watching the chat.',
         schema: {
             type: 'object',
             properties: {
+                to: {
+                    type: 'string',
+                    description: EMAIL_TO_DESCRIPTION,
+                },
                 subject: {
                     type: 'string',
                     description: 'The email subject line. Keep it concise and descriptive.',
@@ -695,6 +704,14 @@ Returns each task's final response. The wait ends early if the user interrupts y
     },
 ];
 
+/** Lists the approved addresses in the email tool's `to` field. Returns other tools unchanged */
+function withEmailAddresses(tool: ToolDefinition, addresses?: EmailAddresses): ToolDefinition {
+    if (tool.name !== 'email_user' || !addresses) return tool;
+    const approved = [`${addresses.accountEmail} (default)`, ...approvedRecipients(addresses).map(({ email }) => email)];
+    const to = { type: 'string', description: `${EMAIL_TO_DESCRIPTION} Approved: ${approved.join(', ')}.` };
+    return { ...tool, schema: { ...tool.schema, properties: { ...tool.schema.properties, to } } };
+}
+
 /**
  * Get all available tools including built-in tools and MCP tools.
  * When many MCP tools are connected, their schemas are deferred behind tool
@@ -706,9 +723,11 @@ async function getAllTools(
     loadedMcpTools: Set<string> = new Set(),
     providerToolSearch: ProviderToolSearchMode = 'off',
     conversationRole: ConversationRole = 'manual',
+    emailAddresses?: EmailAddresses,
 ): Promise<ToolDefinition[]> {
     // A delegated task does the work but cannot split it further.
-    const baseTools = conversationRole === 'delegated' ? builtInTools : [...builtInTools, ...delegationTools];
+    const baseTools = (conversationRole === 'delegated' ? builtInTools : [...builtInTools, ...delegationTools])
+        .map(tool => withEmailAddresses(tool, emailAddresses));
     try {
         const mcpTools = await getMcpToolDefinitions();
         const deferredMcpTools = providerToolSearch !== 'off'
@@ -762,6 +781,7 @@ async function pickNextTool(
         config.loadedMcpTools,
         config.providerToolSearch,
         config.conversationRole,
+        config.emailAddresses,
     );
     const toolChoice = isLast ? 'none' : 'auto';
 
@@ -1105,7 +1125,7 @@ async function executeTool(
                 return result.compiled;
             }
             case 'email_user': {
-                const result = await emailUser(toolCall.arguments as EmailUserArgs, context?.conversationId);
+                const result = await emailUser(toolCall.arguments as EmailUserArgs, context?.conversationId, context?.confirmation);
                 return result.compiled;
             }
             case 'ask_user': {
@@ -1243,6 +1263,8 @@ export async function* research(config: ResearchConfig): AsyncGenerator<Research
     const providerToolSearch = config.providerToolSearch
         ?? await resolveProviderToolSearchMode(config.chatModelId, config.user);
 
+    const emailAddresses = config.emailAddresses ?? await knownEmailAddresses();
+
     // MCP tools whose schemas are advertised to the model when deferral is active.
     // Seeded from tools called earlier in the conversation so they stay available
     // across turns; grows when search_tools finds tools or a deferred tool is called.
@@ -1275,7 +1297,7 @@ export async function* research(config: ResearchConfig): AsyncGenerator<Research
             thresholdStepCount = config.chatHistory.steps.length;
         }
 
-        const iteration = await pickNextTool({ ...config, memoryCatalogue, currentIteration: i, thresholdStepCount, loadedMcpTools, providerToolSearch });
+        const iteration = await pickNextTool({ ...config, memoryCatalogue, currentIteration: i, thresholdStepCount, loadedMcpTools, providerToolSearch, emailAddresses });
         // A stop landing as the call completes drops its answer too
         if (config.abortSignal?.aborted) throw new ResearchPausedError();
         if (iteration.compactionSummary && config.currentMemoryCatalogue) {
