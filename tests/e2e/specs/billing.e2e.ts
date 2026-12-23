@@ -7,6 +7,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { ChatPage } from '../helpers/page-objects';
+import { Selectors } from '../helpers/selectors';
 import type { BillingSummary, TopUpResult } from '../../../src/shared';
 
 async function signedInAs(page: Page, role: 'admin' | 'member') {
@@ -63,12 +64,16 @@ test.describe('Billing', () => {
         await chatPage.sendMessage('spend my last credit');
 
         const offer = page.locator('.billing-message');
+        const spinners = page.locator(Selectors.streamingIndicator);
         await expect(offer.getByRole('radio', { checked: true })).toHaveText('$40');
+        await expect(spinners).toHaveCount(0);
         await offer.getByRole('button', { name: 'Add $40 & continue' }).click();
 
         await expect(offer).toHaveCount(0);
         await expect(chatPage.userMessages).toHaveText([/spend my last credit/, /Continue/]);
-        await expect(chatPage.assistantMessages.last()).toContainText('This is a mock response for testing.');
+        await expect(spinners).toHaveCount(1);
+        await expect(chatPage.assistantMessages.last()).toContainText('Picked up where we left off.');
+        await expect(spinners).toHaveCount(0);
         expect(charges).toEqual([4000]);
     });
 

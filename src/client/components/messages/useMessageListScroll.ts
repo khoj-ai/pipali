@@ -5,11 +5,7 @@ interface UseMessageListScrollOptions {
     messages: Message[];
     conversationId?: string;
     isProcessing: boolean;
-}
-
-interface ActiveRunState {
-    message?: Message;
-    hasActiveRun: boolean;
+    activeRunId?: string;
 }
 
 interface FreshLoadAnchor {
@@ -25,15 +21,6 @@ const FRESH_LOAD_TIMEOUT_MS = 15000;
 const FRESH_LOAD_STABLE_MS = 1500;
 const ACTIVE_RUN_SCROLL_INTERVAL_MS = 250;
 const TAIL_PADDING = 16;
-
-function getActiveRunState(messages: Message[], isProcessing: boolean): ActiveRunState {
-    const streamingMessage = messages.find(msg => msg.role === 'assistant' && msg.isStreaming);
-    const fallbackMessage = isProcessing ? messages.findLast(msg => msg.role === 'assistant') : undefined;
-    return {
-        message: streamingMessage || fallbackMessage,
-        hasActiveRun: isProcessing || !!streamingMessage,
-    };
-}
 
 function clampScrollTop(container: HTMLElement, scrollTop: number): number {
     const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
@@ -61,7 +48,7 @@ function scheduleAfterSettledLayout(callback: () => void) {
     });
 }
 
-export function useMessageListScroll({ messages, conversationId, isProcessing }: UseMessageListScrollOptions) {
+export function useMessageListScroll({ messages, conversationId, isProcessing, activeRunId }: UseMessageListScrollOptions) {
     const mainContentRef = useRef<HTMLElement>(null);
     const messagesRef = useRef<HTMLDivElement>(null);
     const lastUserMessageRef = useRef<HTMLDivElement | null>(null);
@@ -71,7 +58,7 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
     const previousMessagesLengthRef = useRef(0);
     const previousLastUserStableIdRef = useRef<string | undefined>(undefined);
     const previousHasActiveRunRef = useRef(false);
-    const previousActiveRunStableIdRef = useRef<string | undefined>(undefined);
+    const previousActiveRunIdRef = useRef<string | undefined>(undefined);
     const previousThoughtsLengthRef = useRef(0);
 
     const freshLoadAnchorRef = useRef<FreshLoadAnchor | null>(null);
@@ -84,9 +71,7 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
 
     const lastUserMessageIndex = messages.findLastIndex(msg => msg.role === 'user');
     const lastUserStableId = lastUserMessageIndex >= 0 ? messages[lastUserMessageIndex]?.stableId : undefined;
-    const activeRun = getActiveRunState(messages, isProcessing);
-    const activeRunStableId = activeRun.message?.stableId;
-    const currentThoughtsLength = activeRun.message?.thoughts?.length ?? 0;
+    const currentThoughtsLength = messages.find(msg => msg.stableId === activeRunId)?.thoughts?.length ?? 0;
     const lastMessage = messages.at(-1);
     const latestAssistantContentLength = lastMessage?.role === 'assistant'
         ? lastMessage.content.length
@@ -298,13 +283,13 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
         previousLastUserStableIdRef.current = lastUserStableId;
 
         const isNewConversation = conversationId !== previousConversationIdRef.current;
-        const isFreshLoad = !activeRun.hasActiveRun && messages.length > 0 && (prevLength === 0 || isNewConversation);
+        const isFreshLoad = !isProcessing && messages.length > 0 && (prevLength === 0 || isNewConversation);
 
         if (isNewConversation) {
             previousConversationIdRef.current = conversationId;
             isFramingTurnStartRef.current = false;
             shouldFrameTurnAfterRunRef.current = false;
-            if (!activeRun.hasActiveRun) {
+            if (!isProcessing) {
                 isFollowingActiveRunRef.current = false;
             }
         }
@@ -327,7 +312,7 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
         }
     }, [
         conversationId,
-        activeRun.hasActiveRun,
+        isProcessing,
         lastUserStableId,
         messages.length,
         scheduleScrollLastUserTowardTurnStart,
@@ -340,13 +325,13 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
     // response framed, so completion just stops following — it never restores the
     // prompt: wherever the last live follow left the scroll is the final position.
     useEffect(() => {
-        const previousActiveRunStableId = previousActiveRunStableIdRef.current;
-        const didFinishActiveRun = previousHasActiveRunRef.current && !activeRun.hasActiveRun;
-        const didStartActiveRun = activeRun.hasActiveRun && (
-            !previousHasActiveRunRef.current || activeRunStableId !== previousActiveRunStableId
+        const previousActiveRunId = previousActiveRunIdRef.current;
+        const didFinishActiveRun = previousHasActiveRunRef.current && !isProcessing;
+        const didStartActiveRun = isProcessing && (
+            !previousHasActiveRunRef.current || activeRunId !== previousActiveRunId
         );
-        previousHasActiveRunRef.current = activeRun.hasActiveRun;
-        previousActiveRunStableIdRef.current = activeRunStableId;
+        previousHasActiveRunRef.current = isProcessing;
+        previousActiveRunIdRef.current = activeRunId;
 
         if (didStartActiveRun) {
             stopFreshLoadAnchor();
@@ -362,25 +347,25 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
             isFramingTurnStartRef.current = false;
         }
     }, [
-        activeRun.hasActiveRun,
-        activeRunStableId,
+        isProcessing,
+        activeRunId,
         currentThoughtsLength,
         scheduleScrollActiveRunTail,
         stopFreshLoadAnchor,
     ]);
 
     useEffect(() => {
-        if (activeRun.hasActiveRun || !shouldFrameTurnAfterRunRef.current || latestAssistantContentLength === 0) return;
+        if (isProcessing || !shouldFrameTurnAfterRunRef.current || latestAssistantContentLength === 0) return;
 
         // Some short mock/provider paths append the final answer without a visible
         // active-run transition, so content length is the completion signal.
         isFollowingActiveRunRef.current = false;
         shouldFrameTurnAfterRunRef.current = false;
         isFramingTurnStartRef.current = false;
-    }, [activeRun.hasActiveRun, latestAssistantContentLength]);
+    }, [isProcessing, latestAssistantContentLength]);
 
     useEffect(() => {
-        if (!activeRun.hasActiveRun || currentThoughtsLength === 0) return;
+        if (!isProcessing || currentThoughtsLength === 0) return;
 
         // Trajectory rows can expand from tool results without changing the
         // thoughts array length, so poll while the run is active.
@@ -391,23 +376,23 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
         }, ACTIVE_RUN_SCROLL_INTERVAL_MS);
 
         return () => clearInterval(interval);
-    }, [activeRun.hasActiveRun, currentThoughtsLength, scrollActiveRunTail]);
+    }, [isProcessing, currentThoughtsLength, scrollActiveRunTail]);
 
     // Follow the live answer tail as it streams in. scrollActiveRunTail decides
     // live whether to keep the prompt framed or follow the response.
     useEffect(() => {
-        if (!activeRun.hasActiveRun || latestAssistantContentLength === 0) return;
+        if (!isProcessing || latestAssistantContentLength === 0) return;
         if (!isFollowingActiveRunRef.current) return;
 
         scheduleScrollActiveRunTail('auto');
-    }, [activeRun.hasActiveRun, latestAssistantContentLength, scheduleScrollActiveRunTail]);
+    }, [isProcessing, latestAssistantContentLength, scheduleScrollActiveRunTail]);
 
     // Thoughts length is the fast path for ordinary trajectory append events.
     useEffect(() => {
         const prevThoughtsLength = previousThoughtsLengthRef.current;
         previousThoughtsLengthRef.current = currentThoughtsLength;
 
-        if (currentThoughtsLength > prevThoughtsLength && isFollowingActiveRunRef.current && (activeRun.hasActiveRun || shouldFrameTurnAfterRunRef.current)) {
+        if (currentThoughtsLength > prevThoughtsLength && isFollowingActiveRunRef.current && (isProcessing || shouldFrameTurnAfterRunRef.current)) {
             scheduleScrollActiveRunTail('auto');
             return;
         }
@@ -415,7 +400,7 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
         if (currentThoughtsLength > prevThoughtsLength && isFramingTurnStartRef.current) {
             scheduleAfterLayout(() => scrollLastUserTowardTurnStart('auto'));
         }
-    }, [activeRun.hasActiveRun, currentThoughtsLength, scheduleScrollActiveRunTail, scrollLastUserTowardTurnStart]);
+    }, [isProcessing, currentThoughtsLength, scheduleScrollActiveRunTail, scrollLastUserTowardTurnStart]);
 
     // Content can reflow after render; keep the active managed scroll mode locked.
     useEffect(() => {
@@ -454,7 +439,7 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
                 return;
             }
 
-            if (activeRun.hasActiveRun && isFollowingActiveRunRef.current) {
+            if (isProcessing && isFollowingActiveRunRef.current) {
                 scheduleScrollActiveRunTail('auto');
                 return;
             }
@@ -469,15 +454,13 @@ export function useMessageListScroll({ messages, conversationId, isProcessing }:
             if (stableTimer) clearTimeout(stableTimer);
         };
     }, [
-        activeRun.hasActiveRun,
+        isProcessing,
         scheduleScrollActiveRunTail,
         scrollLastUserTowardTurnStart,
         stopFreshLoadAnchor,
     ]);
 
     return {
-        activeRunStableId,
-        hasActiveRun: activeRun.hasActiveRun,
         mainContentRef,
         messageRefsMap,
         messagesRef,

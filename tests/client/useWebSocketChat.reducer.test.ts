@@ -398,8 +398,9 @@ test('RUN_STARTED clears the isQueued flag on the matched user message and inser
 });
 
 // A soft interrupt or a wake by background work starts the next run, and a client that was
-// away for the previous run's end hears of it live or by observing on reconnect.
-for (const type of ['RUN_STARTED', 'OBSERVE_ACTIVE_RUN'] as const) {
+// away for the previous run's end hears of it live or by observing on reconnect. The user
+// sending a message starts one too.
+for (const type of ['RUN_STARTED', 'OBSERVE_ACTIVE_RUN', 'OPTIMISTIC_RUN_STARTED'] as const) {
     test(`${type} ends a previous run whose end the client missed`, () => {
         const conversationId = 'c1';
         const missedRun: Message = {
@@ -424,6 +425,56 @@ for (const type of ['RUN_STARTED', 'OBSERVE_ACTIVE_RUN'] as const) {
         expect(next.messages.find(m => m.stableId === 'run-1')?.thoughts).toHaveLength(1);
     });
 }
+
+// The platform refuses a run, the chat shows a card for it, and continuing starts another run.
+describe('BILLING_ERROR ends the run it refused', () => {
+    const conversationId = 'c1';
+    const user: Message = { id: '1', stableId: 'cm-1', role: 'user', content: 'plan my week' };
+    const cardMessage: Message = { id: 'card', stableId: 'card', role: 'assistant', content: '', billingInfo: { code: 'insufficient_credits', message: 'Out of credits' } };
+    const streamingIds = (state: ChatState) => state.messages.filter(m => m.isStreaming).map(m => m.stableId);
+
+    function refuse(thoughts: Message['thoughts']): ChatState {
+        const messages: Message[] = [user, { id: 'run-1', stableId: 'run-1', role: 'assistant', content: '', isStreaming: true, thoughts }];
+        const running: ChatState = {
+            ...makeState({ conversationId, messages, conversationState: { isProcessing: true, isStopped: false, isCompleted: false, messages } }),
+            runStatus: 'running',
+            currentRunId: 'run-1',
+        };
+        const refused = __test__.chatReducer(running, {
+            type: 'BILLING_ERROR', conversationId, runId: 'run-1', error: { code: 'insufficient_credits', message: 'Out of credits' },
+        });
+        return __test__.chatReducer(refused, { type: 'ADD_MESSAGE', conversationId, message: cardMessage });
+    }
+
+    test('the card takes the place of an empty reply, and continuing streams only the new run', () => {
+        let state = refuse([]);
+        expect(state.messages).toEqual([user, cardMessage]);
+        expect(state.conversationStates.get(conversationId)?.messages).toEqual([user, cardMessage]);
+        expect(state.currentRunId).toBeUndefined();
+
+        state = __test__.chatReducer(state, { type: 'ADD_MESSAGE', conversationId, message: { id: 'cm-2', stableId: 'cm-2', role: 'user', content: 'Continue' } });
+        const started = { conversationId, runId: 'run-2', clientMessageId: 'cm-2' };
+        state = __test__.chatReducer(state, { type: 'OPTIMISTIC_RUN_STARTED', ...started });
+        expect(streamingIds(state)).toEqual(['run-2']);
+        state = __test__.chatReducer(state, { type: 'RUN_STARTED', ...started });
+        expect(streamingIds(state)).toEqual(['run-2']);
+        expect(state.currentRunId).toBe('run-2');
+    });
+
+    test('steps already taken stay, with unfinished calls marked interrupted', () => {
+        const state = refuse([{ id: 'call-1', type: 'tool_call', content: '', toolName: 'search_web', isPending: true }]);
+        expect(streamingIds(state)).toEqual([]);
+        expect(state.messages[1]?.thoughts).toMatchObject([{ id: 'call-1', isPending: false, toolResult: '[interrupted]' }]);
+    });
+
+    test('the card survives a history refresh until the turn is answered', () => {
+        const refresh = (turnOpen: boolean) => __test__.chatReducer(refuse([]), {
+            type: 'MERGE_HISTORY', conversationId, history: { messages: [user], turnOpen },
+        }).messages;
+        expect(refresh(true)).toEqual([user, cardMessage]);
+        expect(refresh(false)).toEqual([user]);
+    });
+});
 
 // Cover all reasons: error/disconnect leave the queue unrecoverable, same UX cleanup as user_stop.
 for (const reason of ['user_stop', 'error', 'disconnect'] as const) {

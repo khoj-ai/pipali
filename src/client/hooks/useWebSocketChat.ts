@@ -57,7 +57,7 @@ export type ChatAction =
     | { type: 'CONNECTION_CLOSED' }
     | { type: 'SET_CONVERSATION_ID'; id: string | undefined }
     | { type: 'SET_MESSAGES'; messages: Message[] }
-    | { type: 'ADD_USER_MESSAGE'; message: Message; conversationId?: string }
+    | { type: 'ADD_MESSAGE'; message: Message; conversationId?: string }
     | { type: 'OPTIMISTIC_RUN_STARTED'; conversationId?: string; runId: string; clientMessageId: string }
     | { type: 'CONVERSATION_CREATED'; conversationId: string; history?: any[]; activate: boolean }
     | { type: 'RUN_STARTED'; conversationId: string; runId: string; clientMessageId: string; suggestedRunId?: string }
@@ -356,11 +356,40 @@ function dropEmptyStreamingPlaceholders(messages: Message[], keepRunId?: string)
 }
 
 /**
- * A conversation runs one run at a time, so any other run still streaming when one starts
- * is one whose end this client missed, such as while its connection was down.
+ * End every run still streaming, except one that is starting. A conversation runs one run
+ * at a time, so any other is one whose end this client missed, such as while its
+ * connection was down.
  */
-function endOtherRuns(messages: Message[], runId: string): Message[] {
-    return stopAllStreamingAssistants(dropEmptyStreamingPlaceholders(messages, runId), runId);
+function endRuns(messages: Message[], exceptRunId?: string): Message[] {
+    return stopAllStreamingAssistants(dropEmptyStreamingPlaceholders(messages, exceptRunId), exceptRunId);
+}
+
+/**
+ * Settle a run that was cut short, or without its id any run with calls still pending.
+ * Those calls read as interrupted, and nothing stays queued: a user's stop drops the
+ * queue, and after an error or disconnect RUN_STARTED reinstates what the server picks up.
+ */
+function interruptRun(messages: Message[], runId?: string): Message[] {
+    // A run cut short still ran for as long as it ran, so its clock stops here too.
+    const endedAt = new Date().toISOString();
+    return messages.map(msg => {
+        if (msg.isQueued) return { ...msg, isQueued: false };
+        if (msg.role !== 'assistant' || !msg.thoughts) return msg;
+
+        const isTargetRun = runId ? msg.stableId === runId : msg.thoughts.some(t => t.type === 'tool_call' && t.isPending);
+        if (!isTargetRun) return msg;
+
+        return {
+            ...msg,
+            isStreaming: false,
+            createdAt: msg.createdAt ?? endedAt,
+            thoughts: settleStreamedThoughts(msg.thoughts)?.map(thought => (
+                thought.type === 'tool_call' && thought.isPending
+                    ? { ...thought, isPending: false, toolResult: '[interrupted]' }
+                    : thought
+            )),
+        };
+    });
 }
 
 function appendRunErrorMessage(messages: Message[], runId: string, error: string, refusal?: RefusalInfo): Message[] {
@@ -474,7 +503,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
         case 'SET_MESSAGES':
             return { ...state, messages: action.messages };
 
-        case 'ADD_USER_MESSAGE':
+        case 'ADD_MESSAGE':
             return (() => {
                 const targetConversationId = action.conversationId ?? state.conversationId;
                 const isCurrentConversation = !!targetConversationId && targetConversationId === state.conversationId;
@@ -555,7 +584,9 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                     : [...msgs.slice(0, userIndex + 1), assistant, ...msgs.slice(userIndex + 1)];
             };
 
-            const transform = isSoftInterrupt ? markUserQueued : insertAssistant;
+            const transform = isSoftInterrupt
+                ? markUserQueued
+                : (msgs: Message[]) => endRuns(insertAssistant(msgs), runId);
             const nextMessages = isCurrentConversation ? transform(state.messages) : state.messages;
 
             const conversationStates = new Map(state.conversationStates);
@@ -700,7 +731,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 }
             }
 
-            messages = endOtherRuns(messages, runId);
+            messages = endRuns(messages, runId);
             conversationStates.set(conversationId, {
                 isProcessing: true,
                 isStopped: false,
@@ -722,39 +753,8 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
             const { conversationId, runId, reason, error, refusal } = action;
             const isCurrentConversation = conversationId === state.conversationId;
 
-            // Mark pending tool calls as interrupted
-            const markInterrupted = (msgs: Message[]): Message[] => {
-                // A run cut short still ran for as long as it ran, so its clock stops here too.
-                const endedAt = new Date().toISOString();
-                return msgs.map(msg => {
-                    if (msg.role !== 'assistant' || !msg.thoughts) return msg;
-
-                    const isTargetRun = runId ? msg.stableId === runId : msg.thoughts.some(t => t.type === 'tool_call' && t.isPending);
-                    if (!isTargetRun) return msg;
-
-                    const settled = settleStreamedThoughts(msg.thoughts);
-                    const stopped = { ...msg, isStreaming: false, createdAt: msg.createdAt ?? endedAt };
-                    if (settled?.some(t => t.isPending)) {
-                        const updatedThoughts = settled.map(thought => {
-                            if (thought.type === 'tool_call' && thought.isPending) {
-                                return { ...thought, isPending: false, toolResult: '[interrupted]' };
-                            }
-                            return thought;
-                        });
-                        return { ...stopped, thoughts: updatedThoughts };
-                    }
-                    return { ...stopped, thoughts: settled };
-                });
-            };
-
-            const clearQueuedFlags = (msgs: Message[]): Message[] => {
-                return msgs.map(m => (m.isQueued ? { ...m, isQueued: false } : m));
-            };
-
             const finalizeStopped = (msgs: Message[]): Message[] => {
-                // Clear isQueued for any reason: user_stop drops the queue, error/disconnect
-                // leave it in an unknown state. RUN_STARTED will reinstate if the server picks up.
-                const interrupted = clearQueuedFlags(markInterrupted(msgs));
+                const interrupted = interruptRun(msgs, runId);
                 // For user_stop, drop orphaned optimistic placeholders from queued messages
                 // that were cleared by the server. These are empty streaming assistants
                 // that will never receive a run_started from the server.
@@ -1257,7 +1257,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                         return msg;
                     });
                 }
-                // Observer that missed the optimistic ADD_USER_MESSAGE — create it from the event
+                // Observer that missed the optimistic ADD_MESSAGE — create it from the event
                 if (action.message) {
                     const userMessage: Message = {
                         id: stepIdStr,
@@ -1295,30 +1295,31 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
 
         case 'BILLING_ERROR':
         case 'AUTH_ERROR': {
-            const { conversationId } = action;
-            const isCurrentConversation = !conversationId || conversationId === state.conversationId;
+            const conversationId = action.conversationId ?? state.conversationId;
+            const isCurrentConversation = conversationId === state.conversationId;
+            const endFailedRun = (msgs: Message[]) => interruptRun(endRuns(msgs), action.runId);
 
+            const conversationStates = new Map(state.conversationStates);
+            const pendingConfirmations = new Map(state.pendingConfirmations);
             if (conversationId) {
-                const conversationStates = new Map(state.conversationStates);
                 const existing = conversationStates.get(conversationId);
                 if (existing) {
                     conversationStates.set(conversationId, {
                         ...existing,
                         isProcessing: false,
+                        messages: endFailedRun(existing.messages),
                     });
                 }
-                return {
-                    ...state,
-                    runStatus: isCurrentConversation ? 'idle' : state.runStatus,
-                    currentRunId: isCurrentConversation ? undefined : state.currentRunId,
-                    conversationStates,
-                };
+                pendingConfirmations.delete(conversationId);
             }
 
             return {
                 ...state,
                 runStatus: isCurrentConversation ? 'idle' : state.runStatus,
                 currentRunId: isCurrentConversation ? undefined : state.currentRunId,
+                messages: isCurrentConversation ? endFailedRun(state.messages) : state.messages,
+                conversationStates,
+                pendingConfirmations,
             };
         }
 
@@ -1412,9 +1413,11 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 // a more complete message set than the (potentially stale) HTTP response.
                 const countThoughts = (msgs: Message[]) =>
                     msgs.reduce((n, m) => n + (m.thoughts?.length ?? 0), 0);
+                // Billing and sign-in cards aren't persisted, and stand until the turn is answered.
+                const cards = turnOpen ? currentMessages.filter(m => m.billingInfo || m.authInfo) : [];
                 mergedMessages = countThoughts(currentMessages) > countThoughts(historyMessages)
                     ? currentMessages
-                    : historyMessages;
+                    : [...historyMessages, ...cards];
             }
 
             const conversationStates = new Map(state.conversationStates);
@@ -1467,7 +1470,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                     updatedMessages = [...baseMessages, assistant];
                 }
             }
-            if (runId) updatedMessages = endOtherRuns(updatedMessages, runId);
+            if (runId) updatedMessages = endRuns(updatedMessages, runId);
 
             const prevMessages = existing?.messages || (isCurrentConversation ? state.messages : []);
             const didChangeMessages = updatedMessages !== prevMessages;
@@ -2023,7 +2026,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
 
         if (optimistic) {
             dispatch({
-                type: 'ADD_USER_MESSAGE',
+                type: 'ADD_MESSAGE',
                 conversationId,
                 message: {
                     id: clientMessageId,
@@ -2055,8 +2058,8 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
         wsRef.current.send(JSON.stringify({ type: 'voice_mode', conversationId: state.conversationId, enabled: voiceMode }));
     }, [voiceMode]);
 
-    const addOptimisticUserMessage = useCallback((message: Message, conversationId?: string) => {
-        dispatch({ type: 'ADD_USER_MESSAGE', message, conversationId });
+    const addMessage = useCallback((message: Message, conversationId?: string) => {
+        dispatch({ type: 'ADD_MESSAGE', message, conversationId });
     }, []);
 
     const startOptimisticRun = useCallback((conversationId: string | undefined, runId: string, clientMessageId: string) => {
@@ -2181,7 +2184,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
 
         // Actions
         sendMessage,
-        addOptimisticUserMessage,
+        addMessage,
         startOptimisticRun,
         stop,
         respondToConfirmation,

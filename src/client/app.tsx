@@ -175,7 +175,6 @@ const App = () => {
     const conversationStatesRef = useRef<Map<string, ConversationState>>(new Map());
     const conversationModelIds = useRef<Map<string, ConversationModelId>>(new Map());
     const conversationModelChangeSeq = useRef<Map<string, number>>(new Map());
-    const messagesRef = useRef<Message[]>([]);
     const modelsRef = useRef<ChatModelInfo[]>([]);
     const defaultModelRef = useRef<ChatModelInfo | null>(null);
     // Track isConnected for callbacks that may close over stale state
@@ -223,7 +222,7 @@ const App = () => {
         conversationStates,
         pendingConfirmations,
         sendMessage: sendWsMessage,
-        addOptimisticUserMessage,
+        addMessage,
         startOptimisticRun,
         stop,
         respondToConfirmation,
@@ -262,7 +261,7 @@ const App = () => {
             // so it shows up in the task gallery with the correct title.
             const pending = pendingBackgroundMessageRef.current;
             if (pending && newConversationId) {
-                addOptimisticUserMessage(
+                addMessage(
                     { id: pending.clientMessageId, stableId: pending.clientMessageId, role: 'user', content: pending.message },
                     newConversationId
                 );
@@ -308,24 +307,17 @@ const App = () => {
         onAuthError: (authError, convId) => {
             console.warn("Auth error:", authError);
 
-            if (convId) {
+            if (convId && convId !== conversationIdRef.current) {
                 removeConversationState(convId);
-            }
-
-            if (!convId || convId === conversationIdRef.current) {
+            } else {
                 const authMsgId = generateUUID();
-                const next = [
-                    ...messagesRef.current,
-                    {
-                        id: authMsgId,
-                        stableId: authMsgId,
-                        role: 'assistant' as const,
-                        content: '',
-                        authInfo: { code: authError.code, message: authError.message },
-                    },
-                ];
-                setChatMessages(next);
-                if (convId) syncConversationState(convId, next);
+                addMessage({
+                    id: authMsgId,
+                    stableId: authMsgId,
+                    role: 'assistant',
+                    content: '',
+                    authInfo: { code: authError.code, message: authError.message },
+                }, convId);
             }
 
             // Refresh auth status — if refresh truly failed server-side,
@@ -353,29 +345,21 @@ const App = () => {
             };
             setBillingAlerts(prev => [alert, ...prev]);
 
-            if (convId) {
+            if (convId && convId !== conversationIdRef.current) {
                 removeConversationState(convId);
-            }
-
-            if (!convId || convId === conversationIdRef.current) {
+            } else {
                 const billingMsgId = generateUUID();
-                const friendlyMessage = getRandomBillingMessage(billingError.code, billingError.card_bonus_usd);
-                const next = [
-                    ...messagesRef.current,
-                    {
-                        id: billingMsgId,
-                        stableId: billingMsgId,
-                        role: 'assistant' as const,
-                        content: '',
-                        billingInfo: {
-                            code: billingError.code,
-                            message: friendlyMessage,
-                            cardBonusUsd: billingError.card_bonus_usd,
-                        },
+                addMessage({
+                    id: billingMsgId,
+                    stableId: billingMsgId,
+                    role: 'assistant',
+                    content: '',
+                    billingInfo: {
+                        code: billingError.code,
+                        message: getRandomBillingMessage(billingError.code, billingError.card_bonus_usd),
+                        cardBonusUsd: billingError.card_bonus_usd,
                     },
-                ];
-                setChatMessages(next);
-                if (convId) syncConversationState(convId, next);
+                }, convId);
             }
         },
         onError: (error, convId) => {
@@ -470,10 +454,6 @@ const App = () => {
     useEffect(() => {
         activeRunIdRef.current = activeRunId;
     }, [activeRunId]);
-
-    useEffect(() => {
-        messagesRef.current = messages;
-    }, [messages]);
 
     useEffect(() => {
         isConnectedRef.current = isConnected;
@@ -1552,7 +1532,7 @@ const App = () => {
         const runId = generateUUID();
         const continueMessage = t('common.continue');
         const chatModelId = getChatModelIdForRun(conversationId);
-        addOptimisticUserMessage({ id: clientMessageId, stableId: clientMessageId, role: 'user', content: continueMessage }, conversationId);
+        addMessage({ id: clientMessageId, stableId: clientMessageId, role: 'user', content: continueMessage }, conversationId);
         startOptimisticRun(conversationId, runId, clientMessageId);
         sendWsMessage(continueMessage, conversationId, { clientMessageId, runId, optimistic: false, chatModelId });
     };
@@ -1747,7 +1727,7 @@ const App = () => {
         setCurrentPage('chat');
 
         if (!conversationId && awaitingConversationIdRef.current) {
-            addOptimisticUserMessage(userMsg);
+            addMessage(userMsg);
             startOptimisticRun(undefined, runId, clientMessageId);
             pendingNewConversationMessagesRef.current.push({ clientMessageId, runId, message: fullMessage, chatModelId });
             scheduleTextareaFocus();
@@ -1758,7 +1738,7 @@ const App = () => {
             awaitingConversationIdRef.current = true;
         }
         // Add optimistic user message with clean text, then send full message to server
-        addOptimisticUserMessage(userMsg, conversationId);
+        addMessage(userMsg, conversationId);
         startOptimisticRun(conversationId, runId, clientMessageId);
         sendWsMessage(fullMessage, conversationId, { clientMessageId, runId, optimistic: false, chatModelId });
         scheduleTextareaFocus();
@@ -1922,7 +1902,7 @@ const App = () => {
                     {currentPage === 'chat' && (
                         <div className={`chat-split${viewerPath ? ' has-viewer' : ''}`}>
                             <ErrorBoundary>
-                                <MessageList messages={messages} conversationId={conversationId} onDeleteMessage={deleteMessage} onEditMessage={editMessage} onForkConversation={forkConversationFrom} onBillingContinue={handleBillingContinue} onBillingDismiss={handleBillingDismiss} onAuthSignIn={handleAuthSignIn} onAuthDismiss={handleAuthDismiss} onRunErrorDismiss={handleRunErrorDismiss} userFirstName={userName?.split(' ')[0] ?? authStatus?.user?.name?.split(' ')[0]} draft={composerDraft} isProcessing={isProcessing} zoom={mainViewZoom} />
+                                <MessageList messages={messages} conversationId={conversationId} onDeleteMessage={deleteMessage} onEditMessage={editMessage} onForkConversation={forkConversationFrom} onBillingContinue={handleBillingContinue} onBillingDismiss={handleBillingDismiss} onAuthSignIn={handleAuthSignIn} onAuthDismiss={handleAuthDismiss} onRunErrorDismiss={handleRunErrorDismiss} userFirstName={userName?.split(' ')[0] ?? authStatus?.user?.name?.split(' ')[0]} draft={composerDraft} isProcessing={isProcessing} activeRunId={activeRunId} zoom={mainViewZoom} />
                             </ErrorBoundary>
                             {viewer && (
                                 <ErrorBoundary>

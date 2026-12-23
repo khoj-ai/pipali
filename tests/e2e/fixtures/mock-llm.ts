@@ -1230,6 +1230,17 @@ export function outOfCreditsScenario(): MockScenario {
     };
 }
 
+/** Resuming a turn the platform refused, slow enough to see it running */
+export function continueScenario(): MockScenario {
+    return {
+        name: 'continue',
+        queryPattern: '^Continue$',
+        iterations: [],
+        finalResponse: 'Picked up where we left off.',
+        finalResponseDelayMs: 2000,
+    };
+}
+
 /**
  * A model declining to respond to a message, with the reason its provider gave
  */
@@ -1285,6 +1296,7 @@ export const defaultMockScenarios: MockScenario[] = [
     addMcpServerScenario(),
     outOfFreeCreditsScenario(),
     outOfCreditsScenario(),
+    continueScenario(),
     refusalScenario(),
     compactingRoutineScenario(),
     memoryRecallUserScenario(),

@@ -24,15 +24,14 @@ interface MessageItemProps {
     onAuthSignIn?: (messageId: string) => void;
     onAuthDismiss?: (messageId: string) => void;
     onRunErrorDismiss?: (messageId: string) => void;
-    isActiveRun?: boolean;
+    isStreaming?: boolean;
 }
 
 // The reducer keeps an unchanged message's identity, so a streaming update redraws the
 // one message it touched rather than the whole conversation.
-export const MessageItem = memo(function MessageItem({ message, onDelete, onEdit, onFork, onBillingContinue, onBillingDismiss, onAuthSignIn, onAuthDismiss, onRunErrorDismiss, isActiveRun = false }: MessageItemProps) {
+export const MessageItem = memo(function MessageItem({ message, onDelete, onEdit, onFork, onBillingContinue, onBillingDismiss, onAuthSignIn, onAuthDismiss, onRunErrorDismiss, isStreaming = false }: MessageItemProps) {
     const { t, i18n } = useTranslation();
     const isUser = message.role === 'user';
-    const isStreaming = message.isStreaming || isActiveRun;
     const [isRevealed, setIsRevealed] = useState(false);
     const messageRef = useRef<HTMLDivElement>(null);
     const [copied, setCopied] = useState(false);

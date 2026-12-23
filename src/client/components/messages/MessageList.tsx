@@ -23,6 +23,8 @@ interface MessageListProps {
     userFirstName?: string;
     draft: ComposerDraft;
     isProcessing?: boolean;
+    /** The conversation's one running run, whose reply is the only message shown as streaming */
+    activeRunId?: string;
     zoom?: number;
 }
 
@@ -40,16 +42,15 @@ export function MessageList({
     userFirstName,
     draft,
     isProcessing = false,
+    activeRunId,
     zoom = 1,
 }: MessageListProps) {
     const {
-        activeRunStableId,
-        hasActiveRun,
         mainContentRef,
         messageRefsMap,
         messagesRef,
         registerMessageRef,
-    } = useMessageListScroll({ messages, conversationId, isProcessing });
+    } = useMessageListScroll({ messages, conversationId, isProcessing, activeRunId });
 
     const handlers = {
         onDelete: useStableCallback(onDeleteMessage),
@@ -82,7 +83,7 @@ export function MessageList({
                                 <MessageItem
                                     message={msg}
                                     {...handlers}
-                                    isActiveRun={hasActiveRun && msg.role === 'assistant' && msg.stableId === activeRunStableId}
+                                    isStreaming={msg.stableId === activeRunId}
                                 />
                             </div>
                         ))}
