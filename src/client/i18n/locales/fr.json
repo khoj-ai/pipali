@@ -314,9 +314,11 @@
             "mcp_tool_call": "Confirmer l'appel d'outil",
             "read_sensitive_file": "Confirmer l'acc\u00e8s au fichier sensible",
             "grep_sensitive_path": "Confirmer la recherche dans un chemin sensible",
+            "send_email": "Confirmer l'e-mail",
             "fetch_internal_url": "Confirmer l'acc\u00e8s au r\u00e9seau interne",
             "change_sandbox_settings": "Confirmer le changement d'autorisation",
-            "change_mcp_server": "Confirmer le changement d'outil"
+            "change_mcp_server": "Confirmer le changement d'outil",
+            "change_email_recipients": "Confirmer la modification des adresses e-mail"
         },
         "options": {
             "yes": "Oui",
@@ -413,6 +415,24 @@
         "code": "Code",
         "allowThisBrowser": "Approuver ce navigateur",
         "wrongCode": "Ce code est incorrect ou a expir\u00e9. Demandes-en un nouveau et r\u00e9essaie."
+    },
+    "emailRecipients": {
+        "title": "E-mail",
+        "description": "Adresses auxquelles Pipali peut envoyer des e-mails. Une nouvelle adresse reçoit d'abord un e-mail pour donner son accord.",
+        "you": "Tu te connectes avec cette adresse",
+        "status": {
+            "pending": "En attente d'accord depuis cette boîte mail",
+            "allowed": "Te demande avant chaque e-mail",
+            "autoApproved": "Envoie sans te demander",
+            "stopped": "Arrêté. Seule cette boîte mail peut l'autoriser à nouveau."
+        },
+        "resent": "E-mail de demande d'accord renvoyé",
+        "autoApprove": "Envoyer sans demander",
+        "resend": "Renvoyer l'e-mail de demande d'accord",
+        "remove": "Retirer cette adresse",
+        "address": "Adresse e-mail",
+        "placeholder": "nom@example.com",
+        "add": "Ajouter"
     },
     "settings": {
         "title": "Param\u00e8tres",

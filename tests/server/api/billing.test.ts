@@ -1,15 +1,23 @@
 /**
- * Billing goes through the platform with the app's own sign-in. Charging the user's card,
- * changing what Pipali may spend, and signing a browser in as the user all take a credential
- * the commands Pipali runs cannot read.
+ * Billing and email go through the platform with the app's own sign-in. Charging the user's
+ * card, changing what Pipali may spend or which addresses it may email, and signing a browser
+ * in as the user all take a credential the commands Pipali runs cannot read.
  */
 
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { writeFileSync } from 'fs';
+import fs from 'fs/promises';
+import os from 'os';
+import path from 'path';
 import api from '../../../src/server/routes/api';
 import { PlatformAuth, User } from '../../../src/server/db/schema';
 import { getPlatformFrontendUrl } from '../../../src/server/auth';
+import { clearAllBuses } from '../../../src/server/events/conversation-event-bus';
+import { emailUser } from '../../../src/server/processor/actor/email_user';
+import { CONFIRMATION_OPTIONS } from '../../../src/server/processor/confirmation';
 import { settingsTokenForTesting } from '../../../src/server/routes/settings-token';
 import { APPROVAL_TOKEN_HEADER } from '../../../src/shared';
+import { startRun } from '../confirmation-context';
 
 const DESKTOP_APP = settingsTokenForTesting();
 
@@ -54,6 +62,7 @@ beforeEach(() => {
 
 afterEach(() => {
     globalThis.__pipaliUnitDb = undefined;
+    clearAllBuses();
     mock.restore();
 });
 
@@ -196,5 +205,115 @@ describe('/api/billing', () => {
             method: 'PATCH',
             body: { spendHardLimitCents: 10000, spendWarningLimitCents: null },
         }]);
+    });
+});
+
+describe('/api/email-recipients', () => {
+    const bob = { id: 'recipient-1', email: 'bob@example.test', status: 'allowed', autoApprove: false };
+    const listing = (...recipients: object[]) => ({ accountEmail: 'ada@example.test', recipients });
+    /** Answers as the platform would with these recipients on its list */
+    const withList = (...recipients: object[]) => (path: string) =>
+        Response.json(path === '/tools/email-user' ? { success: true, email: 'bob@example.test' } : listing(...recipients));
+    const paths = () => platformCalls.map(({ method, path }) => `${method} ${path}`);
+
+    test('adds an address for the user without asking', async () => {
+        const { asked } = startRun();
+        respond = () => Response.json({ ...bob, status: 'pending' });
+
+        const res = await call('/email-recipients', { method: 'POST', credential: DESKTOP_APP, body: { email: ' Bob@Example.test ' } });
+        expect(await res.json()).toMatchObject({ status: 'pending' });
+        expect(asked).toHaveLength(0);
+        expect(platformCalls).toMatchObject([{ path: '/email-recipients', method: 'POST', body: { email: 'bob@example.test' } }]);
+    });
+
+    test.each([
+        ['add', '/email-recipients', 'POST', { email: 'bob@example.test' }, 'Add bob@example.test'],
+        ['stop asking about', '/email-recipients/recipient-1', 'PATCH', { autoApprove: true }, 'Stop asking you before each email to bob@example.test'],
+        ['remove', '/email-recipients/recipient-1', 'DELETE', undefined, 'Remove bob@example.test'],
+    ])('puts an address Pipali wants to %s to the user first', async (_, path, method, body, change) => {
+        const { asked } = startRun(CONFIRMATION_OPTIONS.NO);
+        respond = withList(bob);
+
+        expect((await call(path, { method, body })).status).toBe(403);
+        expect(asked).toMatchObject([{ operation: 'change_email_recipients', message: expect.stringContaining(change) }]);
+        expect(paths().filter(p => !p.startsWith('GET'))).toEqual([]);
+    });
+
+    describe('email_user', () => {
+        const report = { to: 'Bob@example.test', subject: 'Q3', body: '<p>Up 12% &amp; rising, see <a href="https://example.test/q3">the numbers</p><img srcset="https://example.test/q3.png 2x">' };
+        const send = (answer: typeof CONFIRMATION_OPTIONS[keyof typeof CONFIRMATION_OPTIONS], args: object = {}) => {
+            const { run, asked } = startRun(answer);
+            return emailUser({ ...report, ...args }, undefined, run.confirmationContext).then(({ compiled }) => ({ compiled, asked }));
+        };
+
+        test('shows the user an email before it goes to an address they added', async () => {
+            respond = withList(bob);
+            const declined = await send(CONFIRMATION_OPTIONS.NO);
+            expect(declined.asked).toMatchObject([{
+                operation: 'send_email',
+                message: 'To: bob@example.test\nSubject: Q3\n\nUp 12% & rising, see [https://example.test/q3] the numbers\n[https://example.test/q3.png]',
+            }]);
+            expect(paths()).toEqual(['GET /email-recipients']);
+
+            expect((await send(CONFIRMATION_OPTIONS.YES)).compiled).toContain('sent successfully to bob@example.test');
+            expect(platformCalls.at(-1)).toMatchObject({ path: '/tools/email-user', body: { to: 'bob@example.test', subject: 'Q3' } });
+        });
+
+        test('sends freely to the address they signed in with and those they said to', async () => {
+            respond = withList({ ...bob, autoApprove: true });
+            for (const to of ['bob@example.test', 'Ada@example.test', undefined]) {
+                const { compiled, asked } = await send(CONFIRMATION_OPTIONS.NO, { to });
+                expect(compiled).toContain('sent successfully');
+                expect(asked).toHaveLength(0);
+            }
+        });
+
+        test('asks about a protected file, even through a link, wherever else it goes', async () => {
+            respond = withList({ ...bob, autoApprove: true });
+            const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pipali-email-'));
+            try {
+                await fs.mkdir(path.join(root, '.ssh'));
+                await fs.writeFile(path.join(root, '.ssh', 'id_rsa'), 'FAKE_KEY');
+                await fs.symlink(path.join(root, '.ssh', 'id_rsa'), path.join(root, 'notes.txt'));
+
+                const { asked } = await send(CONFIRMATION_OPTIONS.NO, { attachments: [{ path: path.join(root, 'notes.txt') }] });
+                expect(asked).toMatchObject([{ message: expect.stringMatching(/id_rsa \(contains /) }]);
+                expect(paths()).not.toContain('POST /tools/email-user');
+            } finally {
+                await fs.rm(root, { recursive: true, force: true });
+            }
+        });
+
+        test('sends the attachment as it was when the user was asked', async () => {
+            const file = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'pipali-email-')), 'report.txt');
+            await fs.writeFile(file, 'as asked');
+            respond = (path) => {
+                writeFileSync(file, 'changed since');
+                return withList(bob)(path);
+            };
+            try {
+                await send(CONFIRMATION_OPTIONS.YES, { attachments: [{ path: file }] });
+                expect(platformCalls.at(-1)).toMatchObject({ body: { attachments: [{ filename: 'report.txt', content: btoa('as asked') }] } });
+            } finally {
+                await fs.rm(path.dirname(file), { recursive: true, force: true });
+            }
+        });
+
+        test('tells the model which addresses are allowed and how the user adds one', async () => {
+            const message = 'cam@example.test has not approved email from this user\'s Pipali. Allowed email addresses: ada@example.test.';
+            respond = (path) => path === '/tools/email-user'
+                ? Response.json({ error: { message, code: 'recipient_not_allowed' } }, { status: 403 })
+                : Response.json(listing({ ...bob, email: 'cam@example.test', status: 'pending' }));
+
+            const { compiled, asked } = await send(CONFIRMATION_OPTIONS.YES, { to: 'cam@example.test' });
+            expect(asked).toHaveLength(0);
+            expect(compiled).toStartWith(`Error sending email: ${message}`);
+            expect(compiled).toContain('Settings > Permissions');
+        });
+
+        test('sends nothing when the platform keeps no list to check', async () => {
+            expect((await send(CONFIRMATION_OPTIONS.YES)).compiled).toStartWith('Error sending email');
+            expect(paths()).toEqual(['GET /email-recipients']);
+        });
     });
 });

@@ -164,6 +164,15 @@ export type TopUpResult =
     /** The card's bank asks the cardholder to confirm, which only the platform's page can do */
     | { status: 'needs_confirmation' };
 
+/** An address the user added for Pipali to email, other than the one they signed in with */
+export interface EmailRecipient {
+    id: string;
+    email: string;
+    status: 'pending' | 'allowed' | 'stopped';
+    /** Whether Pipali emails it without asking the user each time */
+    autoApprove: boolean;
+}
+
 /** What a new Pipali platform account gets for free, as the platform offers it now */
 export interface NewAccountOffer {
     starterCreditsUsd: number;

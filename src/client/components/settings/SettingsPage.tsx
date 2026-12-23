@@ -10,6 +10,7 @@ import { PathListEditor } from './PathListEditor';
 import { MemorySettingsSection } from './MemorySettingsSection';
 import { NotificationsSection } from './NotificationsSection';
 import { ApprovalsSection } from './ApprovalsSection';
+import { EmailRecipientsSection } from './EmailRecipientsSection';
 import { BillingSection } from './BillingSection';
 import { useVoiceSettings } from '../../hooks/useVoiceSettings';
 import type { VoiceGender } from '../../utils/voice/voice-config';
@@ -64,10 +65,12 @@ interface SettingsPageProps {
     onUserContextSaved?: () => void;
     /** Org admins signed in to the Pipali platform manage its billing here */
     showBilling?: boolean;
+    /** The signed-in user's address, when Pipali can send email */
+    accountEmail?: string;
     initialTab?: SettingsTab;
 }
 
-export function SettingsPage({ onUserContextSaved, showBilling = false, initialTab }: SettingsPageProps) {
+export function SettingsPage({ onUserContextSaved, showBilling = false, accountEmail, initialTab }: SettingsPageProps) {
     const { t, i18n } = useTranslation();
     const [chosenTab, setActiveTab] = useState<SettingsTab>(initialTab ?? 'permissions');
     // Billing shows once the sign-in says this user manages it, which can come after a link to it
@@ -421,6 +424,8 @@ export function SettingsPage({ onUserContextSaved, showBilling = false, initialT
                         <MemorySettingsSection />
 
                         <NotificationsSection />
+
+                        {accountEmail && <EmailRecipientsSection accountEmail={accountEmail} />}
 
                         <ApprovalsSection />
 

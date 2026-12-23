@@ -31,6 +31,7 @@ export class PlatformAuthError extends Error {
 export class PlatformApiError extends Error {
     /** The platform's own description of the error, written for the user */
     public readonly detail: string;
+    public readonly code?: string;
 
     constructor(public readonly status: number, body: string) {
         super(`Platform API error: ${status} - ${body}`);
@@ -39,6 +40,7 @@ export class PlatformApiError extends Error {
         try {
             const error = JSON.parse(body).error;
             detail = typeof error === 'string' ? error : error?.message ?? body;
+            this.code = error?.code;
         } catch { /* not JSON */ }
         this.detail = detail;
     }

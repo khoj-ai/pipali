@@ -5,21 +5,12 @@
  * server runs without a platform account, so each test says who the platform signed in.
  */
 
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { ChatPage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
+import { signedInAs } from '../helpers/signed-in';
 import { runInDesktopApp } from '../helpers/desktop-app';
 import type { BillingSummary, TopUpResult } from '../../../src/shared';
-
-async function signedInAs(page: Page, role: 'admin' | 'member') {
-    await page.route('**/api/auth/status', (route) => route.fulfill({
-        json: {
-            anonMode: false,
-            authenticated: true,
-            user: { id: 'user-1', email: 'ada@example.test', name: 'Ada', isOrgAdmin: role === 'admin' },
-        },
-    }));
-}
 
 test.describe('Billing', () => {
     test('running out of starter credits offers an admin free credits for adding a card', async ({ page, context }) => {

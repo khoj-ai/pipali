@@ -314,9 +314,11 @@
             "mcp_tool_call": "确认调用工具",
             "read_sensitive_file": "确认访问敏感文件",
             "grep_sensitive_path": "确认搜索敏感路径",
+            "send_email": "确认发送邮件",
             "fetch_internal_url": "确认访问内部网络",
             "change_sandbox_settings": "确认权限更改",
-            "change_mcp_server": "确认工具更改"
+            "change_mcp_server": "确认工具更改",
+            "change_email_recipients": "确认更改电子邮件地址"
         },
         "options": {
             "yes": "是",
@@ -413,6 +415,24 @@
         "code": "验证码",
         "allowThisBrowser": "批准此浏览器",
         "wrongCode": "验证码错误或已过期。请获取新的验证码后重试。"
+    },
+    "emailRecipients": {
+        "title": "电子邮件",
+        "description": "Pipali 可以向这些地址发送邮件。新地址会先收到一封确认邮件。",
+        "you": "你用此地址登录",
+        "status": {
+            "pending": "等待该邮箱确认",
+            "allowed": "每次发送前询问你",
+            "autoApproved": "直接发送，不询问你",
+            "stopped": "已停止，只能由对方重新允许。"
+        },
+        "resent": "已重新发送确认邮件",
+        "autoApprove": "发送时不询问",
+        "resend": "重新发送确认邮件",
+        "remove": "移除此地址",
+        "address": "电子邮件地址",
+        "placeholder": "name@example.com",
+        "add": "添加"
     },
     "settings": {
         "title": "设置",

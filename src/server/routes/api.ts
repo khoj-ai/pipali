@@ -15,6 +15,7 @@ import automations from './automations';
 import mcp from './mcp';
 import auth from './auth';
 import billing from './billing';
+import emailRecipients from './email-recipients';
 import push from './push';
 import approvers from './approvers';
 import files from './files';
@@ -1101,6 +1102,9 @@ api.route('/auth', auth);
 
 // Mount the billing router
 api.route('/billing', billing);
+
+// Mount the email recipients router
+api.route('/email-recipients', emailRecipients);
 
 // Mount the Web Push router
 api.route('/push', push);

@@ -79,6 +79,7 @@ function intentPhrase(req: ConfirmationRequest): string | null {
             return ctx?.toolName ? `use the ${humanizeToolName(ctx.toolName)} tool` : 'call an external tool';
         case 'read_sensitive_file': return file ? `read a sensitive file, ${file}` : 'read a sensitive file';
         case 'grep_sensitive_path': return file ? `search a sensitive location, ${file}` : 'search a sensitive location';
+        case 'send_email': return `email ${ctx?.toolArgs?.to} ${ctx?.operationType?.startsWith('protected') ? 'a protected file, ' : ''}with the subject ${ctx?.toolArgs?.subject}`;
         case 'fetch_internal_url': return 'fetch an internal network address';
         default: return null;
     }

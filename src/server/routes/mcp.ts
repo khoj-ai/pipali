@@ -21,9 +21,9 @@ import {
 } from '../processor/mcp/oauth-provider';
 import { describeMcpServerChanges, type McpServerSettings } from '../processor/mcp/server-change';
 import { createMcpServerChangeConfirmation } from '../processor/confirmation';
-import { askUserAboutOwnChange, UNAPPLIED_CHANGE_STATUS } from '../events/own-change';
+import { UNAPPLIED_CHANGE_STATUS } from '../events/own-change';
+import { askBeforeChange } from './own-change';
 import { requestMayApprove } from '../security/approvers';
-import { getServer } from '../server-instance';
 import { renderStatusPage } from './status-page';
 import { createChildLogger } from '../logger';
 
@@ -155,17 +155,12 @@ async function unapprovedChange(
 ): Promise<Response | undefined> {
     if (changes.length === 0 || await requestMayApprove(c.req.raw)) return undefined;
 
-    // Bun drops a request after 10 idle seconds, and this one waits on the user to answer
-    getServer()?.timeout(c.req.raw, 0);
-    const decision = await askUserAboutOwnChange(
+    const refusal = await askBeforeChange(
+        c,
         createMcpServerChangeConfirmation(changes),
         { changing: 'Changing tools', unchanged: 'The tools are unchanged.' },
-        { signal: c.req.raw.signal },
     );
-    if (decision.verdict !== 'approved') {
-        log.info(`MCP servers unchanged: ${decision.verdict}`);
-        return c.json({ error: decision.error }, UNAPPLIED_CHANGE_STATUS[decision.verdict]);
-    }
+    if (refusal) return refusal;
     if (stillCurrent && !await stillCurrent()) {
         return c.json(
             { error: 'The MCP server changed while the user was deciding. The tools are unchanged.' },

@@ -680,6 +680,11 @@
     transition: border-color var(--transition), box-shadow var(--transition);
 }
 
+.email-recipient-input {
+    min-width: 0;
+    font-family: inherit;
+}
+
 .path-input:focus {
     outline: none;
     border-color: var(--color-accent);
@@ -808,6 +813,7 @@
     font-size: 11px;
 }
 
+.settings-device-action,
 .settings-device-remove {
     display: flex;
     flex-shrink: 0;
@@ -823,7 +829,18 @@
     transition: var(--transition);
 }
 
-.settings-device-remove:hover {
+.settings-device-action:hover:not(:disabled) {
+    background: var(--color-accent-subtle);
+    color: var(--color-accent);
+}
+
+.settings-device-action:disabled,
+.settings-device-remove:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.settings-device-remove:hover:not(:disabled) {
     background: var(--color-error-bg);
     color: var(--color-error-text);
 }

@@ -41,5 +41,12 @@ Example body for `POST /api/automations`:
 - `PUT /api/user/sandbox`: a list you send replaces the stored one. The built-in defaults stay either way
 - The user sees the change and approves it before it applies. The same change from the Settings > Permissions page is theirs to make and applies without asking
 
+## Email recipients
+- `accountEmail`, the address the user signed in with, needs no approval
+- `POST /api/email-recipients` with `{"email": "name@example.com"}`: the address is sent an email to approve. `email_user` can send to it once its `status` is `allowed`. Posting a `pending` address again resends that email. The user can add up to 10
+- A `stopped` address turned emails off. Only its owner can turn them back on, from the link in any email they got
+- `PATCH /api/email-recipients/{id}` with `{"autoApprove": true}`: `email_user` sends to it without asking the user each time. Off for a new address
+- `DELETE /api/email-recipients/{id}`: removes it
+
 ## Changes the user approves
-For MCP server and sandbox changes, a change the user declines answers 403, one they leave unanswered 408, and 409 means there was no live task to ask them from, or the setting changed while they decided. Nothing changes in each case.
+For MCP server, sandbox and email recipient changes, a change the user declines answers 403, one they leave unanswered 408, and 409 means there was no live task to ask them from, or the setting changed while they decided. Nothing changes in each case.
