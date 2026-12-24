@@ -83,9 +83,8 @@ export async function readSkillDirectory(skillDir: string): Promise<SkillFiles> 
 /**
  * Hashes of every version of each builtin skill we have shipped, oldest first.
  *
- * Seeded from the history of `src/server/skills/builtin/`, so installs made from any
- * past release are recognized as ours. Regenerate or extend with
- * `bun scripts/builtin-skill-hashes.ts`.
+ * They recognize an install made from any past release as ours. After editing a builtin
+ * skill, `bun scripts/builtin-skill-hashes.ts` adds its new version.
  */
 export const SHIPPED_SKILL_HASHES: Record<string, string[]> = {
     'document-creator': [
