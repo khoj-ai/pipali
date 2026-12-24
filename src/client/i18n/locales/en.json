@@ -389,12 +389,13 @@
         "taskFinished": "Your task has finished",
         "push": {
             "title": "Phone notifications",
-            "description": "Be told when Pipali finishes or needs your approval, even with the app closed.",
+            "description": "Get notified on your phone and other devices when Pipali finishes or needs your approval, even with the app closed.",
             "unsupported": "This browser can't receive notifications. On iPhone, open Pipali in Safari and add it to your Home Screen first. A secure (https) connection is required.",
             "denied": "Notifications are blocked for this site. Allow them in your browser settings, then try again.",
             "failed": "Could not turn on notifications.",
             "devices": "Devices getting notified",
             "noDevices": "No devices yet. Turn this on wherever you want to be reached.",
+            "useOtherDevices": "You can use Pipali from your phone and other devices too. Open it in that device's browser over a secure (https) connection, then turn on phone notifications in its Settings.",
             "never": "Not notified yet",
             "lastNotified": "Last notified {{when}}",
             "remove": "Stop notifying this device"

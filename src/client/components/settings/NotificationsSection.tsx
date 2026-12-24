@@ -10,7 +10,12 @@ import {
     type PushDevice,
     type PushState,
 } from '../../utils/push';
+import { isTauri } from '../../utils/tauri';
 
+/**
+ * Turns push notifications on for this browser, and lists the devices that get them.
+ * The desktop app notifies natively, so there it lists the devices, or says how to add one.
+ */
 export function NotificationsSection() {
     const { t, i18n } = useTranslation();
     const [state, setState] = useState<PushState | null>(null);
@@ -55,7 +60,8 @@ export function NotificationsSection() {
 
     const formatWhen = (iso: string) => new Date(iso).toLocaleString(i18n.language);
 
-    const blocked = state === 'unsupported' || state === 'denied';
+    const canSubscribe = !isTauri();
+    const blocked = canSubscribe && (state === 'unsupported' || state === 'denied');
 
     return (
         <div className="settings-section">
@@ -69,19 +75,21 @@ export function NotificationsSection() {
                         {t('notifications.push.description')}
                     </p>
                 </div>
-                <div className="settings-section-control">
-                    {busy && <Loader2 size={14} className="settings-spinner" />}
-                    <label className="toggle-switch">
-                        <input
-                            id="push-enabled"
-                            type="checkbox"
-                            checked={state === 'on'}
-                            disabled={busy || state === null || blocked}
-                            onChange={(e) => void toggle(e.target.checked)}
-                        />
-                        <span className="toggle-slider"></span>
-                    </label>
-                </div>
+                {canSubscribe && (
+                    <div className="settings-section-control">
+                        {busy && <Loader2 size={14} className="settings-spinner" />}
+                        <label className="toggle-switch">
+                            <input
+                                id="push-enabled"
+                                type="checkbox"
+                                checked={state === 'on'}
+                                disabled={busy || state === null || blocked}
+                                onChange={(e) => void toggle(e.target.checked)}
+                            />
+                            <span className="toggle-slider"></span>
+                        </label>
+                    </div>
+                )}
             </div>
 
             <div className="settings-section-body">
@@ -132,8 +140,10 @@ export function NotificationsSection() {
                         </ul>
                     </div>
                 ) : (
-                    state !== null && state !== 'unsupported' &&
-                        <p className="settings-empty">{t('notifications.push.noDevices')}</p>
+                    state !== null && !(canSubscribe && state === 'unsupported') &&
+                        <p className="settings-empty">
+                            {t(canSubscribe ? 'notifications.push.noDevices' : 'notifications.push.useOtherDevices')}
+                        </p>
                 )}
             </div>
         </div>
