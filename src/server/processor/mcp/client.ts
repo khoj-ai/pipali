@@ -313,8 +313,10 @@ export class McpClient {
         return this.config.confirmationMode;
     }
 
-    get enabledTools(): string[] | null {
-        return this.config.enabledTools ?? null;
+    /** Whether the user left this tool on, by its original name. No list, or an empty one, enables every tool */
+    isToolEnabled(toolName: string): boolean {
+        const { enabledTools } = this.config;
+        return !enabledTools?.length || enabledTools.includes(toolName);
     }
 
     /**

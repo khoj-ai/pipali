@@ -78,7 +78,7 @@ describe('MCP Manager', () => {
 
     describe('Chrome script tools', () => {
         const fixture = fileURLToPath(new URL('../../fixtures/mcp-echo-server.ts', import.meta.url));
-        const serverConfig = (name: string) => ({
+        const serverConfig = (name: string, settings: { confirmationMode: 'unsafe_only' | 'never'; enabledTools: string[] }) => ({
             id: 1,
             name,
             description: null,
@@ -91,16 +91,15 @@ describe('MCP Manager', () => {
             oauthClientSecret: null,
             oauthScopes: null,
             env: null,
-            confirmationMode: 'never' as const,
             enabled: true,
             lastConnectedAt: null,
             lastError: null,
-            enabledTools: null,
             createdAt: new Date(),
             updatedAt: new Date(),
+            ...settings,
         });
-        const connect = async (name: string) => {
-            globalThis.__pipaliUnitDb = { select: () => [serverConfig(name)], update: () => {} };
+        const connect = async (name: string, settings: Parameters<typeof serverConfig>[1]) => {
+            globalThis.__pipaliUnitDb = { select: () => [serverConfig(name, settings)], update: () => {} };
             await reconnectMcpServer(name);
         };
         // The fixture echoes the arguments it receives
@@ -111,8 +110,8 @@ describe('MCP Manager', () => {
 
         beforeAll(async () => {
             scriptDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pipali-script-tools-'));
-            await connect('chrome-browser');
-            await connect('other-browser');
+            await connect('chrome-browser', { confirmationMode: 'unsafe_only', enabledTools: [] });
+            await connect('other-browser', { confirmationMode: 'never', enabledTools: ['evaluate_script'] });
         });
 
         afterAll(async () => {
@@ -174,6 +173,10 @@ describe('MCP Manager', () => {
             const args = { justification: 'its own meaning', function: '() => 1' };
 
             expect(await sentToServer('other-browser__evaluate_script', args)).toEqual(args);
+        });
+
+        test('a tool the user switched off is blocked when called by name', async () => {
+            await expect(executeMcpTool('other-browser__navigate_page', { operation_type: 'safe' })).rejects.toThrow('not enabled');
         });
     });
 

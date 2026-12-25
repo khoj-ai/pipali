@@ -458,19 +458,9 @@ export async function getMcpToolDefinitions(): Promise<ToolDefinition[]> {
 
         try {
             const tools = await client.getTools();
-            const enabledToolsList = client.enabledTools;
-
-            for (const tool of tools) {
-                // If enabledTools is set, only include tools in that list
-                if (enabledToolsList && enabledToolsList.length > 0) {
-                    if (!enabledToolsList.includes(tool.originalName)) {
-                        continue;
-                    }
-                }
-
-                toolDefinitions.push(createMcpToolDefinition(tool));
-            }
-
+            toolDefinitions.push(...tools
+                .filter(tool => client.isToolEnabled(tool.originalName))
+                .map(createMcpToolDefinition));
         } catch (error) {
             log.error({ err: error, server: client.serverName }, 'Failed to get tools from MCP server');
         }
@@ -608,6 +598,11 @@ export async function executeMcpTool(
 
     if (client.status !== 'connected') {
         throw new Error(`MCP server not connected: ${serverName}`);
+    }
+
+    // The model can still name a tool it is not offered, such as one it used earlier in the chat
+    if (!client.isToolEnabled(toolName)) {
+        throw new Error(`MCP tool not enabled: ${namespacedName}. The user chooses which tools are enabled on the Tools page.`);
     }
 
     // Extract operation_type from args (agent must provide this)
