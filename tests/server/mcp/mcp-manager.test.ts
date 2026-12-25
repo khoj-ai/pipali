@@ -360,6 +360,19 @@ describe('MCP Manager', () => {
             expect(attempts).toHaveLength(2);
         });
 
+        test('brings back a server whose process exited after it connected', async () => {
+            const fixture = fileURLToPath(new URL('../../fixtures/mcp-stderr-server.ts', import.meta.url));
+            const crashing = { ...unreachable, path: `"${process.execPath}" "${fixture}"`, confirmationMode: 'never' };
+            globalThis.__pipaliUnitDb = { select: () => [crashing], update: () => {} };
+            await reconnectMcpServer('posthog');
+
+            await executeMcpTool('posthog__crash', {});
+            expect(await getMcpToolDefinitions()).toEqual([]);
+
+            expect(await reconnectFailedMcpServers()).toEqual(['posthog']);
+            expect(await getMcpToolDefinitions()).toHaveLength(1);
+        });
+
         test('waits out the backoff instead of hammering a server that is down', async () => {
             const t0 = 1_000_000;
             await reconnectFailedMcpServers(t0);

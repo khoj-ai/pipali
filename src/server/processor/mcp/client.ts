@@ -332,10 +332,15 @@ export class McpClient {
 
         try {
             // Create the client
-            this.client = new Client(
+            const client = new Client(
                 { name: 'pipali', version: '1.0.0' },
                 { capabilities: {} }
             );
+            this.client = client;
+            // A server that exits on its own is disconnected, so the reconnect sweep brings it back
+            client.onclose = () => {
+                if (this.client === client && this._status === 'connected') this._status = 'disconnected';
+            };
 
             // Determine transport type and connect
             if (isHttpTransport(this.config.path)) {
