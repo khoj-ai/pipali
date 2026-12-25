@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'bun:test';
-import { matchPlatformModels } from '../../src/server/auth';
+import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { version } from '../../package.json';
+import { matchPlatformModels, syncPlatformModels } from '../../src/server/auth';
 
 const row = (id: number, name: string, platformKey: string | null) => ({ id, name, platformKey });
 
@@ -30,5 +31,22 @@ describe('matchPlatformModels', () => {
         ]);
 
         expect(matches).toEqual([undefined, upgraded]);
+    });
+});
+
+describe('syncPlatformModels', () => {
+    afterEach(() => {
+        globalThis.__pipaliUnitDb = undefined;
+        mock.restore();
+    });
+
+    test('tells the platform the app version, which decides the models it lists', async () => {
+        const rows = [{ id: 1, accessToken: 'token' }];
+        globalThis.__pipaliUnitDb = { select: () => Object.assign(Promise.resolve(rows), { limit: async () => rows, orderBy: () => ({ limit: async () => rows }) }) };
+        const request = spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 503 }));
+
+        await syncPlatformModels();
+
+        expect(new Headers(request.mock.calls[0]![1]!.headers).get('User-Agent')).toStartWith(`Pipali/${version} `);
     });
 });

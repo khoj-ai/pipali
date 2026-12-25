@@ -11,6 +11,7 @@ import { PlatformAuth, User, AiModelApi, ChatModel, UserChatModel, Conversation,
 import { and, eq, desc } from 'drizzle-orm';
 import { PLATFORM_AUTO_MODEL, PLATFORM_TIER_MODELS, type PlatformModelTier } from '../../shared';
 import type { AuthTokens, PlatformUserInfo, PlatformAuthCapabilities } from './types';
+import { getClientHeaders } from '../http/client-info';
 import { createChildLogger } from '../logger';
 
 const log = createChildLogger({ component: 'auth' });
@@ -440,6 +441,7 @@ export async function syncPlatformModels(): Promise<void> {
 
         const response = await fetch(modelsUrl, {
             headers: {
+                ...getClientHeaders(), // The platform lists models by app version
                 Authorization: `Bearer ${tokens.accessToken}`,
             },
         });
