@@ -151,7 +151,23 @@ describe('MCP Manager', () => {
             });
 
             expect(Object.keys(sent)).toEqual(['function']);
-            expect(sent.function).toContain('return document.title;');
+            expect(sent.function).toBe('() => {\nreturn document.title;\n}');
+        });
+
+        // Wrapped again, a function is only defined in the page and the script returns nothing
+        test.each([
+            { script: '// Reads the title\n/* of the page */\n() => document.title', wrapped: false },
+            { script: '// Windows line ending\r\n() => document.title', wrapped: false },
+            { script: 'async (el, other) => el.innerText', wrapped: false },
+            { script: 'el => el.innerText', wrapped: false },
+            { script: '(() => document.title)()', wrapped: true },
+        ])('a script file is wrapped only when it is not a function itself: $script', async ({ script, wrapped }) => {
+            const file = path.join(scriptDir, 'read_safe.js');
+            await fs.writeFile(file, script);
+
+            const sent = await sentToServer('chrome-browser__evaluate_script_file', { file_path: file, operation_type: 'safe' });
+
+            expect(sent.function).toBe(wrapped ? `() => {\n${script}\n}` : script);
         });
 
         test('another server keeps a justification argument of its own', async () => {

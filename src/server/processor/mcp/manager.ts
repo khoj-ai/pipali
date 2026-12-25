@@ -723,6 +723,9 @@ export async function closeMcpClients(): Promise<void> {
     retrySchedule.clear();
 }
 
+/** A script that is one function, with or without arguments, after any leading comments */
+const SCRIPT_FUNCTION = /^(?:\s|\/\/[^\n]*\n|\/\*(?:[^*]|\*(?!\/))*\*\/)*(?:async\s*)?(?:function\b|\([^()]*\)\s*=>|[\w$]+\s*=>)/;
+
 /**
  * Translate evaluate_script_file args into evaluate_script args.
  * Reads the JS file from disk and returns the real tool name + args
@@ -744,8 +747,7 @@ async function translateScriptFileArgs(
 
     // chrome-devtools-mcp expects a function declaration string.
     // Wrap bare scripts that aren't already a function expression.
-    const isWrapped = /^\s*(\(\s*\)|async\s*\(\s*\)|function[\s(])/.test(scriptContent);
-    const functionString = isWrapped ? scriptContent : `() => {\n${scriptContent}\n}`;
+    const functionString = SCRIPT_FUNCTION.test(scriptContent) ? scriptContent : `() => {\n${scriptContent}\n}`;
 
     log.debug(`evaluate_script_file: running ${resolvedPath} (${scriptContent.length} bytes)`);
 
