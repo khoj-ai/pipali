@@ -659,7 +659,7 @@ function buildSyntheticTools(serverName: string, tools: McpToolInfo[]): McpToolI
                 properties: {
                     file_path: {
                         type: 'string',
-                        description: 'Absolute path to the .js file to evaluate (e.g. ~/.pipali/home/code/browser/draft-email_safe.js). Supports ~ expansion. Files ending in _safe.js or _unsafe.js encode their operation_type in the filename — set operation_type to match the suffix.',
+                        description: 'Absolute path to the .js file to evaluate (e.g. ~/.pipali/home/code/browser/read-inbox.js). Supports ~ expansion.',
                     },
                     ...passedThrough,
                 },

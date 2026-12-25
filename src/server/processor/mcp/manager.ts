@@ -608,11 +608,10 @@ export async function executeMcpTool(
     // Extract operation_type from args (agent must provide this)
     let operationType = args.operation_type as 'safe' | 'unsafe' | undefined;
 
-    // For evaluate_script_file, the _safe.js / _unsafe.js suffix is authoritative
-    if (toolName === 'evaluate_script_file' && serverName === 'chrome-browser') {
-        const filePath = args.file_path as string | undefined;
-        const suffixType = filePath?.match(/_(?<type>safe|unsafe)\.js$/)?.groups?.type as 'safe' | 'unsafe' | undefined;
-        if (suffixType) operationType = suffixType;
+    // A script file named _unsafe.js is unsafe whatever its label says. A _safe.js name
+    // never vouches for a call, so one labelled unsafe, or not labelled, stays unsafe.
+    if (namespacedName === 'chrome-browser__evaluate_script_file' && /_unsafe\.js$/i.test(args.file_path as string)) {
+        operationType = 'unsafe';
     }
 
     // Check if confirmation is required based on server's confirmation mode and operation type

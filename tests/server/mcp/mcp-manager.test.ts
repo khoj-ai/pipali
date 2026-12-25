@@ -169,6 +169,22 @@ describe('MCP Manager', () => {
             expect(sent.function).toBe(wrapped ? `() => {\n${script}\n}` : script);
         });
 
+        test.each([
+            { name: 'read_safe.js', label: 'safe', asks: false },
+            { name: 'read_safe.js', label: 'unsafe', asks: true },
+            { name: 'read_safe.js', label: undefined, asks: true },
+            { name: 'send_unsafe.js', label: 'safe', asks: true },
+        ])('running $name labelled $label, asks the user: $asks', async ({ name, label, asks }) => {
+            const file = path.join(scriptDir, name);
+            await fs.writeFile(file, '() => document.title');
+
+            // With no way to ask, a call that has to ask is refused
+            const result = await executeMcpTool('chrome-browser__evaluate_script_file', { file_path: file, operation_type: label });
+
+            if (asks) expect(result).toContain('no way to ask');
+            else expect(JSON.parse(result as string)).toEqual({ function: '() => document.title' });
+        });
+
         test('another server keeps a justification argument of its own', async () => {
             const args = { justification: 'its own meaning', function: '() => 1' };
 
