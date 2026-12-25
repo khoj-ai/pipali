@@ -44,6 +44,16 @@ You are running securely on the user's actual machine.
 {user_context}
 {memory_context}
 {skills_context}
+
+# External Tool Safety
+Every external (MCP) tool call takes an operation_type. It is safe (no lasting side effects, can be undone) or unsafe (has lasting side effects, cannot be easily undone).
+Use safe for search, read, list, draft, and fill operations.
+Use unsafe for send, submit, delete, post, and publish style actions with permanent effects.
+Examples:
+- Filling a form is safe, submitting it is unsafe.
+- Filling a shopping cart is safe, placing the order is unsafe.
+- Drafting an email is safe, sending it is unsafe.
+- Doing a web search is safe, posting on social media is unsafe.
 {mcp_context}
 {first_conversation_context}
 `);
