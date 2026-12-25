@@ -2,17 +2,24 @@
  * Tool Search Actor
  *
  * Lets the agent discover MCP tools on demand instead of loading every tool
- * schema into context upfront. Once more than MCP_TOOL_DEFER_THRESHOLD tools are
- * connected, only a compact name index is advertised (in the system prompt, see
- * buildMcpInventoryForPrompt); the agent searches by regex to load full tool
- * definitions into its tool list.
+ * schema into context upfront. When a conversation starts with more than
+ * MCP_TOOL_DEFER_THRESHOLD tools, only a compact name index is advertised (in the
+ * system prompt, see buildMcpInventoryForPrompt); the agent searches by regex to
+ * load full tool definitions into its tool list.
  *
- * Mirrors the client-executed tool search pattern in the OpenAI Responses API
- * and Anthropic Messages API * (`tool_search(_tool_*)` + `defer_loading`).
+ * What a conversation sends ahead of its messages is fixed by its McpCatalog and
+ * its own history, never by what is connected at the moment: changing any of it
+ * makes the provider read the whole conversation again uncached. Servers that
+ * connect, drop or are toggled are announced as system steps instead.
+ * The app runs the search itself for every model, so a conversation can change
+ * model at any point.
  */
 
 import type { ToolDefinition } from '../conversation/conversation';
 import { parseNamespacedToolName } from '../mcp';
+import { systemPromptStep } from '../clock';
+import { findMostRecentCompactionIndex } from '../conversation/utils';
+import type { ATIFStep } from '../conversation/atif/atif.types';
 
 /**
  * Defer MCP tool schemas behind search when more than this many are connected.
@@ -22,16 +29,18 @@ import { parseNamespacedToolName } from '../mcp';
 export const MCP_TOOL_DEFER_THRESHOLD = 15;
 
 /**
- * Whether tool schemas leave the model's context for this tool list. The single
- * source of truth for the threshold: the prompt inventory, the app-side search
- * tool and the provider-side one must engage together, or the prompt describes
- * hidden schemas and a search tool that were never advertised.
+ * Whether a conversation starting with these tools leaves their schemas out of
+ * context. The prompt inventory and the catalog both go by this, so that every
+ * tool is either named in the prompt or sent in full.
  */
 export function shouldDeferMcpTools(mcpTools: ToolDefinition[]): boolean {
     return mcpTools.length > MCP_TOOL_DEFER_THRESHOLD;
 }
 
 export const SEARCH_TOOLS_TOOL_NAME = 'search_tools';
+
+/** A tool in search results. Loading reads the names back from here, so a conversation's history says what it loaded */
+const LISTED_TOOL = /^- ([^\s:]+):/gm;
 
 /** Fits every tool chrome-browser enables by default, so one search loads the whole server */
 const MAX_SEARCH_RESULTS = 20;
@@ -68,7 +77,7 @@ function buildToolIndex(mcpTools: Array<{ name: string }>): string {
         .join('\n');
 }
 
-/** Recovers the tool index a persisted system prompt or inventory step carried */
+/** Recovers the tool index a persisted system prompt carried */
 const CONNECTED_TOOLS_BLOCK = /<connected_tools>\n([\s\S]*?)\n<\/connected_tools>/;
 
 /** Carried on an inventory step so the tool set it announced can be read back */
@@ -76,56 +85,39 @@ const MCP_TOOLS_KEY = 'mcp_tools';
 
 export const MCP_INVENTORY_KIND = 'mcp_inventory';
 
-/**
- * One writer for both emitters, as the <connected_tools> tags are a contract with
- * mcpInventoryState rather than formatting. A persisted system prompt's copy is
- * the only record of what a conversation was first told, recovered by parsing the
- * block back out. Only the lead differs, since the prompt and a mid-conversation
- * refresh take their snapshot at different moments.
- */
-function renderInventory(lead: string, index: string): string {
-    const INVENTORY_GUIDANCE = `Use tool search to load the ones you need.`;
+const INVENTORY_GUIDANCE = 'Use tool search to load the ones you need.';
 
+/**
+ * Name-only inventory of every connected MCP tool, for the system prompt.
+ *
+ * Tool schemas are hidden from context once deferral engages. Without this the
+ * model can search, get truncated results, and conclude from their absence that
+ * a connected capability does not exist.
+ *
+ * Below the threshold it emits nothing, as every schema is already in context.
+ */
+export function buildMcpInventoryForPrompt(mcpTools: ToolDefinition[]): string {
+    return shouldDeferMcpTools(mcpTools) ? renderPromptInventory(buildToolIndex(mcpTools)) : '';
+}
+
+/** The inventory in a persisted system prompt, for a rebuilt prompt to carry unchanged */
+export function persistedMcpInventory(prompt: string): string {
+    const index = extractToolIndex(prompt);
+    return index === undefined ? '' : renderPromptInventory(index);
+}
+
+/** The <connected_tools> tags let the index be read back out of a persisted prompt, by extractToolIndex */
+function renderPromptInventory(index: string): string {
     return `
 # External Tools
-${lead} ${INVENTORY_GUIDANCE}
+These external (MCP) tools were connected on conversation start. ${INVENTORY_GUIDANCE}
 
 <connected_tools>
 ${index}
 </connected_tools>`;
 }
 
-/**
- * Name-only inventory of every connected MCP tool, for the system prompt.
- *
- * Tool schemas are hidden from context once deferral engages, and on the
- * provider-executed path (see applyProviderToolSearch) the model is given a
- * search tool with no index at all. Without this the model can search, get
- * results ranked and truncated by the provider, and conclude from their absence
- * that a connected capability does not exist. The inventory is the standing
- * contradiction to that inference, so both deferral paths emit it.
- *
- * Below the threshold it emits nothing: every schema is already in context and
- * the app-side path advertises no search tool, so an index promising hidden
- * schemas would cost tokens to point at a tool that does not exist.
- */
-export function buildMcpInventoryForPrompt(mcpTools: ToolDefinition[]): string {
-    if (!shouldDeferMcpTools(mcpTools)) {
-        return '';
-    }
-    return renderInventory(
-        'These external (MCP) tools were connected on conversation start.',
-        buildToolIndex(mcpTools),
-    );
-}
-
-export interface InventoryStep {
-    source: string;
-    message?: string;
-    extra?: Record<string, unknown>;
-}
-
-/** Tool index a system prompt or inventory step carried, if it carried one */
+/** The tool index in a system prompt, if it has one */
 function extractToolIndex(text: string): string | undefined {
     return text.match(CONNECTED_TOOLS_BLOCK)?.[1];
 }
@@ -140,134 +132,135 @@ function parseToolIndex(index: string): string[] {
     });
 }
 
-/** Carried on an inventory step so the next turn can diff against what it announced */
-function mcpInventoryExtra(index: string): Record<string, unknown> {
-    return { kind: MCP_INVENTORY_KIND, [MCP_TOOLS_KEY]: index };
-}
-
 /**
- * The tool index this conversation has been told about: the one frozen into its
- * system prompt, then any refresh appended since.
- *
- * Derived from the steps rather than tracked alongside them, so it cannot drift
- * from what the model actually has in context. A refresh dropped by compaction
- * makes its tools eligible to be announced again, and the state survives a server
- * restart because it lives in the trajectory the model reads.
+ * The external tools a conversation knows. It starts as the tools connected at the
+ * time and only grows: a tool whose server dropped or that was switched off stays,
+ * and is refused when called.
  */
-export function mcpInventoryState(steps: InventoryStep[]): string | undefined {
-    let shown: string | undefined;
+export interface McpCatalog {
+    tools: ToolDefinition[];
+    /** How many of the first tools are sent in full from the start. The rest load through search_tools */
+    upfront: number;
+}
 
-    for (const step of steps) {
-        if (step.source !== 'system') continue;
+/** Holds the catalog in a conversation's `extra` */
+const MCP_CATALOG_KEY = 'mcp_catalog';
 
-        const announced = step.extra?.[MCP_TOOLS_KEY];
-        if (typeof announced === 'string') {
-            shown = announced;
-            continue;
-        }
+export function readMcpCatalog(extra: Record<string, unknown> | undefined): McpCatalog | undefined {
+    const stored = extra?.[MCP_CATALOG_KEY] as { tools: string; upfront: number } | undefined;
+    return stored && { tools: JSON.parse(stored.tools), upfront: stored.upfront };
+}
 
-        const listed = extractToolIndex(step.message ?? '');
-        if (listed !== undefined) {
-            shown = listed;
-        }
-    }
-
-    return shown;
+/** The tools are kept as text. jsonb reorders object keys, which would change what is sent after a reload */
+export function mcpCatalogExtra({ tools, upfront }: McpCatalog): Record<string, unknown> {
+    return { [MCP_CATALOG_KEY]: { tools: JSON.stringify(tools), upfront } };
 }
 
 /**
- * Describe how the connected tool set changed since this conversation last saw it.
- *
- * Both sides are rendered indexes, and the set diff rather than the string
- * comparison decides: MCP servers are iterated in connection order, so the same
- * tools can render in a different order between runs. String equality is only the
- * fast path out.
+ * A conversation's catalog with the connected tools it lacks added, or the same
+ * catalog when it lacks none. A tool whose parameters changed is replaced, as calls
+ * built from the old ones would fail.
  */
-function formatMcpInventoryUpdate(shownIndex: string, currentIndex: string): string | undefined {
-    if (shownIndex === currentIndex) {
-        return undefined;
+export function extendMcpCatalog(catalog: McpCatalog | undefined, connected: ToolDefinition[]): McpCatalog {
+    if (!catalog) {
+        return { tools: connected, upfront: shouldDeferMcpTools(connected) ? 0 : connected.length };
     }
-
-    const shown = new Set(parseToolIndex(shownIndex));
-    const current = new Set(parseToolIndex(currentIndex));
-    const added = [...current].filter(name => !shown.has(name));
-    const removed = [...shown].filter(name => !current.has(name));
-
-    if (!added.length && !removed.length) {
-        return undefined;
+    const byName = new Map(catalog.tools.map(tool => [tool.name, tool]));
+    let changed = false;
+    for (const tool of connected) {
+        const known = byName.get(tool.name);
+        if (known && JSON.stringify(known.schema) === JSON.stringify(tool.schema)) continue;
+        byName.set(tool.name, tool);
+        changed = true;
     }
-
-    const sections = ['# External Tools changed'];
-    if (added.length) {
-        sections.push(`Connected:\n${buildToolIndex(added.map(name => ({ name })))}`);
-    }
-    if (removed.length) {
-        sections.push(`Disconnected:\n${buildToolIndex(removed.map(name => ({ name })))}`);
-    }
-    return sections.join('\n\n');
+    return changed ? { tools: [...byName.values()], upfront: catalog.upfront } : catalog;
 }
 
 /**
- * System steps that bring a continuing conversation's tool inventory up to date.
- *
- * The initial system prompt is written once per conversation and never rewritten,
- * while the tool list is rebuilt every iteration. Appending keeps the cached prompt
- * prefix intact and the timeline consistent, which rewriting the prompt would not.
+ * The external tools a request carries: search_tools, those sent from the start, then
+ * the ones this conversation loaded, in the order it loaded them. search_tools is
+ * there even with nothing to search, for tools that connect later.
+ */
+export function advertisedMcpTools(catalog: McpCatalog, steps: ATIFStep[]): ToolDefinition[] {
+    const upfront = catalog.tools.slice(0, catalog.upfront);
+    const loadable = new Map(catalog.tools.slice(catalog.upfront).map(tool => [tool.name, tool]));
+    const loaded = new Set<ToolDefinition>();
+    for (const name of steps.flatMap(loadedToolNames)) {
+        const tool = loadable.get(name);
+        if (tool) loaded.add(tool);
+    }
+    return [buildSearchToolsDefinition(), ...upfront, ...loaded];
+}
+
+/**
+ * Tools a step's searches listed. A tool called by name without a search is left out,
+ * as the call works without its definition and adding one would change what is sent.
+ */
+function loadedToolNames(step: ATIFStep): string[] {
+    const searches = new Set(step.tool_calls?.filter(call => call.function_name === SEARCH_TOOLS_TOOL_NAME).map(call => call.tool_call_id));
+    return (step.observation?.results ?? [])
+        .filter(result => searches.has(result.source_call_id ?? '') && typeof result.content === 'string')
+        .flatMap(result => [...(result.content as string).matchAll(LISTED_TOOL)].map(match => match[1]!));
+}
+
+/** Namespaced names of the tools this conversation was last told are connected */
+function toldMcpTools(steps: ATIFStep[], catalog: McpCatalog): string[] {
+    // Compaction drops the announcements before it, but not the system prompt
+    const inContext = steps.slice(Math.max(0, findMostRecentCompactionIndex(steps)));
+    const announced = inContext.findLast(step => step.extra?.kind === MCP_INVENTORY_KIND)?.extra?.[MCP_TOOLS_KEY];
+    const index = typeof announced === 'string' ? announced : extractToolIndex(systemPromptStep(steps)?.message ?? '');
+    return index === undefined
+        ? catalog.tools.slice(0, catalog.upfront).map(tool => tool.name)
+        : parseToolIndex(index);
+}
+
+/**
+ * System step announcing how the connected tools changed since this conversation was
+ * last told, if they did. Names are compared as sets, as servers are listed in the
+ * order they connected.
  */
 export function resolveMcpInventoryContext(args: {
-    steps: InventoryStep[];
-    mcpTools: ToolDefinition[];
-    isNewConversation: boolean;
+    steps: ATIFStep[];
+    catalog: McpCatalog;
+    connected: ToolDefinition[];
+    /** A server on its way back, as after an app restart, is not reported gone */
+    isConnecting: (serverName: string) => boolean;
 }): { systemSteps: Array<{ message: string; extra: Record<string, unknown> }> } {
-    const { steps, mcpTools, isNewConversation } = args;
+    const { steps, catalog, connected, isConnecting } = args;
 
-    // A new conversation's prompt is built from the current tool set, so it is current
-    // by construction, and a refresh now would only duplicate it
-    if (isNewConversation) {
-        return { systemSteps: [] };
+    const told = new Set(toldMcpTools(steps, catalog));
+    const current = new Set([
+        ...connected.map(tool => tool.name),
+        ...[...told].filter(name => isConnecting(parseNamespacedToolName(name)?.serverName ?? '')),
+    ]);
+    const added = [...current].filter(name => !told.has(name));
+    const removed = [...told].filter(name => !current.has(name));
+    if (!added.length && !removed.length) return { systemSteps: [] };
+
+    const indexOf = (names: Iterable<string>) => buildToolIndex([...names].map(name => ({ name })));
+    const extra = { kind: MCP_INVENTORY_KIND, [MCP_TOOLS_KEY]: indexOf(current) };
+    const sections = ['# External Tools changed'];
+    if (added.length) {
+        const usable = new Set(advertisedMcpTools(catalog, steps).map(tool => tool.name));
+        const guidance = added.every(name => usable.has(name)) ? '' : `\n${INVENTORY_GUIDANCE}`;
+        sections.push(`Connected:\n${indexOf(added)}${guidance}`);
     }
-
-    const currentIndex = buildToolIndex(mcpTools);
-    const shownIndex = mcpInventoryState(steps);
-
-    // Started below the threshold, so there is no inventory to bring up to date.
-    // One is owed only once deferral engages and schemas actually leave context.
-    if (shownIndex === undefined) {
-        if (!shouldDeferMcpTools(mcpTools)) {
-            return { systemSteps: [] };
-        }
-        return {
-            systemSteps: [{
-                message: renderInventory(
-                    'These external (MCP) tools are now connected.',
-                    currentIndex,
-                ),
-                extra: mcpInventoryExtra(currentIndex),
-            }],
-        };
-    }
-
-    // Deliberately not gated on the threshold. Dropping back below it leaves the
-    // prompt's inventory in context, still advertising tools that are now gone.
-    const update = formatMcpInventoryUpdate(shownIndex, currentIndex);
-    return {
-        systemSteps: update ? [{ message: update, extra: mcpInventoryExtra(currentIndex) }] : [],
-    };
+    if (removed.length) sections.push(`Disconnected:\n${indexOf(removed)}`);
+    return { systemSteps: [{ message: sections.join('\n\n'), extra }] };
 }
 
 /**
- * Build the search_tools ToolDefinition. The discoverable-tool index lives in
- * the system prompt (buildMcpInventoryForPrompt) rather than here, so the model
- * sees it on every path and pays for it once.
+ * Build the search_tools ToolDefinition. The tools to search are listed in the
+ * system prompt and later announcements rather than here, so it never changes.
  */
 export function buildSearchToolsDefinition(): ToolDefinition {
     return {
         name: SEARCH_TOOLS_TOOL_NAME,
         description: `Search the catalog of connected external (MCP) tools and load the ones you need.
 
-Most external tools are not given to you upfront to keep your context lean. Search by regular expression to load their full definitions; matched tools become available to call from your next step onwards.
+Search by regular expression to load the full definitions of tools you have not been given; matched tools become available to call from your next step onwards.
 
-The External Tools section of your context lists every discoverable tool by server. Search by server name to load a whole server's tools.`,
+The External Tools sections of your context list the tools by server. Search by server name to load a whole server's tools.`,
         schema: {
             type: 'object',
             properties: {
@@ -394,78 +387,4 @@ export function searchTools(args: SearchToolsArgs, mcpTools: ToolDefinition[]): 
         totalMatches: ranked.length,
         truncated: hidden.length > 0,
     };
-}
-
-/**
- * Provider-executed variant of tool deferral for models that support tool
- * search (OpenAI gpt-5.4+, Anthropic Claude via platform translation): all MCP
- * tools are sent marked defer_loading alongside a provider-native tool_search
- * tool. The provider hides deferred schemas from model context, executes
- * searches server-side (no app round-trip), and injects matches at the end of
- * context — deferral state rides in the conversation's raw item history.
- *
- * With `namespaced` (models with tool search over the OpenAI Responses API),
- * each MCP server becomes a namespace tool holding its tools as deferred
- * children, per the OpenAI tool search guidance — the model sees server names
- * and descriptions upfront and can load a whole server via one search. The
- * model then calls tools with a bare name plus a separate namespace field;
- * getFunctionCallName() rejoins them into the server__tool convention.
- */
-export function applyProviderToolSearch(
-    mcpTools: ToolDefinition[],
-    options: { namespaced?: boolean; serverDescriptions?: Map<string, string> } = {}
-): ToolDefinition[] {
-    if (!shouldDeferMcpTools(mcpTools)) {
-        return mcpTools;
-    }
-    const searchTool: ToolDefinition = { name: 'tool_search', type: 'tool_search', schema: {} };
-    if (!options.namespaced) {
-        return [searchTool, ...mcpTools.map(tool => ({ ...tool, deferLoading: true }))];
-    }
-
-    // One namespace per MCP server; tools without a server prefix stay flat
-    const byServer = new Map<string, ToolDefinition[]>();
-    const flatTools: ToolDefinition[] = [];
-    for (const tool of mcpTools) {
-        const parsed = parseNamespacedToolName(tool.name);
-        if (!parsed) {
-            flatTools.push({ ...tool, deferLoading: true });
-            continue;
-        }
-        const children = byServer.get(parsed.serverName) ?? [];
-        children.push({
-            name: parsed.toolName,
-            // The [MCP: server] prefix is redundant inside the server's namespace
-            description: tool.description?.replace(`[MCP: ${parsed.serverName}] `, ''),
-            schema: tool.schema,
-            deferLoading: true,
-        });
-        byServer.set(parsed.serverName, children);
-    }
-
-    const namespaces = Array.from(byServer.entries()).map(([server, tools]): ToolDefinition => ({
-        type: 'namespace',
-        name: server,
-        description: options.serverDescriptions?.get(server) ?? `Tools provided by the ${server} MCP server.`,
-        schema: {},
-        tools,
-    }));
-
-    return [searchTool, ...namespaces, ...flatTools];
-}
-
-/**
- * Replace the full MCP tool list with the search_tools definition plus any
- * already-loaded tools. Below the threshold all tools pass through unchanged
- * and no search tool is advertised.
- */
-export function applyToolDeferral(
-    mcpTools: ToolDefinition[],
-    loadedToolNames: Set<string>
-): ToolDefinition[] {
-    if (!shouldDeferMcpTools(mcpTools)) {
-        return mcpTools;
-    }
-    const loaded = mcpTools.filter(t => loadedToolNames.has(t.name));
-    return [buildSearchToolsDefinition(), ...loaded];
 }

@@ -27,10 +27,9 @@ import {
 import { generateImage, type GenerateImageArgs } from '../actor/generate_image';
 import { emailUser, type EmailUserArgs } from '../actor/email_user';
 import { approvedRecipients, knownEmailAddresses, type EmailAddresses } from '../../email/addresses';
-import { applyProviderToolSearch, applyToolDeferral, buildMcpInventoryForPrompt, searchTools, SEARCH_TOOLS_TOOL_NAME, type SearchToolsArgs } from '../actor/search_tools';
+import { advertisedMcpTools, buildMcpInventoryForPrompt, extendMcpCatalog, persistedMcpInventory, readMcpCatalog, searchTools, SEARCH_TOOLS_TOOL_NAME, type McpCatalog, type SearchToolsArgs } from '../actor/search_tools';
 import { getFunctionCallName } from '../conversation/openai/utils';
 import { omitOversizedImage } from '../conversation/images';
-import { getChatModelById, getDefaultChatModel } from '../../db';
 import * as prompts from './prompts';
 import { getLoadedSkills, formatSkillsForPrompt } from '../../skills';
 import { formatMemoryForPrompt, MEMORY_RECALL_KIND } from '../../memory';
@@ -38,7 +37,7 @@ import { formatLocalDateTime, systemPromptStep } from '../clock';
 import { type ATIFMetrics, type ATIFObservationResult, type ATIFStep, type ATIFToolCall, type ATIFTrajectory } from '../conversation/atif/atif.types';
 import { addMetrics } from '../conversation/atif/atif.utils';
 import type { ConfirmationContext } from '../confirmation';
-import { getMcpToolDefinitions, getMcpServerDescriptions, executeMcpTool, isMcpTool } from '../mcp';
+import { getMcpToolDefinitions, executeMcpTool, isMcpTool } from '../mcp';
 import { SANDBOX_TEMP_DIR } from '../../sandbox';
 import { PlatformBillingError } from '../../http/billing-errors';
 import { PlatformAuthError } from '../../http/platform-fetch';
@@ -154,19 +153,11 @@ interface ResearchConfig {
     conversationRole?: ConversationRole;
     // Live signals from the model's response stream, for real-time UI updates
     onStreamEvent?: (event: LlmStreamEvent) => void;
-    // MCP tools whose full schemas are advertised to the model (others are deferred behind search_tools)
-    loadedMcpTools?: Set<string>;
-    // How MCP tools defer for this run: provider tool search ('namespaced' over the
-    // OpenAI Responses API, 'flat' via provider translation) or the app-side
-    // search_tools actor ('off')
-    providerToolSearch?: ProviderToolSearchMode;
     // Addresses listed in the email tool. Fixed for the run, as changing a tool misses the prompt cache
     emailAddresses?: EmailAddresses;
     // Returns and clears steps delivered to this conversation while the run is in flight
     drainInjectedSteps?: () => Promise<ATIFStep[]>;
 }
-
-export type ProviderToolSearchMode = 'off' | 'flat' | 'namespaced';
 
 /**
  * Name-only inventory of connected MCP tools for the system prompt. Kept
@@ -208,6 +199,8 @@ export async function buildSystemPrompt(args: {
     /** Catalogue to list, frozen at conversation start by the caller. Live changes arrive as steps. */
     memoryCatalogue?: string;
     memoriesEnabled?: boolean;
+    /** External tools section of the persisted prompt. Defaults to the tools connected now, for a new conversation. */
+    mcpInventory?: string;
 }): Promise<string> {
     const userContext = args.userContext
         ? await prompts.userContext.format({ userContext: args.userContext })
@@ -225,7 +218,7 @@ export async function buildSystemPrompt(args: {
 
     const skillsContext = formatSkillsForPrompt(getLoadedSkills().filter(s => s.visible));
 
-    const mcpContext = await buildMcpContext();
+    const mcpContext = args.mcpInventory ?? await buildMcpContext();
 
     const firstConversationContext = args.isFirstEverConversation
         ? await prompts.firstConversation.format({})
@@ -710,75 +703,30 @@ function withEmailAddresses(tool: ToolDefinition, addresses?: EmailAddresses): T
     return { ...tool, schema: { ...tool.schema, properties: { ...tool.schema.properties, to } } };
 }
 
-/**
- * Get all available tools including built-in tools and MCP tools.
- * When many MCP tools are connected, their schemas are deferred behind tool
- * search: models with provider tool search get provider-side deferral (MCP tools
- * marked defer_loading); others get the app-side search_tools actor, where
- * only tools in `loadedMcpTools` are advertised in full.
- */
-async function getAllTools(
-    loadedMcpTools: Set<string> = new Set(),
-    providerToolSearch: ProviderToolSearchMode = 'off',
-    conversationRole: ConversationRole = 'manual',
-    emailAddresses?: EmailAddresses,
-): Promise<ToolDefinition[]> {
-    // A delegated task does the work but cannot split it further.
-    const baseTools = (conversationRole === 'delegated' ? builtInTools : [...builtInTools, ...delegationTools])
+/** Built-in tools, which vary by role. A delegated task does the work but cannot split it further. */
+function getBuiltInTools(conversationRole: ConversationRole = 'manual', emailAddresses?: EmailAddresses): ToolDefinition[] {
+    return (conversationRole === 'delegated' ? builtInTools : [...builtInTools, ...delegationTools])
         .map(tool => withEmailAddresses(tool, emailAddresses));
-    try {
-        const mcpTools = await getMcpToolDefinitions();
-        const deferredMcpTools = providerToolSearch !== 'off'
-            ? applyProviderToolSearch(mcpTools, {
-                namespaced: providerToolSearch === 'namespaced',
-                serverDescriptions: getMcpServerDescriptions(),
-            })
-            : applyToolDeferral(mcpTools, loadedMcpTools);
-        return [...baseTools, ...deferredMcpTools];
-    } catch (error) {
-        log.error({ err: error }, 'Failed to load MCP tools');
-        return baseTools;
-    }
-}
-
-/**
- * How the research run's chat model defers MCP tools. Models with provider
- * tool search get namespaced grouping when served over the OpenAI Responses
- * API (passthrough), or flat defer_loading otherwise.
- */
-async function resolveProviderToolSearchMode(chatModelId?: number, user?: typeof User.$inferSelect): Promise<ProviderToolSearchMode> {
-    try {
-        const chatModelWithApi = chatModelId
-            ? await getChatModelById(chatModelId)
-            : await getDefaultChatModel(user);
-        if (!chatModelWithApi?.chatModel.supportsToolSearch) return 'off';
-        return chatModelWithApi.chatModel.useResponsesApi ? 'namespaced' : 'flat';
-    } catch (error) {
-        log.warn({ err: error }, 'Failed to resolve model tool search capability');
-        return 'off';
-    }
 }
 
 /**
  * Pick the next tool to use based on the current query and previous iterations
  */
 async function pickNextTool(
-    config: ResearchConfig
+    config: ResearchConfig,
+    mcpCatalog: McpCatalog,
 ): Promise<ResearchIteration> {
     const { startedAt, location, language, username, userContext, currentIteration = 0, maxIterations } = config;
     const isLast = currentIteration >= maxIterations - 1;
 
-    // Get all tools (built-in + delegation + MCP). A delegated task does its own work
-    // rather than splitting it further, so delegation is withheld there.
-    const tools = await getAllTools(
-        config.loadedMcpTools,
-        config.providerToolSearch,
-        config.conversationRole,
-        config.emailAddresses,
-    );
+    const tools = [
+        ...getBuiltInTools(config.conversationRole, config.emailAddresses),
+        ...advertisedMcpTools(mcpCatalog, config.chatHistory.steps),
+    ];
     const toolChoice = isLast ? 'none' : 'auto';
 
     // Rebuilt from the same inputs it was written with, so an unchanged setting keeps the prompt a stable prefix
+    const persistedPrompt = systemPromptStep(config.chatHistory.steps);
     const systemPrompt = config.systemPrompt ?? await buildSystemPrompt({
         startedAt,
         location,
@@ -786,7 +734,8 @@ async function pickNextTool(
         username,
         userContext,
         modelName: config.chatHistory.agent.model_name,
-        isFirstEverConversation: systemPromptStep(config.chatHistory.steps)?.extra?.[FIRST_CONVERSATION_KEY] === true,
+        isFirstEverConversation: persistedPrompt?.extra?.[FIRST_CONVERSATION_KEY] === true,
+        mcpInventory: persistedPrompt && persistedMcpInventory(persistedPrompt.message ?? ''),
         conversationRole: config.conversationRole,
         memoryCatalogue: config.memoryCatalogue,
         memoriesEnabled: config.memoriesEnabled,
@@ -979,9 +928,7 @@ async function executeTool(
     try {
         // Check if this is an MCP tool (contains "__" in name, e.g., "github__create_issue")
         if (isMcpTool(toolCall.function_name)) {
-            // Direct calls to deferred tools work without a prior search; mark
-            // them loaded so their schemas are advertised from the next iteration
-            context?.loadedMcpTools?.add(toolCall.function_name);
+            // Direct calls to deferred tools work without a prior search
             return await executeMcpTool(
                 toolCall.function_name,
                 toolCall.arguments as Record<string, unknown>,
@@ -992,12 +939,11 @@ async function executeTool(
         // Built-in tools
         switch (toolCall.function_name) {
             case SEARCH_TOOLS_TOOL_NAME: {
-                const mcpTools = await getMcpToolDefinitions();
-                const result = searchTools(toolCall.arguments as SearchToolsArgs, mcpTools);
-                for (const match of result.matches) {
-                    context?.loadedMcpTools?.add(match.name);
-                }
-                return result.compiled;
+                // Tools sent in full from the start are left out, as listing one would load it again
+                const connected = new Set((await getMcpToolDefinitions()).map(tool => tool.name));
+                const { tools, upfront } = context?.mcpCatalog ?? { tools: [], upfront: 0 };
+                const searchable = tools.slice(upfront).filter(tool => connected.has(tool.name));
+                return searchTools(toolCall.arguments as SearchToolsArgs, searchable).compiled;
             }
             case 'list_files': {
                 const result = await listFiles(toolCall.arguments as ListFilesArgs);
@@ -1220,24 +1166,7 @@ export async function* research(config: ResearchConfig): AsyncGenerator<Research
     const shownReminders = new Set<string>();
     let memoryCatalogue = config.memoryCatalogue;
 
-    // Models with provider tool search defer MCP tools provider-side; others use
-    // the app-side search_tools actor. Resolved once — model is fixed per run.
-    const providerToolSearch = config.providerToolSearch
-        ?? await resolveProviderToolSearchMode(config.chatModelId, config.user);
-
     const emailAddresses = config.emailAddresses ?? await knownEmailAddresses();
-
-    // MCP tools whose schemas are advertised to the model when deferral is active.
-    // Seeded from tools called earlier in the conversation so they stay available
-    // across turns; grows when search_tools finds tools or a deferred tool is called.
-    const loadedMcpTools = new Set<string>(config.loadedMcpTools);
-    for (const step of config.chatHistory.steps) {
-        for (const tc of step.tool_calls ?? []) {
-            if (isMcpTool(tc.function_name)) {
-                loadedMcpTools.add(tc.function_name);
-            }
-        }
-    }
 
     for (let i = 0; i < config.maxIterations; i++) {
         // Check if paused before starting new iteration
@@ -1254,7 +1183,9 @@ export async function* research(config: ResearchConfig): AsyncGenerator<Research
             log.info({ count: injectedSteps.length, iteration: i }, 'Picked up updates delivered mid-run');
         }
 
-        const iteration = await pickNextTool({ ...config, memoryCatalogue, currentIteration: i, loadedMcpTools, providerToolSearch, emailAddresses });
+        // The runner saves the catalog with the conversation, and adds tools to it as they connect
+        const mcpCatalog = readMcpCatalog(config.chatHistory.extra) ?? extendMcpCatalog(undefined, await getMcpToolDefinitions());
+        const iteration = await pickNextTool({ ...config, memoryCatalogue, currentIteration: i, emailAddresses }, mcpCatalog);
         // A stop landing as the call completes drops its answer too
         if (config.abortSignal?.aborted) throw new ResearchPausedError();
         if (iteration.compactionSummary && config.currentMemoryCatalogue) {
@@ -1380,7 +1311,7 @@ export async function* research(config: ResearchConfig): AsyncGenerator<Research
             conversationId: config.conversationId,
             runId: config.runId,
             shownReminders,
-            loadedMcpTools,
+            mcpCatalog,
             user: config.user,
             chatModelId: config.chatModelId,
             abortSignal: config.abortSignal,

@@ -8,10 +8,10 @@ export {
     reconnectMcpServer,
     disconnectMcpServer,
     getMcpToolDefinitions,
-    getMcpServerDescriptions,
     executeMcpTool,
     closeMcpClients,
     getMcpServerStatuses,
+    isMcpServerConnecting,
     isMcpTool,
     parseNamespacedToolName,
 } from './manager';

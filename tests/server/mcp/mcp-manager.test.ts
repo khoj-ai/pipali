@@ -11,6 +11,7 @@ import {
     executeMcpTool,
     getMcpToolDefinitions,
     handleFailedMcpToolResult,
+    isMcpServerConnecting,
     isMcpTool,
     isWakeGap,
     mcpAttemptLogLevel,
@@ -371,6 +372,30 @@ describe('MCP Manager', () => {
 
             expect(await reconnectFailedMcpServers()).toEqual(['posthog']);
             expect(await getMcpToolDefinitions()).toHaveLength(1);
+        });
+
+        test('a tool call waits for its server when it is still connecting', async () => {
+            const fixture = fileURLToPath(new URL('../../fixtures/mcp-echo-server.ts', import.meta.url));
+            const echo = { ...unreachable, path: `"${process.execPath}" "${fixture}"`, confirmationMode: 'never' };
+            globalThis.__pipaliUnitDb = { select: () => [echo], update: () => {} };
+
+            const connected = reconnectMcpServer('posthog');
+            while (!isMcpServerConnecting('posthog')) await Bun.sleep(0);
+
+            expect(await executeMcpTool('posthog__evaluate_script', { function: '1' })).toBe('{"function":"1"}');
+            await connected;
+            expect(isMcpServerConnecting('posthog')).toBe(false);
+        });
+
+        test.each([
+            { server: [], reason: 'There is no MCP server named "posthog"' },
+            { server: [{ ...unreachable, enabled: false }], reason: 'The user switched the "posthog" MCP server off' },
+            { server: [{ ...unreachable, authType: 'oauth', oauthStatus: 'auth_required' }], reason: 'The user needs to sign in' },
+            { server: [{ ...unreachable, lastError: 'spawn ENOENT' }], reason: /keeps trying to reconnect it.*Last error: spawn ENOENT/ },
+        ])('a call to a tool whose server is gone says why: $reason', async ({ server, reason }) => {
+            globalThis.__pipaliUnitDb = { select: () => server };
+
+            await expect(executeMcpTool('posthog__query', {})).rejects.toThrow(reason);
         });
 
         test('waits out the backoff instead of hammering a server that is down', async () => {

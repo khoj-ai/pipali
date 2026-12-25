@@ -3,17 +3,18 @@ import {
     searchTools,
     buildSearchToolsDefinition,
     buildMcpInventoryForPrompt,
-    applyToolDeferral,
-    applyProviderToolSearch,
-    shouldDeferMcpTools,
+    persistedMcpInventory,
+    advertisedMcpTools,
+    extendMcpCatalog,
+    mcpCatalogExtra,
+    readMcpCatalog,
     resolveMcpInventoryContext,
-    mcpInventoryState,
-    MCP_INVENTORY_KIND,
     MCP_TOOL_DEFER_THRESHOLD,
     SEARCH_TOOLS_TOOL_NAME,
-    type InventoryStep,
+    type McpCatalog,
 } from '../../src/server/processor/actor/search_tools';
 import { toOpenaiTools, getFunctionCallName } from '../../src/server/processor/conversation/openai/utils';
+import type { ATIFStep } from '../../src/server/processor/conversation/atif/atif.types';
 import type { ToolDefinition } from '../../src/server/processor/conversation/conversation';
 
 function makeTool(server: string, name: string, description: string): ToolDefinition {
@@ -224,15 +225,19 @@ describe('buildMcpInventoryForPrompt', () => {
         expect(inventory).toContain('- slack: send_message');
     });
 
-    /**
-     * Below the threshold every tool schema is already in context and
-     * applyToolDeferral advertises no search tool, so an inventory promising
-     * hidden schemas would spend tokens pointing at a tool that does not exist.
-     */
-    test('is empty below the deferral threshold, where nothing is hidden and no search tool exists', () => {
-        expect(applyToolDeferral(TOOLS, new Set())).toEqual(TOOLS);
-        expect(buildMcpInventoryForPrompt(TOOLS)).toBe('');
-        expect(buildMcpInventoryForPrompt([])).toBe('');
+    test('is empty at the threshold, where every tool is sent in full instead', () => {
+        const few = DEFERRING_TOOLS.slice(0, MCP_TOOL_DEFER_THRESHOLD);
+
+        expect(buildMcpInventoryForPrompt(few)).toBe('');
+        expect(extendMcpCatalog(undefined, few).upfront).toBe(MCP_TOOL_DEFER_THRESHOLD);
+        expect(extendMcpCatalog(undefined, DEFERRING_TOOLS).upfront).toBe(0);
+    });
+
+    test('is carried unchanged into a rebuilt prompt', () => {
+        const inventory = buildMcpInventoryForPrompt(DEFERRING_TOOLS);
+
+        expect(persistedMcpInventory(`You are Pipali.\n${inventory}\n\n# Next section`)).toBe(inventory);
+        expect(persistedMcpInventory('You are Pipali.')).toBe('');
     });
 
     test('carries names only, never schemas or descriptions', () => {
@@ -255,315 +260,148 @@ describe('buildMcpInventoryForPrompt', () => {
         const perTool = (buildMcpInventoryForPrompt(install(120)).length - buildMcpInventoryForPrompt(install(60)).length) / 60;
         expect(perTool).toBeLessThan(30);
     });
+});
 
-    /**
-     * The two leads must stay distinct. Collapsing them into one shared string is
-     * the tempting DRY refactor and it reintroduces the bug whichever way it lands:
-     * a prompt claiming a currency it does not have, or a mid-conversation refresh
-     * dating itself to a moment it does not describe.
-     */
-    test('dates the prompt inventory to conversation start and a refresh to now', () => {
-        const dating = 'on conversation start'
-        const prompt = buildMcpInventoryForPrompt(DEFERRING_TOOLS);
-        const refresh = resolveMcpInventoryContext({
-            steps: [{ source: 'system', message: 'You are Pipali.' }],
-            mcpTools: DEFERRING_TOOLS,
-            isNewConversation: false,
-        }).systemSteps[0]!.message;
+/** A conversation whose persisted system prompt was written with these tools connected */
+function startedWith(mcpTools: ToolDefinition[]): { steps: ATIFStep[]; catalog: McpCatalog } {
+    return {
+        steps: [step({ source: 'system', message: `You are Pipali.\n\n${buildMcpInventoryForPrompt(mcpTools)}` })],
+        catalog: extendMcpCatalog(undefined, mcpTools),
+    };
+}
 
-        // Identical index recovered from both, so the dating is the only difference
-        expect(mcpInventoryState([{ source: 'system', message: refresh }]))
-            .toBe(mcpInventoryState([{ source: 'system', message: prompt }]));
-        expect(prompt).toContain(dating);
-        expect(refresh).not.toContain(dating);
+const step = (fields: Partial<ATIFStep>): ATIFStep => ({ step_id: 1, timestamp: '2026-01-01T00:00:00.000Z', source: 'user', message: '', ...fields });
+
+const searched = (query: string, catalog: McpCatalog) => step({
+    source: 'agent',
+    tool_calls: [{ tool_call_id: 'c1', function_name: SEARCH_TOOLS_TOOL_NAME, arguments: { query } }],
+    observation: { results: [{ source_call_id: 'c1', content: searchTools({ query }, catalog.tools.slice(catalog.upfront)).compiled }] },
+});
+
+const added = (server: string, count: number) =>
+    Array.from({ length: count }, (_, i) => makeTool(server, `action_${i}`, `${server} action ${i}`));
+
+const names = (tools: ToolDefinition[]) => tools.map(tool => tool.name);
+
+describe('the external tools a conversation sends', () => {
+    /** Any changed byte here makes the provider read the whole conversation again uncached */
+    test.each([
+        { start: 'every tool in full', tools: TOOLS },
+        { start: 'the tools behind search', tools: DEFERRING_TOOLS },
+    ])('stay the same as servers connect, drop and return, across a reload, starting with $start', ({ tools }) => {
+        const { steps, catalog } = startedWith(tools);
+        const history = [...steps, searched('notion', catalog)];
+        const sent = JSON.stringify(advertisedMcpTools(catalog, history));
+
+        let current = catalog;
+        for (const connected of [[...tools, ...added('posthog', 4)], [], tools.slice(1), [...tools].reverse()]) {
+            const saved = JSON.parse(JSON.stringify({ routine: 'kept', ...mcpCatalogExtra(extendMcpCatalog(current, connected)) }));
+            current = readMcpCatalog(saved)!;
+            expect(JSON.stringify(advertisedMcpTools(current, history))).toBe(sent);
+        }
+    });
+
+    test('grow by the tools a search lists, in the order they were loaded', () => {
+        const { steps, catalog } = startedWith(DEFERRING_TOOLS);
+        const grown = extendMcpCatalog(catalog, [...DEFERRING_TOOLS, ...added('aha', 2)]);
+        const history = [...steps, searched('send_message', grown), searched('aha', grown), searched('merge', grown)];
+
+        expect(names(advertisedMcpTools(grown, history))).toEqual([
+            SEARCH_TOOLS_TOOL_NAME, 'slack__send_message', 'aha__action_0', 'aha__action_1', 'github__merge_pull_request',
+        ]);
+    });
+
+    test('take a later tool through search, even in a chat that started with none', () => {
+        const { steps, catalog } = startedWith([]);
+        expect(names(advertisedMcpTools(catalog, steps))).toEqual([SEARCH_TOOLS_TOOL_NAME]);
+
+        const grown = extendMcpCatalog(catalog, TOOLS);
+        expect(advertisedMcpTools(grown, steps)).toEqual(advertisedMcpTools(catalog, steps));
+        expect(names(advertisedMcpTools(grown, [...steps, searched('linear', grown)]))).toContain('linear__create_issue');
+    });
+
+    test('leave out a tool called by name without a search', () => {
+        const { steps, catalog } = startedWith(DEFERRING_TOOLS);
+        const called = step({ source: 'agent', tool_calls: [{ tool_call_id: 'c1', function_name: 'slack__send_message', arguments: {} }] });
+
+        expect(names(advertisedMcpTools(catalog, [...steps, called]))).toEqual([SEARCH_TOOLS_TOOL_NAME]);
+    });
+
+    test('take new parameters from a server that changed them, but not a new description', () => {
+        const catalog = extendMcpCatalog(undefined, TOOLS);
+        const [first, second, ...rest] = TOOLS as [ToolDefinition, ToolDefinition, ...ToolDefinition[]];
+        const reparameterized = { ...first, schema: { type: 'object', properties: { repo: { type: 'string' } } } };
+
+        expect(extendMcpCatalog(catalog, [first, { ...second, description: 'Reworded' }, ...rest])).toBe(catalog);
+        expect(extendMcpCatalog(catalog, [reparameterized, second, ...rest]).tools).toEqual([reparameterized, second, ...rest]);
     });
 });
 
 describe('resolveMcpInventoryContext', () => {
-    /** One turn of the research runner: resolve, then append what it returned */
-    function runTurn(steps: InventoryStep[], mcpTools: ToolDefinition[], isNewConversation = false): InventoryStep[] {
-        const { systemSteps } = resolveMcpInventoryContext({ steps, mcpTools, isNewConversation });
-        return [...steps, ...systemSteps.map(step => ({ source: 'system', ...step }))];
+    /** One turn of the research runner: grow the catalog, then append what changed */
+    function runTurn(
+        chat: { steps: ATIFStep[]; catalog: McpCatalog },
+        connected: ToolDefinition[],
+        isConnecting: (server: string) => boolean = () => false,
+    ) {
+        const catalog = extendMcpCatalog(chat.catalog, connected);
+        const { systemSteps } = resolveMcpInventoryContext({ steps: chat.steps, catalog, connected, isConnecting });
+        return {
+            catalog,
+            announced: systemSteps.map(({ message }) => message).join(),
+            steps: [...chat.steps, ...systemSteps.map(({ message, extra }) => step({ source: 'system', message, extra }))],
+        };
     }
 
-    /** A conversation whose persisted system prompt froze this tool set */
-    function startedWith(mcpTools: ToolDefinition[]): InventoryStep[] {
-        return [{ source: 'system', message: `You are Pipali.\n\n${buildMcpInventoryForPrompt(mcpTools)}` }];
-    }
+    test.each([
+        { start: 'every tool in full', tools: TOOLS },
+        { start: 'the tools behind search', tools: DEFERRING_TOOLS },
+    ])('announces what connected and what dropped, once each, starting with $start', ({ tools }) => {
+        const connected = runTurn(startedWith(tools), [...tools, ...added('posthog', 2)]);
+        expect(connected.announced).toBe('# External Tools changed\n\nConnected:\n- posthog: action_0, action_1\nUse tool search to load the ones you need.');
 
-    const added = (server: string, count: number) =>
-        Array.from({ length: count }, (_, i) => makeTool(server, `action_${i}`, `${server} action ${i}`));
+        const unchanged = runTurn(connected, [...added('posthog', 2), ...tools]);
+        expect(unchanged.announced).toBe('');
 
-    test('announces a server connected while already above the threshold', () => {
-        const steps = startedWith(DEFERRING_TOOLS);
-        const withPosthog = [...DEFERRING_TOOLS, ...added('posthog', 4)];
-
-        const { systemSteps } = resolveMcpInventoryContext({ steps, mcpTools: withPosthog, isNewConversation: false });
-
-        expect(systemSteps).toHaveLength(1);
-        expect(systemSteps[0]?.message).toContain('External Tools changed');
-        expect(systemSteps[0]?.message).toContain('- posthog: action_0, action_1, action_2, action_3');
-        // A delta, not a re-listing of everything already in the prompt
-        expect(systemSteps[0]?.message).not.toContain('list_pull_requests');
+        const dropped = runTurn(unchanged, tools);
+        expect(dropped.announced).toBe('# External Tools changed\n\nDisconnected:\n- posthog: action_0, action_1');
     });
 
-    test('appends the full inventory when the threshold is crossed from below', () => {
-        const steps = startedWith(TOOLS);
-        expect(mcpInventoryState(steps)).toBeUndefined();
+    test('lists every tool to a chat that was told of none', () => {
+        const turn = runTurn(startedWith([]), TOOLS);
 
-        const { systemSteps } = resolveMcpInventoryContext({
-            steps,
-            mcpTools: [...TOOLS, ...added('posthog', 28)],
-            isNewConversation: false,
-        });
-
-        expect(systemSteps).toHaveLength(1);
-        // Nothing to delta against, so the whole set is listed, tagged for readback
-        expect(systemSteps[0]?.message).toContain('<connected_tools>');
-        expect(systemSteps[0]?.message).toContain('- github: create_issue, list_pull_requests, merge_pull_request');
-        expect(systemSteps[0]?.message).toContain('- posthog: action_0');
-        expect(systemSteps[0]?.extra?.['kind']).toBe(MCP_INVENTORY_KIND);
+        expect(turn.announced).toContain('- slack: send_message\nUse tool search to load the ones you need.');
+        expect(runTurn(turn, TOOLS).announced).toBe('');
     });
 
-    test('announces a removed server so the frozen inventory stops being trusted', () => {
-        const withStripe = [...DEFERRING_TOOLS, ...added('stripe', 3)];
-        const { systemSteps } = resolveMcpInventoryContext({
-            steps: startedWith(withStripe),
-            mcpTools: DEFERRING_TOOLS,
-            isNewConversation: false,
-        });
+    test('does not point at search for returning tools the chat already has', () => {
+        const back = runTurn(runTurn(startedWith(TOOLS), []), TOOLS);
 
-        expect(systemSteps).toHaveLength(1);
-        expect(systemSteps[0]?.message).toContain('Disconnected');
-        expect(systemSteps[0]?.message).toContain('- stripe: action_0, action_1, action_2');
+        expect(back.announced).toContain('- slack: send_message');
+        expect(back.announced).not.toContain('tool search');
     });
 
-    /**
-     * Removals must be announced even when losing them drops the conversation back
-     * under the threshold: the prompt's inventory is still in context either way,
-     * and gating this on the threshold would leave it advertising tools that are gone.
-     */
-    test('announces removals that drop the conversation back below the threshold', () => {
-        const { systemSteps } = resolveMcpInventoryContext({
-            steps: startedWith(DEFERRING_TOOLS),
-            mcpTools: TOOLS,
-            isNewConversation: false,
-        });
+    test('says nothing of a server that is still connecting, as after an app restart', () => {
+        const chat = startedWith(DEFERRING_TOOLS);
 
-        expect(systemSteps).toHaveLength(1);
-        expect(systemSteps[0]?.message).toContain('Disconnected');
-        expect(systemSteps[0]?.message).toContain('- notion: page_action_0');
+        expect(runTurn(chat, [], () => true).announced).toBe('');
+        expect(runTurn(chat, [], server => server !== 'slack').announced).toBe('# External Tools changed\n\nDisconnected:\n- slack: send_message');
     });
 
-    test('appends nothing on later turns once the change has been announced', () => {
-        const withPosthog = [...DEFERRING_TOOLS, ...added('posthog', 4)];
+    test('announces again what a compaction dropped from context', () => {
+        const chat = runTurn(startedWith(DEFERRING_TOOLS), [...DEFERRING_TOOLS, ...added('posthog', 1)]);
+        const compacted = { ...chat, steps: [...chat.steps, step({ message: 'Summary', extra: { is_compaction: true } })] };
 
-        const afterFirst = runTurn(startedWith(DEFERRING_TOOLS), withPosthog);
-        expect(afterFirst).toHaveLength(2);
-
-        // Same tool set on the next two turns: the appended step is now the known state
-        const afterSecond = runTurn(afterFirst, withPosthog);
-        expect(afterSecond).toHaveLength(2);
-        expect(resolveMcpInventoryContext({ steps: afterSecond, mcpTools: withPosthog, isNewConversation: false }).systemSteps).toEqual([]);
-    });
-
-    test('appends nothing when only the order of connected servers changes', () => {
-        const steps = startedWith(DEFERRING_TOOLS);
-        const reordered = [...DEFERRING_TOOLS].reverse();
-
-        expect(buildMcpInventoryForPrompt(reordered)).not.toBe(buildMcpInventoryForPrompt(DEFERRING_TOOLS));
-        expect(resolveMcpInventoryContext({ steps, mcpTools: reordered, isNewConversation: false }).systemSteps).toEqual([]);
-    });
-
-    test('appends nothing while the conversation stays below the threshold', () => {
-        const steps = startedWith(TOOLS);
-        const stillFew = [...TOOLS, ...added('posthog', 3)];
-
-        expect(resolveMcpInventoryContext({ steps, mcpTools: stillFew, isNewConversation: false }).systemSteps).toEqual([]);
-    });
-
-    test('appends nothing to a new conversation, whose prompt is current by construction', () => {
-        const { systemSteps } = resolveMcpInventoryContext({
-            steps: [],
-            mcpTools: DEFERRING_TOOLS,
-            isNewConversation: true,
-        });
-        expect(systemSteps).toEqual([]);
-    });
-
-    /**
-     * After a crossing, the appended inventory is the only record of the tool set -
-     * the prompt has none. The next change must diff against it, or the conversation
-     * re-announces the entire set in full every time anything changes again.
-     */
-    test('diffs against the appended inventory once the threshold has been crossed', () => {
-        const afterCrossing = [...TOOLS, ...added('posthog', 28)];
-        const crossed = runTurn(startedWith(TOOLS), afterCrossing);
-
-        const { systemSteps } = resolveMcpInventoryContext({
-            steps: crossed,
-            mcpTools: [...afterCrossing, ...added('stripe', 2)],
-            isNewConversation: false,
-        });
-
-        expect(systemSteps[0]?.message).toContain('- stripe: action_0, action_1');
-        // A delta against what was appended, not a second full listing
-        expect(systemSteps[0]?.message).not.toContain('<connected_tools>');
-        expect(systemSteps[0]?.message).not.toContain('- posthog: action_0');
+        expect(runTurn(compacted, [...DEFERRING_TOOLS, ...added('posthog', 1)]).announced).toContain('- posthog: action_0');
     });
 });
 
-describe('shouldDeferMcpTools', () => {
-    const atThreshold = Array.from({ length: MCP_TOOL_DEFER_THRESHOLD }, (_, i) =>
-        makeTool('server', `tool_${i}`, `Tool number ${i}`)
-    );
-    const overThreshold = [...atThreshold, makeTool('server', 'one_more', 'One more tool')];
+describe('toOpenaiTools', () => {
+    test('sends MCP tools non-strict, as their schemas use formats strict mode refuses', () => {
+        const schema = { type: 'object', properties: { data: { type: 'string', format: 'byte' } } };
+        const [mapped] = toOpenaiTools([{ ...makeTool('files', 'upload', 'Upload a file'), schema }]) ?? [];
 
-    /**
-     * The prompt inventory and both search paths must turn on at the same count.
-     * They drifted once — the inventory was unconditional while deferral was
-     * not — and the prompt told users below the threshold that their schemas
-     * were hidden behind a search_tools that had never been advertised.
-     */
-    test('gates the inventory and both search paths at the same count', () => {
-        expect(shouldDeferMcpTools(atThreshold)).toBe(false);
-        expect(buildMcpInventoryForPrompt(atThreshold)).toBe('');
-        expect(applyToolDeferral(atThreshold, new Set())).toEqual(atThreshold);
-        expect(applyProviderToolSearch(atThreshold)).toEqual(atThreshold);
-
-        expect(shouldDeferMcpTools(overThreshold)).toBe(true);
-        expect(buildMcpInventoryForPrompt(overThreshold)).toContain('<connected_tools>');
-        expect(applyToolDeferral(overThreshold, new Set())[0]?.name).toBe(SEARCH_TOOLS_TOOL_NAME);
-        expect(applyProviderToolSearch(overThreshold)[0]?.type).toBe('tool_search');
-    });
-});
-
-describe('applyToolDeferral', () => {
-    const manyTools = Array.from({ length: MCP_TOOL_DEFER_THRESHOLD + 5 }, (_, i) =>
-        makeTool('server', `tool_${i}`, `Tool number ${i}`)
-    );
-
-    test('passes all tools through below the threshold', () => {
-        const few = TOOLS.slice(0, 3);
-        const result = applyToolDeferral(few, new Set());
-        expect(result).toEqual(few);
-        expect(result.some(t => t.name === SEARCH_TOOLS_TOOL_NAME)).toBe(false);
-    });
-
-    test('defers all tools behind search_tools above the threshold', () => {
-        const result = applyToolDeferral(manyTools, new Set());
-        expect(result).toHaveLength(1);
-        expect(result[0]?.name).toBe(SEARCH_TOOLS_TOOL_NAME);
-    });
-
-    test('advertises loaded tools alongside search_tools', () => {
-        const loaded = new Set(['server__tool_3', 'server__tool_7']);
-        const result = applyToolDeferral(manyTools, loaded);
-        expect(result.map(t => t.name)).toEqual([SEARCH_TOOLS_TOOL_NAME, 'server__tool_3', 'server__tool_7']);
-    });
-
-    test('provider: passes all tools through below the threshold', () => {
-        const few = TOOLS.slice(0, 3);
-        expect(applyProviderToolSearch(few)).toEqual(few);
-        expect(applyProviderToolSearch(few, { namespaced: true })).toEqual(few);
-    });
-
-    test('provider: defers all tools with a provider tool_search entry above the threshold', () => {
-        const result = applyProviderToolSearch(manyTools);
-        expect(result[0]?.type).toBe('tool_search');
-        expect(result).toHaveLength(manyTools.length + 1);
-        expect(result.slice(1).every(t => t.deferLoading === true)).toBe(true);
-    });
-
-    test('provider namespaced: groups tools into one namespace per server', () => {
-        const multiServer = [
-            ...Array.from({ length: MCP_TOOL_DEFER_THRESHOLD }, (_, i) => makeTool('github', `tool_${i}`, `GitHub tool ${i}`)),
-            makeTool('slack', 'send_message', 'Send a message to a Slack channel'),
-        ];
-        const result = applyProviderToolSearch(multiServer, {
-            namespaced: true,
-            serverDescriptions: new Map([['github', 'Manage GitHub repositories, issues and pull requests.']]),
-        });
-
-        expect(result[0]?.type).toBe('tool_search');
-        const namespaces = result.filter(t => t.type === 'namespace');
-        expect(namespaces.map(n => n.name)).toEqual(['github', 'slack']);
-        // Configured server description is used; servers without one get a generic fallback
-        expect(namespaces[0]?.description).toBe('Manage GitHub repositories, issues and pull requests.');
-        expect(namespaces[1]?.description).toBe('Tools provided by the slack MCP server.');
-
-        const github = namespaces[0]!;
-        expect(github.tools).toHaveLength(MCP_TOOL_DEFER_THRESHOLD);
-        // Children carry bare names, deferred schemas, and no redundant server prefix
-        expect(github.tools?.[0]).toMatchObject({ name: 'tool_0', deferLoading: true, description: 'GitHub tool 0' });
-        // Namespaces themselves are not deferred
-        expect(namespaces.every(n => n.deferLoading === undefined)).toBe(true);
-    });
-
-    test('keeps the search_tools description stable as tools are loaded, for cache reuse', () => {
-        const before = applyToolDeferral(manyTools, new Set())[0]?.description;
-        const after = applyToolDeferral(manyTools, new Set(['server__tool_3']))[0]?.description;
-        expect(before).toBeDefined();
-        expect(after).toBe(before!);
-    });
-});
-
-describe('toOpenaiTools provider tool search mapping', () => {
-    test('maps tool_search type to a provider tool_search tool', () => {
-        const [mapped] = toOpenaiTools([{ name: 'tool_search', type: 'tool_search', schema: {} }]) ?? [];
-        expect(mapped).toEqual({ type: 'tool_search' });
-    });
-
-    test('maps deferLoading to defer_loading on function tools', () => {
-        const tool = makeTool('github', 'create_issue', 'Create an issue');
-        const [mapped] = toOpenaiTools([{ ...tool, deferLoading: true }]) ?? [];
-        expect(mapped).toMatchObject({ type: 'function', name: tool.name, defer_loading: true });
-    });
-
-    test('omits defer_loading on regular function tools', () => {
-        const [mapped] = toOpenaiTools([makeTool('github', 'create_issue', 'Create an issue')]) ?? [];
-        expect(mapped).toMatchObject({ type: 'function' });
-        expect(mapped && 'defer_loading' in mapped).toBe(false);
-    });
-
-    test('maps namespace definitions with deferred children', () => {
-        const [mapped] = toOpenaiTools([{
-            type: 'namespace',
-            name: 'github',
-            description: 'Tools provided by the github MCP server.',
-            schema: {},
-            tools: [{ name: 'create_issue', description: 'Create an issue', schema: { type: 'object' }, deferLoading: true }],
-        }]) ?? [];
-        expect(mapped).toEqual({
-            type: 'namespace',
-            name: 'github',
-            description: 'Tools provided by the github MCP server.',
-            tools: [{
-                type: 'function',
-                name: 'create_issue',
-                description: 'Create an issue',
-                parameters: { type: 'object' },
-                strict: false,
-                defer_loading: true,
-            }],
-        });
-    });
-});
-
-describe('namespace children and strict schemas', () => {
-    test('children carry the same non-strict mode as flat function tools', () => {
-        // MCP schemas use JSON Schema formats (e.g. byte) that strict mode rejects with a 400
-        const mcpSchema = { type: 'object', properties: { data: { type: 'string', format: 'byte' } } };
-        const tool: ToolDefinition = { ...makeTool('files', 'upload', 'Upload a file'), schema: mcpSchema };
-        const [flat] = toOpenaiTools([tool]) ?? [];
-        const [namespace] = applyProviderToolSearch([...DEFERRING_TOOLS, tool], { namespaced: true })
-            .filter(t => t.type === 'namespace' && t.name === 'files');
-        const [mappedNamespace] = toOpenaiTools([namespace!]) ?? [];
-        const child = (mappedNamespace as { tools: Array<{ strict?: boolean | null; parameters: unknown }> }).tools[0]!;
-
-        expect((flat as { strict?: boolean | null }).strict).toBe(false);
-        expect(child.strict).toBe(false);
-        expect(child.parameters).toEqual(mcpSchema);
+        expect(mapped).toMatchObject({ type: 'function', name: 'files__upload', parameters: schema, strict: false });
     });
 });
 

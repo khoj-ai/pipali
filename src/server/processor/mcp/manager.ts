@@ -110,11 +110,18 @@ type McpRetryState = { attempts: number; dueAt: number };
 const retrySchedule = new Map<string, McpRetryState>();
 
 /**
- * Servers with an attempt in flight. Connecting closes any existing client
- * first, so a sweep landing on a server the startup pass is still working
- * through would tear down the handshake it is waiting on.
+ * Attempts in flight, by server. Connecting closes any existing client first, so
+ * a sweep landing on a server the startup pass is still working through would
+ * tear down the handshake it is waiting on.
  */
-const connecting = new Set<string>();
+const connecting = new Map<string, Promise<unknown>>();
+
+export function isMcpServerConnecting(serverName: string): boolean {
+    return connecting.has(serverName);
+}
+
+/** How long a tool call waits for its server to finish connecting */
+const CONNECTING_WAIT_MS = 10_000;
 
 /** Delay before attempt number `attempt` (0-based); the last delay repeats */
 export function mcpRetryDelay(attempt: number): number {
@@ -194,7 +201,6 @@ function noteMcpAttempt(serverName: string, outcome: McpAttemptOutcome, now: num
  */
 async function attemptMcpConnection(server: McpServerConfig): Promise<McpAttemptOutcome> {
     const previous = retrySchedule.get(server.name);
-    connecting.add(server.name);
     try {
         const result = await connectMcpServer(server, { oauthInteractive: false });
         if (result === 'auth_pending') {
@@ -229,8 +235,6 @@ async function attemptMcpConnection(server: McpServerConfig): Promise<McpAttempt
         const outcome = unauthorized ? 'unauthorized' : 'retryable';
         logMcpAttempt(server, outcome, previous, error);
         return outcome;
-    } finally {
-        connecting.delete(server.name);
     }
 }
 
@@ -362,6 +366,16 @@ export function stopMcpRetrySweep(): void {
  * Connect to a specific MCP server
  */
 async function connectMcpServer(config: McpServerConfig, options: McpConnectOptions = {}): Promise<McpConnectResult> {
+    const attempt = openMcpConnection(config, options);
+    connecting.set(config.name, attempt);
+    try {
+        return await attempt;
+    } finally {
+        if (connecting.get(config.name) === attempt) connecting.delete(config.name);
+    }
+}
+
+async function openMcpConnection(config: McpServerConfig, options: McpConnectOptions): Promise<McpConnectResult> {
     // Close existing connection if any
     const existingClient = activeClients.get(config.name);
     if (existingClient) {
@@ -470,20 +484,6 @@ export async function getMcpToolDefinitions(): Promise<ToolDefinition[]> {
 }
 
 /**
- * Get the configured description of each connected MCP server, by server name.
- * Used as the namespace description when MCP tools are grouped per server.
- */
-export function getMcpServerDescriptions(): Map<string, string> {
-    const descriptions = new Map<string, string>();
-    for (const client of activeClients.values()) {
-        if (client.status === 'connected' && client.serverDescription) {
-            descriptions.set(client.serverName, client.serverDescription);
-        }
-    }
-    return descriptions;
-}
-
-/**
  * Augment a tool's input schema with the operation_type property.
  * This property is required for all MCP tool calls so the confirmation system
  * can determine whether confirmation is needed based on server settings.
@@ -563,6 +563,18 @@ export function getMcpConfirmationSubType(serverName: string, operationType: 'sa
     return `${serverName}:${opTypeStr}`;
 }
 
+/** Why a server has no connection, in terms the agent can act on or pass on to the user */
+async function whyMcpServerUnavailable(serverName: string): Promise<string> {
+    const [server] = await db.select().from(McpServer).where(eq(McpServer.name, serverName));
+    if (!server) return `There is no MCP server named "${serverName}". The user may have removed it.`;
+    if (!server.enabled) return `The user switched the "${serverName}" MCP server off on the Tools page.`;
+    if (server.oauthStatus === 'auth_required' || server.oauthStatus === 'auth_pending') {
+        return `The user needs to sign in to the "${serverName}" MCP server again from the Tools page.`;
+    }
+    return `The "${serverName}" MCP server is not connected. Pipali keeps trying to reconnect it, and the user can reconnect it from the Tools page.`
+        + (server.lastError ? ` Last error: ${server.lastError}` : '');
+}
+
 /**
  * Execute an MCP tool by its namespaced name
  * @param namespacedName - e.g., "github__create_issue"
@@ -581,14 +593,11 @@ export async function executeMcpTool(
 
     const { serverName, toolName } = parsed;
 
-    // Get the client for this server
+    // A server on its way back, as after an app restart, is given time to get there
+    await Promise.race([connecting.get(serverName)?.catch(() => {}), Bun.sleep(CONNECTING_WAIT_MS)]);
     const client = activeClients.get(serverName);
-    if (!client) {
-        throw new Error(`MCP server not found: ${serverName}`);
-    }
-
-    if (client.status !== 'connected') {
-        throw new Error(`MCP server not connected: ${serverName}`);
+    if (client?.status !== 'connected') {
+        throw new Error(await whyMcpServerUnavailable(serverName));
     }
 
     // The model can still name a tool it is not offered, such as one it used earlier in the chat

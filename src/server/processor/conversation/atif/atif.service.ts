@@ -218,6 +218,13 @@ export class ATIFConversationService {
     return conversation?.parentConversationId ? 'delegated' : 'manual';
   }
 
+  /** Set keys of a conversation's `extra`, leaving its others as they are */
+  async mergeExtra(conversationId: string, extra: Record<string, unknown>): Promise<void> {
+    await db.update(Conversation)
+      .set({ extra: sql`coalesce(${Conversation.extra}, '{}'::jsonb) || ${JSON.stringify(sanitizeForJsonb(extra))}::jsonb` })
+      .where(eq(Conversation.id, conversationId));
+  }
+
   /**
    * Adds a step to a conversation
    */

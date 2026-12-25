@@ -4,35 +4,13 @@ import { REFUSAL_CATEGORIES, type RefusalInfo } from '../../../../shared';
 
 export function toOpenaiTools(tools?: ToolDefinition[]): Responses.Tool[] | undefined {
     if (!tools) return undefined;
-    return tools.map((tool): Responses.Tool => {
-        if (tool.type === 'tool_search') {
-            // Provider executes searches over tools marked defer_loading
-            return { type: 'tool_search' };
-        }
-        if (tool.type === 'namespace') {
-            return {
-                type: 'namespace',
-                name: tool.name,
-                description: tool.description ?? '',
-                tools: (tool.tools ?? []).map((child) => ({
-                    type: 'function' as const,
-                    name: child.name,
-                    description: child.description ?? undefined,
-                    parameters: child.schema,
-                    strict: false,
-                    ...(child.deferLoading ? { defer_loading: true } : {}),
-                })),
-            };
-        }
-        return {
-            type: 'function' as const,
-            name: tool.name,
-            description: tool.description ?? undefined,
-            parameters: tool.schema,
-            strict: false,
-            ...(tool.deferLoading ? { defer_loading: true } : {}),
-        };
-    });
+    return tools.map((tool): Responses.Tool => ({
+        type: 'function',
+        name: tool.name,
+        description: tool.description ?? undefined,
+        parameters: tool.schema,
+        strict: false,
+    }));
 }
 
 /**
