@@ -134,6 +134,7 @@ async function setupDefaultMcpServers(): Promise<void> {
                 'close_page',
                 'drag',
                 'evaluate_script',
+                'evaluate_script_file',
                 'fill',
                 'fill_form',
                 'handle_dialog',

@@ -253,6 +253,13 @@
       "when": 1798226978669,
       "tag": "0035_restore_dropped_flagship_choices",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798227038669,
+      "tag": "0036_enable_chrome_script_file",
+      "breakpoints": true
     }
   ]
 }
