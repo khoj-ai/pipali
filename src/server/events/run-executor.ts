@@ -13,6 +13,7 @@ import { runResearchWithConversation, ResearchPausedError } from '../processor/r
 import { PlatformBillingError } from '../http/billing-errors';
 import { PlatformAuthError } from '../http/platform-fetch';
 import { atifConversationService, type ConversationRole } from '../processor/conversation/atif/atif.service';
+import type { ATIFStep } from '../processor/conversation/atif/atif.types';
 import { buildSystemPrompt, FIRST_CONVERSATION_KEY, ModelRefusalError } from '../processor/director';
 import { loadUserContext } from '../user-context';
 import { loadMemorySettings } from '../memory/settings';
@@ -160,6 +161,24 @@ async function persistUserMessage(
 }
 
 /**
+ * Take the updates delivered to a run in flight, for its next model call.
+ *
+ * An update is saved as it arrives, which can be ahead of a reply the model was already
+ * writing without it. It moves to where the model first reads it, so later runs replay
+ * the same order: anything else misses the prompt cache and voids the reasoning since.
+ */
+async function claimInjectedSteps(conversationId: string, runHandle: RunHandle): Promise<ATIFStep[]> {
+    const steps = runHandle.injectedSteps.splice(0);
+    try {
+        const moved = await atifConversationService.moveStepsToEnd(conversationId, steps.map(step => step.step_id));
+        return moved.length > 0 ? moved : steps;
+    } catch (error) {
+        log.warn({ err: error, conversationId }, 'Failed to move updates to where the run read them');
+        return steps;
+    }
+}
+
+/**
  * Execute a run on a conversation, publishing all events to the bus.
  * Handles queued messages by looping internally.
  */
@@ -258,7 +277,7 @@ export async function executeRun(options: ExecuteRunOptions): Promise<void> {
                 runId: runIdAuthoritative,
                 // Claimed, not copied: what a run leaves unclaimed is what wakes the
                 // conversation once it settles (see parent-inbox).
-                drainInjectedSteps: () => runHandle.injectedSteps.splice(0),
+                drainInjectedSteps: () => claimInjectedSteps(conversationId, runHandle),
                 onStreamEvent: (event) => {
                     if (!ownsBus()) return;
                     if (event.kind === 'tool_call') {

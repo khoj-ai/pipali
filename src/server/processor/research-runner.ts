@@ -26,10 +26,11 @@ import { loadCatalogue, memoryPathsExtra, resolveMemoryContext, surfacedMemories
 import { recallMemories } from '../memory/recall';
 import { resolveMcpInventoryContext } from './actor/search_tools';
 import { conversationStartedAt, resolveClockContext } from './clock';
+import { resolveStepLimitReset, resolveStepLimitWarning } from './step-limit';
 import { getMcpToolDefinitions } from './mcp';
 import type { ResearchIteration } from './director/types';
 import type { ATIFStep } from './conversation/atif/atif.types';
-import { COMPACTION_SOURCE_STEPS_KEY, RAW_OUTPUT_MODEL_KEY } from './conversation/utils';
+import { COMPACTION_SOURCE_STEPS_KEY, PLATFORM_NOTICE_KIND, RAW_OUTPUT_MODEL_KEY } from './conversation/utils';
 import type { ConfirmationContext } from './confirmation';
 import { createChildLogger } from '../logger';
 import { routineHistoryPolicy, routineHistoryView } from '../automation/history';
@@ -66,7 +67,7 @@ export interface ResearchRunnerOptions {
      * Returns and clears the steps delivered to this conversation mid-run, so the
      * running loop picks them up instead of only the next run seeing them.
      */
-    drainInjectedSteps?: () => ATIFStep[];
+    drainInjectedSteps?: () => Promise<ATIFStep[]>;
     /** Callback when tool calls are about to start (before execution) */
     onToolCallStart?: (iteration: ResearchIteration) => void;
     /** Callback when an iteration completes (after execution) */
@@ -206,8 +207,9 @@ export async function* runResearchWithConversation(
         }
     };
 
-    // A compaction summarizes every step before it, so it records how many there were: a
-    // later deletion among them leaves it describing history that is gone
+    // Only messages from a compaction step onward are sent to the model. It summarizes
+    // every step before it, so it records how many there were: a later deletion among
+    // them leaves it describing history that is gone
     const persistCompaction = async (summary: string) => {
         log.info({ conversationId }, 'Inserting compaction step');
         const compactionStep = await atifConversationService.addStep(
@@ -218,11 +220,19 @@ export async function* runResearchWithConversation(
         trajectory.steps.push(compactionStep);
     };
 
+    // Save what the platform added to the context ahead of the response written with it, so
+    // later requests replay it: the response can answer it, and reads oddly without it
+    const persistAddedContext = async ({ compactionSummary, systemNotice }: ResearchIteration) => {
+        if (compactionSummary) await persistCompaction(compactionSummary);
+        if (systemNotice) await persistSystemSteps([{ message: systemNotice, extra: { kind: PLATFORM_NOTICE_KIND } }]);
+    };
+
     // The clock goes first, so what follows reads as announced at that time
     await persistSystemSteps([
         ...resolveClockContext(trajectory.steps).systemSteps,
         ...systemSteps,
         ...mcpSteps,
+        ...resolveStepLimitReset(trajectory.steps, maxIterations),
     ]);
 
     // For existing conversations, persist user message immediately.
@@ -391,8 +401,7 @@ export async function* runResearchWithConversation(
 
         // Check for final response (no tool calls means model is done)
         if (iteration.toolCalls.length === 0) {
-            // If context was compacted on final response, insert a compaction step
-            if (iteration.compactionSummary) await persistCompaction(iteration.compactionSummary);
+            await persistAddedContext(iteration);
 
             finalResponse = iteration.message || '';
             finalThought = iteration.thought;
@@ -414,9 +423,7 @@ export async function* runResearchWithConversation(
                 yield thoughtIteration;
             }
         } else if (iteration.toolResults) {
-            // If context was compacted, insert a compaction step before the agent step
-            // This marks the boundary - only messages from this point forward will be sent to the model
-            if (iteration.compactionSummary) await persistCompaction(iteration.compactionSummary);
+            await persistAddedContext(iteration);
 
             // Persist to DB and update in-memory trajectory so the director sees it in the next iteration
             const agentStep = await atifConversationService.addStep(
@@ -437,7 +444,10 @@ export async function* runResearchWithConversation(
             trajectory.steps.push(agentStep);
 
             // A long run crosses into a new time of day like a later turn does
-            await persistSystemSteps(resolveClockContext(trajectory.steps).systemSteps);
+            await persistSystemSteps([
+                ...resolveClockContext(trajectory.steps).systemSteps,
+                ...resolveStepLimitWarning(iterationCount, maxIterations),
+            ]);
 
             // Include the step_id in the iteration for the client to use as message identifier
             const iterationWithStepId = { ...iteration, stepId: agentStep.step_id };

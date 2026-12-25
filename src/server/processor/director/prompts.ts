@@ -67,8 +67,3 @@ location: <their location if known>
 Be genuine and conversational - make this feel like meeting a helpful new colleague, not an interrogation.
 Still help with whatever they asked, but weave in getting to know them naturally.
 `);
-
-export const iterationWarning = PromptTemplate.fromTemplate(`
-# ⚠️ Step Limit Warning
-You have used {current_iteration} of {max_iterations} steps. Only {remaining_iterations} steps remain.
-`.trim());

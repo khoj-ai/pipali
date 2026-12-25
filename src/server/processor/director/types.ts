@@ -41,6 +41,8 @@ export interface ResearchIteration {
     stepId?: number;
     /** Compaction summary if context was compacted by platform */
     compactionSummary?: string;
+    /** System message the platform put after the conversation for this response */
+    systemNotice?: string;
 }
 
 /**

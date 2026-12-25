@@ -148,8 +148,6 @@ interface ResearchConfig {
     chatModelAlias?: string;
     // Unique ID of current research run
     runId?: string;
-    // Step count when iteration threshold was first reached, for stable warning injection
-    thresholdStepCount?: number;
     // Conversation ID for tools that need to reference the current conversation
     conversationId?: string;
     // Whether this conversation may itself delegate
@@ -165,7 +163,7 @@ interface ResearchConfig {
     // Addresses listed in the email tool. Fixed for the run, as changing a tool misses the prompt cache
     emailAddresses?: EmailAddresses;
     // Returns and clears steps delivered to this conversation while the run is in flight
-    drainInjectedSteps?: () => ATIFStep[];
+    drainInjectedSteps?: () => Promise<ATIFStep[]>;
 }
 
 export type ProviderToolSearchMode = 'off' | 'flat' | 'namespaced';
@@ -761,18 +759,13 @@ async function resolveProviderToolSearchMode(chatModelId?: number, user?: typeof
     }
 }
 
-/** First step that carries the step-limit warning: the last tenth of a run, at most 10 steps. */
-export function stepLimitWarningThreshold(maxIterations: number): number {
-    return maxIterations - Math.min(10, Math.ceil(maxIterations * 0.1));
-}
-
 /**
  * Pick the next tool to use based on the current query and previous iterations
  */
 async function pickNextTool(
     config: ResearchConfig
 ): Promise<ResearchIteration> {
-    const { startedAt, location, language, username, userContext, currentIteration = 0, maxIterations, thresholdStepCount } = config;
+    const { startedAt, location, language, username, userContext, currentIteration = 0, maxIterations } = config;
     const isLast = currentIteration >= maxIterations - 1;
 
     // Get all tools (built-in + delegation + MCP). A delegated task does its own work
@@ -785,7 +778,6 @@ async function pickNextTool(
     );
     const toolChoice = isLast ? 'none' : 'auto';
 
-    const now = new Date();
     // Rebuilt from the same inputs it was written with, so an unchanged setting keeps the prompt a stable prefix
     const systemPrompt = config.systemPrompt ?? await buildSystemPrompt({
         startedAt,
@@ -806,42 +798,11 @@ async function pickNextTool(
         s => s.source === 'system' && s.extra?.kind !== MEMORY_RECALL_KIND);
     const isFirstIteration = !hasSystemStep;
 
-    // Warning is stably inserted after threshold step to preserve context cache.
-    // Warning is only shown to model, not persisted in DB
-    const iterationThreshold = stepLimitWarningThreshold(maxIterations);
-    let messages: ATIFTrajectory = config.chatHistory;
-
-    if (currentIteration >= iterationThreshold && thresholdStepCount !== undefined) {
-        const remainingIterations = maxIterations - iterationThreshold;
-        const iterationWarning = await prompts.iterationWarning.format({
-            current_iteration: String(iterationThreshold),
-            max_iterations: String(maxIterations),
-            remaining_iterations: String(remainingIterations),
-        });
-
-        const warningStep = {
-            step_id: -1, // Ephemeral, not persisted
-            timestamp: now.toISOString(),
-            source: 'system' as const,
-            message: iterationWarning,
-        };
-
-        // Insert at the stable position captured when threshold was first reached
-        messages = {
-            ...config.chatHistory,
-            steps: [
-                ...config.chatHistory.steps.slice(0, thresholdStepCount),
-                warningStep,
-                ...config.chatHistory.steps.slice(thresholdStepCount),
-            ],
-        };
-    }
-
     try {
         // Send message to model to pick next tool
         const response = await sendMessageToModel(
             "",
-            messages,
+            config.chatHistory,
             systemPrompt,
             tools,
             toolChoice,
@@ -896,6 +857,7 @@ async function pickNextTool(
                 rawModel: response.rawModel,
                 systemPrompt: isFirstIteration ? systemPrompt : undefined,
                 compactionSummary: response.compactionSummary,
+                systemNotice: response.systemNotice,
             };
         }
 
@@ -936,6 +898,7 @@ async function pickNextTool(
                 rawModel: response.rawModel,
                 systemPrompt: isFirstIteration ? systemPrompt : undefined,
                 compactionSummary: response.compactionSummary,
+                systemNotice: response.systemNotice,
             };
         }
 
@@ -953,6 +916,7 @@ async function pickNextTool(
             rawModel: response.rawModel,
             systemPrompt: isFirstIteration ? systemPrompt : undefined,
             compactionSummary: response.compactionSummary,
+            systemNotice: response.systemNotice,
         };
     } catch (error) {
         if (config.abortSignal?.aborted) throw new ResearchPausedError();
@@ -1250,8 +1214,6 @@ const MAX_RETRY_WARNINGS = 2;
  * Supports pause via abortSignal. Resume is handled by reloading chat history from DB.
  */
 export async function* research(config: ResearchConfig): AsyncGenerator<ResearchIteration> {
-    const iterationThreshold = stepLimitWarningThreshold(config.maxIterations);
-    let thresholdStepCount: number | undefined = config.thresholdStepCount;
     let retryWarnings = 0;
     let lastWarning = '';
     // Persists across iterations so one-time reminders only fire once per research run
@@ -1286,18 +1248,13 @@ export async function* research(config: ResearchConfig): AsyncGenerator<Research
         // Updates delivered while this run was in flight - a background command
         // exiting, a delegated task reporting back. Already persisted, so this only
         // brings them into the trajectory the next request is built from.
-        const injectedSteps = config.drainInjectedSteps?.() ?? [];
+        const injectedSteps = await config.drainInjectedSteps?.() ?? [];
         if (injectedSteps.length > 0) {
             config.chatHistory.steps.push(...injectedSteps);
             log.info({ count: injectedSteps.length, iteration: i }, 'Picked up updates delivered mid-run');
         }
 
-        // Capture step count when we first hit the threshold
-        if (i === iterationThreshold && thresholdStepCount === undefined) {
-            thresholdStepCount = config.chatHistory.steps.length;
-        }
-
-        const iteration = await pickNextTool({ ...config, memoryCatalogue, currentIteration: i, thresholdStepCount, loadedMcpTools, providerToolSearch, emailAddresses });
+        const iteration = await pickNextTool({ ...config, memoryCatalogue, currentIteration: i, loadedMcpTools, providerToolSearch, emailAddresses });
         // A stop landing as the call completes drops its answer too
         if (config.abortSignal?.aborted) throw new ResearchPausedError();
         if (iteration.compactionSummary && config.currentMemoryCatalogue) {
