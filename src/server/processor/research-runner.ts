@@ -24,10 +24,10 @@ import { loadUserContext } from '../user-context';
 import { loadMemorySettings } from '../memory/settings';
 import { loadCatalogue, memoryPathsExtra, resolveMemoryContext, surfacedMemories, MEMORY_RECALL_KIND } from '../memory';
 import { recallMemories } from '../memory/recall';
-import { resolveMcpInventoryContext } from './actor/search_tools';
+import { extendMcpCatalog, mcpCatalogExtra, readMcpCatalog, resolveMcpInventoryContext } from './actor/search_tools';
 import { conversationStartedAt, resolveClockContext } from './clock';
 import { resolveStepLimitReset, resolveStepLimitWarning } from './step-limit';
-import { getMcpToolDefinitions } from './mcp';
+import { getMcpToolDefinitions, isMcpServerConnecting } from './mcp';
 import type { ResearchIteration } from './director/types';
 import type { ATIFStep } from './conversation/atif/atif.types';
 import { COMPACTION_SOURCE_STEPS_KEY, PLATFORM_NOTICE_KIND, RAW_OUTPUT_MODEL_KEY } from './conversation/utils';
@@ -176,19 +176,30 @@ export async function* runResearchWithConversation(
         freshBaseline: history?.freshCatalogue,
     });
 
-    // Tool schemas are rebuilt every iteration but the inventory naming them is
-    // frozen in the system prompt, so announce what has changed since. Non-fatal:
-    // an unreachable MCP server must not cost the user their turn.
-    let mcpSteps: Array<{ message: string; extra: Record<string, unknown> }> = [];
-    try {
-        mcpSteps = resolveMcpInventoryContext({
-            steps: trajectory.steps,
-            mcpTools: await getMcpToolDefinitions(),
-            isNewConversation,
-        }).systemSteps;
-    } catch (error) {
-        log.warn({ err: error, conversationId }, 'Failed to resolve MCP tool inventory changes');
-    }
+    // Requests carry the external tools in the conversation's catalog, not the ones
+    // connected now, so tools that connected since are added to it and any change is
+    // announced. Non-fatal: MCP servers must not cost the user their turn.
+    const resolveMcpChanges = async () => {
+        try {
+            const connected = await getMcpToolDefinitions();
+            const saved = readMcpCatalog(trajectory.extra);
+            const catalog = extendMcpCatalog(saved, connected);
+            if (catalog !== saved) {
+                const extra = mcpCatalogExtra(catalog);
+                trajectory.extra = { ...trajectory.extra, ...extra };
+                await atifConversationService.mergeExtra(conversationId, extra);
+            }
+            // Without a system prompt yet, the one about to be written lists the current tools
+            if (!trajectory.steps.some(step => step.source === 'system')) return [];
+            return resolveMcpInventoryContext({
+                steps: trajectory.steps, catalog, connected, isConnecting: isMcpServerConnecting,
+            }).systemSteps;
+        } catch (error) {
+            log.warn({ err: error, conversationId }, 'Failed to resolve MCP tool changes');
+            return [];
+        }
+    };
+    const mcpSteps = await resolveMcpChanges();
 
     const persistSystemSteps = async (steps: Array<{ message: string; extra: Record<string, unknown> }>) => {
         for (const step of steps) {
@@ -443,9 +454,10 @@ export async function* runResearchWithConversation(
             );
             trajectory.steps.push(agentStep);
 
-            // A long run crosses into a new time of day like a later turn does
+            // A long run crosses into a new time of day, or sees a server connect, like a later turn does
             await persistSystemSteps([
                 ...resolveClockContext(trajectory.steps).systemSteps,
+                ...await resolveMcpChanges(),
                 ...resolveStepLimitWarning(iterationCount, maxIterations),
             ]);
 

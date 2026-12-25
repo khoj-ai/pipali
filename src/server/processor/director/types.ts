@@ -3,6 +3,7 @@
 import type { Responses } from 'openai/resources/responses/responses';
 import type { ATIFMetrics, ATIFObservationResult, ATIFToolCall } from "../conversation/atif/atif.types";
 import type { ConfirmationContext } from "../confirmation";
+import type { McpCatalog } from "../actor/search_tools";
 import type { User } from "../../db/schema";
 
 export interface ToolCall {
@@ -70,8 +71,8 @@ export interface ToolExecutionContext {
     runId?: string;
     /** Tracks one-time reminders shown during this research run (persists across iterations) */
     shownReminders?: Set<string>;
-    /** MCP tools whose full schemas are advertised to the model; search_tools and direct calls add to it */
-    loadedMcpTools?: Set<string>;
+    /** External tools this conversation knows, for search_tools to search */
+    mcpCatalog?: McpCatalog;
     /** Owner of this run, for tools that create or read other conversations */
     user?: typeof User.$inferSelect;
     /** Concrete model backing this run, used to derive delegated model policy */

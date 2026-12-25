@@ -11,6 +11,7 @@ export {
     executeMcpTool,
     closeMcpClients,
     getMcpServerStatuses,
+    isMcpServerConnecting,
     isMcpTool,
     parseNamespacedToolName,
 } from './manager';

@@ -1,6 +1,7 @@
 import { test, expect, describe } from 'bun:test';
 import { truncateToolOutput, MAX_TOOL_OUTPUT_CHARS, buildSystemPrompt, research, ResearchPausedError, ModelRefusalError, FIRST_CONVERSATION_KEY } from '../../src/server/processor/director';
 import { isFirstRunEasterEgg } from '../../src/server/utils';
+import { buildMcpInventoryForPrompt } from '../../src/server/processor/actor/search_tools';
 import { MEMORY_RECALL_KIND } from '../../src/server/memory';
 import type { ATIFTrajectory, ATIFStep } from '../../src/server/processor/conversation/atif/atif.types';
 
@@ -256,8 +257,11 @@ describe('research system prompt clock', () => {
     // prefix and the provider drops the cache and the reasoning held against it.
     test('rebuilds the prompt a conversation was started with on a follow-up', async () => {
         const startedAt = new Date(2026, 10, 18, 9);
+        // External tools that are all gone by the follow-up, as this test connects none
+        const mcpInventory = buildMcpInventoryForPrompt(Array.from({ length: 20 }, (_, i) => ({ name: `browser__tool_${i}`, schema: {} })));
         const written = await buildSystemPrompt({
             startedAt,
+            mcpInventory,
             language: 'fr',
             modelName: 'gpt-6.2-sol',
             isFirstEverConversation: true,
@@ -265,6 +269,7 @@ describe('research system prompt clock', () => {
         expect(written).toContain('Provide frequent, user-visible intermediary updates');
         expect(written).toContain('# First Conversation');
         expect(written).toContain('French');
+        expect(written).toContain('browser: tool_0');
 
         const history = trajectory([
             { source: 'system', message: written, extra: { [FIRST_CONVERSATION_KEY]: true } },
