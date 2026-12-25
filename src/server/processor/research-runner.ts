@@ -26,6 +26,7 @@ import { loadCatalogue, memoryPathsExtra, resolveMemoryContext, surfacedMemories
 import { recallMemories } from '../memory/recall';
 import { resolveMcpInventoryContext } from './actor/search_tools';
 import { conversationStartedAt, resolveClockContext } from './clock';
+import { resolveStepLimitReset, resolveStepLimitWarning } from './step-limit';
 import { getMcpToolDefinitions } from './mcp';
 import type { ResearchIteration } from './director/types';
 import type { ATIFStep } from './conversation/atif/atif.types';
@@ -231,6 +232,7 @@ export async function* runResearchWithConversation(
         ...resolveClockContext(trajectory.steps).systemSteps,
         ...systemSteps,
         ...mcpSteps,
+        ...resolveStepLimitReset(trajectory.steps, maxIterations),
     ]);
 
     // For existing conversations, persist user message immediately.
@@ -442,7 +444,10 @@ export async function* runResearchWithConversation(
             trajectory.steps.push(agentStep);
 
             // A long run crosses into a new time of day like a later turn does
-            await persistSystemSteps(resolveClockContext(trajectory.steps).systemSteps);
+            await persistSystemSteps([
+                ...resolveClockContext(trajectory.steps).systemSteps,
+                ...resolveStepLimitWarning(iterationCount, maxIterations),
+            ]);
 
             // Include the step_id in the iteration for the client to use as message identifier
             const iterationWithStepId = { ...iteration, stepId: agentStep.step_id };
