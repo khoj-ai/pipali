@@ -896,6 +896,7 @@ async function pickNextTool(
                 rawModel: response.rawModel,
                 systemPrompt: isFirstIteration ? systemPrompt : undefined,
                 compactionSummary: response.compactionSummary,
+                systemNotice: response.systemNotice,
             };
         }
 
@@ -936,6 +937,7 @@ async function pickNextTool(
                 rawModel: response.rawModel,
                 systemPrompt: isFirstIteration ? systemPrompt : undefined,
                 compactionSummary: response.compactionSummary,
+                systemNotice: response.systemNotice,
             };
         }
 
@@ -953,6 +955,7 @@ async function pickNextTool(
             rawModel: response.rawModel,
             systemPrompt: isFirstIteration ? systemPrompt : undefined,
             compactionSummary: response.compactionSummary,
+            systemNotice: response.systemNotice,
         };
     } catch (error) {
         if (config.abortSignal?.aborted) throw new ResearchPausedError();

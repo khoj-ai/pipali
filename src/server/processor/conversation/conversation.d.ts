@@ -31,6 +31,8 @@ export interface ResponseWithThought {
     usage?: UsageMetrics;
     /** Compaction summary if context was compacted by platform */
     compactionSummary?: string;
+    /** System message the platform put after the conversation for this response */
+    systemNotice?: string;
     /** Set when the model declined to respond; its other fields hold whatever came before */
     refusal?: RefusalInfo;
 }

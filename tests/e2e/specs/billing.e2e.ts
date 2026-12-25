@@ -10,6 +10,7 @@ import { ChatPage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
 import { signedInAs } from '../helpers/signed-in';
 import { runInDesktopApp } from '../helpers/desktop-app';
+import { requestsFor } from '../helpers/mock-requests';
 import type { BillingSummary, TopUpResult } from '../../../src/shared';
 
 test.describe('Billing', () => {
@@ -67,6 +68,25 @@ test.describe('Billing', () => {
         await expect(chatPage.assistantMessages.last()).toContainText('Picked up where we left off.');
         await expect(spinners).toHaveCount(0);
         expect(charges).toEqual([4000]);
+    });
+
+    test('a low credits notice stays in the conversation, ahead of the step that read it', async ({ page, request }) => {
+        const prompt = 'work until credits run low';
+        const notice = 'Mock notice: credits are low.';
+        const chatPage = new ChatPage(page);
+        await chatPage.goto();
+        await chatPage.sendMessage(prompt);
+        await expect(chatPage.assistantMessages.last()).toContainText('Wrapped up as credits are low.');
+
+        const res = await request.get(`/api/chat/${await chatPage.waitForConversationId()}/history`);
+        const { history } = await res.json() as { history: { message?: string; tool_calls?: { tool_call_id: string }[] }[] };
+        const noticeIndex = history.findIndex(step => step.message === notice);
+        expect(noticeIndex).toBeGreaterThan(0);
+        expect(history[noticeIndex + 1]!.tool_calls?.[0]?.tool_call_id).toBe('tc-low-credits-1');
+
+        // Sent back from then on, but not shown to the user
+        expect((await requestsFor(prompt)).at(-1)!.systemUpdates).toContain(notice);
+        await expect(page.getByText(notice)).toHaveCount(0);
     });
 
     test('the computer is kept awake only while a run is going', async ({ page }) => {

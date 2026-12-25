@@ -14,6 +14,7 @@ import { db, getChatModelById, getDefaultChatModel } from '../db';
 import { Conversation, type User } from '../db/schema';
 import type { ATIFStep } from '../processor/conversation/atif/atif.types';
 import { sendMessageToFastModel, sendMessageToModel } from '../processor/conversation';
+import { PLATFORM_NOTICE_KIND } from '../processor/conversation/utils';
 import { CLOCK_KIND, formatExactLocalDateTime } from '../processor/clock';
 import { MCP_INVENTORY_KIND } from '../processor/actor/search_tools';
 import { MEMORY_STATE_KIND, MEMORY_UPDATE_KIND } from '../memory';
@@ -35,7 +36,9 @@ You are given the summary so far, which may be empty, and the runs that follow i
 - Work left unfinished or promised
 Where runs disagree, the later run holds. Leave out what a later run cannot use, like greetings and how tools were called.`;
 
-const SKIPPED_SYSTEM_KINDS = new Set([CLOCK_KIND, MCP_INVENTORY_KIND, MEMORY_STATE_KIND, MEMORY_UPDATE_KIND]);
+const SKIPPED_SYSTEM_KINDS = new Set([
+    CLOCK_KIND, MCP_INVENTORY_KIND, MEMORY_STATE_KIND, MEMORY_UPDATE_KIND, PLATFORM_NOTICE_KIND,
+]);
 
 function resultText(content: string | Array<{ type: string; [key: string]: string }>): string {
     return typeof content === 'string'

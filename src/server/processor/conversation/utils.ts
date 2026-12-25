@@ -57,6 +57,9 @@ function convertToOpenAIImageContent(content: ContentItem[], omittedImages: Set<
     }) as Responses.ResponseInputMessageContentList;
 }
 
+/** Kind of the system steps holding what the platform told the model, see ResponseWithThought.systemNotice */
+export const PLATFORM_NOTICE_KIND = 'platform_notice';
+
 /** Set on a compaction step to how many steps came before it when it was made */
 export const COMPACTION_SOURCE_STEPS_KEY = 'source_steps';
 

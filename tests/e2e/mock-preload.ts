@@ -245,6 +245,7 @@ function getMockResponse(query: string, ctx?: MockCtx): ResponseWithThought | Pr
         })),
         thought: iteration.thought,
         compactionSummary: iteration.compactionSummary,
+        systemNotice: iteration.systemNotice,
     };
     return iteration.responseDelayMs ? Bun.sleep(iteration.responseDelayMs).then(() => response) : response;
 }

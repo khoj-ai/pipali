@@ -39,6 +39,7 @@ function startProviders() {
                     { type: 'message', id: `msg_${issued}`, role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: `${account} answer`, annotations: [] }] },
                 ],
                 usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+                metadata: { system_notice: `${account} notice` },
             };
             const event = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
             return new Response(
@@ -147,6 +148,7 @@ describe('reasoning replay across a model switch', () => {
     test("a provider's kind, not its name, decides whether it is the platform", async () => {
         const reply = await sendMessageToModel('hello', undefined, undefined, undefined, 'auto', false, false, undefined, NAMED_PIPALI);
         expect(reply.message).toBe('openai answer');
+        expect(reply.systemNotice).toBe('openai notice');
         expect(providers.storage).toEqual([{ store: false, include: ['reasoning.encrypted_content'] }]);
 
         // The platform's key is a signed-in access token, never the stored one

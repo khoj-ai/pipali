@@ -25,6 +25,8 @@ export interface MockIteration {
     toolResults?: MockToolResult[];
     // Summary of the context the platform compacted to answer, as its response reports one
     compactionSummary?: string;
+    // System message the platform put after the conversation, as its response reports one
+    systemNotice?: string;
     // Holds this response open without blocking the server, so things can happen during it
     responseDelayMs?: number;
 }
@@ -1233,6 +1235,20 @@ export function outOfCreditsScenario(): MockScenario {
     };
 }
 
+/** The platform asks the agent to wrap up as credits run low */
+export function lowCreditsScenario(): MockScenario {
+    return {
+        name: 'low-credits',
+        queryPattern: '^work until credits run low$',
+        iterations: [{
+            thought: 'Checking one last thing.',
+            toolCalls: [{ function_name: 'read_file', arguments: { path: '/tmp/pipali/no-such-note.txt' }, tool_call_id: 'tc-low-credits-1' }],
+            systemNotice: 'Mock notice: credits are low.',
+        }],
+        finalResponse: 'Wrapped up as credits are low.',
+    };
+}
+
 /** Resuming a turn the platform refused, slow enough to see it running */
 export function continueScenario(): MockScenario {
     return {
@@ -1299,6 +1315,7 @@ export const defaultMockScenarios: MockScenario[] = [
     addMcpServerScenario(),
     outOfFreeCreditsScenario(),
     outOfCreditsScenario(),
+    lowCreditsScenario(),
     continueScenario(),
     refusalScenario(),
     compactingRoutineScenario(),

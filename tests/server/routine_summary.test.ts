@@ -42,6 +42,7 @@ describe('renderRun', () => {
             step('user', 'Markets were calm all week', { extra: { is_compaction: true } }),
             step('system', '# Routine run\nTrigger: schedule', { extra: { kind: 'routine_trigger' } }),
             step('system', 'Current Date, Time: Monday', { extra: { kind: 'clock' } }),
+            step('system', 'Credits are low', { extra: { kind: 'platform_notice' } }),
             step('system', '# Memory recalled\nThe user reads at 7am', { extra: { kind: 'memory_recall' } }),
             step('system', '# Memory updated', { extra: { kind: 'memory_update' } }),
             step('agent', '', { tool_calls: [{ tool_call_id: 'c', function_name: 'search_web', arguments: { query: 'news' } }] }),

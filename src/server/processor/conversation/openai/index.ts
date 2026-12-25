@@ -145,6 +145,7 @@ export async function sendMessageToGpt(
     if (compactionSummary) {
         log.info('Context was compacted by platform');
     }
+    const systemNotice = metadata?.system_notice as string | undefined;
 
-    return { thought, message: outputText?.trim(), raw: response.output, usage, compactionSummary, refusal: getRefusal(response) };
+    return { thought, message: outputText?.trim(), raw: response.output, usage, compactionSummary, systemNotice, refusal: getRefusal(response) };
 }
