@@ -106,6 +106,10 @@ describe('searchTools', () => {
         expect(result.compiled).toContain('No search pattern');
     });
 
+    test.each([[null], [{ query: ['issue', 'pull'] }]])('treats malformed arguments as an empty query: %j', (args) => {
+        expect(searchTools(args as never, TOOLS).matches).toEqual([]);
+    });
+
     test('tells the model matched tools are now available', () => {
         const result = searchTools({ query: 'slack' }, TOOLS);
         expect(result.compiled).toContain('now loaded');
@@ -157,10 +161,10 @@ describe('searchTools ranking', () => {
     test('reports the total, the number shown, and which servers were cut off', () => {
         const result = searchTools({ query: 'email|mail|inbox|message' }, INCIDENT_TOOLS);
         expect(result.totalMatches).toBe(34);
-        expect(result.matches).toHaveLength(15);
+        expect(result.matches).toHaveLength(20);
         expect(result.truncated).toBe(true);
-        expect(result.compiled).toContain('Found 34 matching tool(s), showing the 15 most relevant');
-        expect(result.compiled).toContain('19 more matched but were not shown');
+        expect(result.compiled).toContain('Found 34 matching tool(s), showing the 20 most relevant');
+        expect(result.compiled).toContain('14 more matched but were not shown');
         expect(result.compiled).toContain('chrome-browser');
         expect(result.compiled).toContain('Narrow the pattern');
     });

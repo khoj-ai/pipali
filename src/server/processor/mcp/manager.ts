@@ -487,6 +487,7 @@ export function getMcpServerDescriptions(): Map<string, string> {
  * Augment a tool's input schema with the operation_type property.
  * This property is required for all MCP tool calls so the confirmation system
  * can determine whether confirmation is needed based on server settings.
+ * What safe and unsafe mean is stated once, in the director's system prompt.
  */
 export function augmentSchemaWithOperationType(originalSchema: Record<string, unknown>): Record<string, unknown> {
     const schema = { ...originalSchema };
@@ -498,16 +499,6 @@ export function augmentSchemaWithOperationType(originalSchema: Record<string, un
         operation_type: {
             type: 'string',
             enum: ['safe', 'unsafe'],
-            description: `
-Indicate whether this action is safe (no lasting side effects, can be undone) or unsafe (has lasting side effects, cannot be easily undone).
-Use safe for search, read, list, draft, and fill operations.
-Use unsafe for send, submit, delete, post, and publish style actions with permanent effects.
-Examples:
-- Filling a form is safe, submitting it is unsafe.
-- Filling a shopping cart is safe, placing the order is unsafe.
-- Drafting an email is safe, sending it is unsafe.
-- Doing a web search is safe, posting on social media is unsafe.
-`.trim(),
         },
     };
 

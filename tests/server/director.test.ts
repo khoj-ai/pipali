@@ -167,6 +167,14 @@ describe('buildSystemPrompt', () => {
         expect(prompt).not.toContain('<connected_tools>');
         expect(prompt).not.toContain('{mcp_context}');
     });
+
+    // Tool definitions carry only the label's two values, and a server can connect after the prompt is written
+    test('says what a safe and an unsafe operation_type mean, even before any MCP server connects', async () => {
+        const prompt = await buildSystemPrompt({ username: 'TestUser' });
+
+        expect(prompt).toContain('takes an operation_type');
+        expect(prompt).toContain('Filling a form is safe, submitting it is unsafe.');
+    });
 });
 
 const trajectory = (steps: Array<Partial<ATIFStep>>): ATIFTrajectory => ({

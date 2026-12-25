@@ -16,10 +16,10 @@ import { parseNamespacedToolName } from '../mcp';
 
 /**
  * Defer MCP tool schemas behind search when more than this many are connected.
- * Set above the default install's tool count (chrome-browser seeds 17 enabled
- * tools) so deferral only engages once additional servers are connected.
+ * Set below the default install's tool count (chrome-browser seeds 18 enabled
+ * tools), as most conversations never use the browser.
  */
-export const MCP_TOOL_DEFER_THRESHOLD = 30;
+export const MCP_TOOL_DEFER_THRESHOLD = 15;
 
 /**
  * Whether tool schemas leave the model's context for this tool list. The single
@@ -33,7 +33,8 @@ export function shouldDeferMcpTools(mcpTools: ToolDefinition[]): boolean {
 
 export const SEARCH_TOOLS_TOOL_NAME = 'search_tools';
 
-const MAX_SEARCH_RESULTS = 15;
+/** Fits every tool chrome-browser enables by default, so one search loads the whole server */
+const MAX_SEARCH_RESULTS = 20;
 const MAX_RESULT_DESCRIPTION_CHARS = 500;
 const MAX_PATTERN_CHARS = 200;
 
@@ -330,7 +331,8 @@ function summarizeHidden(hidden: ToolDefinition[]): string {
  */
 export function searchTools(args: SearchToolsArgs, mcpTools: ToolDefinition[]): SearchToolsResult {
     const empty = { matches: [], totalMatches: 0, truncated: false };
-    const pattern = (args.query ?? '').trim();
+    // Written by the model, so the arguments may not match the tool's schema
+    const pattern = typeof args?.query === 'string' ? args.query.trim() : '';
     if (!pattern) {
         return { ...empty, compiled: 'No search pattern provided. Pass a regular expression to match against tool names and descriptions.' };
     }
