@@ -25,6 +25,8 @@ export interface MockIteration {
     toolResults?: MockToolResult[];
     // Summary of the context the platform compacted to answer, as its response reports one
     compactionSummary?: string;
+    // Holds this response open without blocking the server, so things can happen during it
+    responseDelayMs?: number;
 }
 
 export interface MockScenario {
@@ -948,14 +950,15 @@ export function backgroundUpdateMidRunScenario(): MockScenario {
         queryPattern: '^report the background command while working$',
         iterations: [
             backgroundCommandIteration(
-                'echo mid-run-marker',
+                'sleep 1; echo mid-run-marker',
                 'tc-bg-mid-run-1',
                 'Starting the quick job, then carrying on.',
             ),
-            // Steps for the update to arrive during, and iteration boundaries for it to
-            // be picked up at.
+            // The command exits while the first of these responses is being written, so the
+            // update is first read by the request for the second.
             ...Array.from({ length: 3 }, (_, i) => ({
                 thought: `Carrying on with part ${i + 1} while it runs.`,
+                responseDelayMs: i === 0 ? 4000 : undefined,
                 toolCalls: [
                     {
                         function_name: 'list_files',

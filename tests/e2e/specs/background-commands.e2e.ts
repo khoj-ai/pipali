@@ -12,7 +12,7 @@ import { Selectors } from '../helpers/selectors';
 import { stopAllActiveConversations, stopAllActiveRunsFromHome } from '../helpers/cleanup';
 import { carriesUpdate, requestsFor, type RequestRecord } from '../helpers/mock-requests';
 
-type SystemStep = { source: string; message?: string; extra?: { kind?: string } };
+type SystemStep = { source: string; message?: string; extra?: { kind?: string }; tool_calls?: { tool_call_id: string }[] };
 
 async function historyOf(request: APIRequestContext, conversationId: string): Promise<SystemStep[]> {
     const res = await request.get(`/api/chat/${conversationId}/history`);
@@ -114,6 +114,14 @@ test.describe('Background commands', () => {
         const records = await requestsFor(prompt);
         expect(runsIn(records)).toHaveLength(1);
         expect(carriesUpdate(records, 'mid-run-marker')).toBe(true);
+
+        // Saved where the model first read it, not where it arrived, so the next run
+        // replays the conversation in the order this one sent it.
+        const steps = await historyOf(request, conversationId);
+        const callIndex = (id: string) => steps.findIndex(step => step.tool_calls?.some(call => call.tool_call_id === id));
+        const updateIndex = steps.findIndex(step => step.extra?.kind === 'background_command_update');
+        expect(updateIndex).toBe(callIndex('tc-bg-mid-run-list-1') + 1);
+        expect(updateIndex).toBeLessThan(callIndex('tc-bg-mid-run-list-2'));
 
         // So nothing wakes the conversation afterwards to report it a second time.
         await page.waitForTimeout(6000);

@@ -165,7 +165,7 @@ interface ResearchConfig {
     // Addresses listed in the email tool. Fixed for the run, as changing a tool misses the prompt cache
     emailAddresses?: EmailAddresses;
     // Returns and clears steps delivered to this conversation while the run is in flight
-    drainInjectedSteps?: () => ATIFStep[];
+    drainInjectedSteps?: () => Promise<ATIFStep[]>;
 }
 
 export type ProviderToolSearchMode = 'off' | 'flat' | 'namespaced';
@@ -1286,7 +1286,7 @@ export async function* research(config: ResearchConfig): AsyncGenerator<Research
         // Updates delivered while this run was in flight - a background command
         // exiting, a delegated task reporting back. Already persisted, so this only
         // brings them into the trajectory the next request is built from.
-        const injectedSteps = config.drainInjectedSteps?.() ?? [];
+        const injectedSteps = await config.drainInjectedSteps?.() ?? [];
         if (injectedSteps.length > 0) {
             config.chatHistory.steps.push(...injectedSteps);
             log.info({ count: injectedSteps.length, iteration: i }, 'Picked up updates delivered mid-run');

@@ -234,7 +234,7 @@ function getMockResponse(query: string, ctx?: MockCtx): ResponseWithThought | Pr
     }
 
     // Return in the format expected by director (ResponseOutputItem[] for tool calls)
-    return {
+    const response: ResponseWithThought = {
         message: undefined,
         raw: iteration.toolCalls.map((tc) => ({
             type: 'function_call' as const,
@@ -246,6 +246,7 @@ function getMockResponse(query: string, ctx?: MockCtx): ResponseWithThought | Pr
         thought: iteration.thought,
         compactionSummary: iteration.compactionSummary,
     };
+    return iteration.responseDelayMs ? Bun.sleep(iteration.responseDelayMs).then(() => response) : response;
 }
 
 /**

@@ -66,7 +66,7 @@ export interface ResearchRunnerOptions {
      * Returns and clears the steps delivered to this conversation mid-run, so the
      * running loop picks them up instead of only the next run seeing them.
      */
-    drainInjectedSteps?: () => ATIFStep[];
+    drainInjectedSteps?: () => Promise<ATIFStep[]>;
     /** Callback when tool calls are about to start (before execution) */
     onToolCallStart?: (iteration: ResearchIteration) => void;
     /** Callback when an iteration completes (after execution) */
