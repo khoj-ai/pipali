@@ -1,5 +1,5 @@
 import { useSyncExternalStore, useCallback } from 'react';
-import type { VoiceGender, VoiceMode } from '../utils/voice/voice-config';
+import { VOICE_GENDERS, type VoiceGender, type VoiceMode } from '../utils/voice/voice-config';
 
 /**
  * Per-device voice settings. While feature flag is off, no voice UI renders and
@@ -38,7 +38,7 @@ export function parseVoiceSettings(raw: string | null): VoiceSettings {
         const mode = enabled && (parsed.mode === 'ask_first' || parsed.mode === 'speak_freely' || parsed.mode === 'off')
             ? parsed.mode : 'off';
         const last = parsed.lastActiveMode === 'speak_freely' ? 'speak_freely' : 'ask_first';
-        const gender = parsed.gender === 'female' ? 'female' : 'male';
+        const gender = VOICE_GENDERS.includes(parsed.gender) ? parsed.gender : DEFAULTS.gender;
         return { enabled, mode, lastActiveMode: mode !== 'off' ? mode : last, gender };
     } catch {
         return DEFAULTS;

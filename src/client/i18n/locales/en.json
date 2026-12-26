@@ -134,7 +134,8 @@
             "label": "Voice",
             "hint": "How Pipali sounds when it reads aloud.",
             "female": "Female",
-            "male": "Male"
+            "male": "Male",
+            "neutral": "Neutral"
         },
         "status": {
             "idle": "Listening for \"Hey Pipali…\" — tap to talk",

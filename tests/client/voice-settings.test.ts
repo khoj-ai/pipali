@@ -27,8 +27,8 @@ describe('parseVoiceSettings', () => {
             .toEqual({ enabled: true, mode: 'off', lastActiveMode: 'ask_first', gender: 'male' });
     });
 
-    test('chosen voice survives a reload', () => {
-        expect(parseVoiceSettings('{"v":1,"enabled":true,"mode":"off","lastActiveMode":"ask_first","gender":"female"}').gender)
-            .toBe('female');
+    test.each(['female', 'male', 'neutral'])('chosen %s voice survives a reload', (gender) => {
+        expect(parseVoiceSettings(`{"v":1,"enabled":true,"mode":"off","lastActiveMode":"ask_first","gender":"${gender}"}`).gender)
+            .toBe(gender);
     });
 });

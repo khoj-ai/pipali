@@ -379,7 +379,8 @@
             "label": "声",
             "hint": "Pipaliが読み上げるときの声。",
             "female": "女性",
-            "male": "男性"
+            "male": "男性",
+            "neutral": "中性的"
         },
         "status": {
             "idle": "「Hey Pipali…」の呼びかけを待機中 — タップして話す",

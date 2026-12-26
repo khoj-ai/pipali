@@ -13,7 +13,7 @@ import { ApprovalsSection } from './ApprovalsSection';
 import { EmailRecipientsSection } from './EmailRecipientsSection';
 import { BillingSection } from './BillingSection';
 import { useVoiceSettings } from '../../hooks/useVoiceSettings';
-import type { VoiceGender } from '../../utils/voice/voice-config';
+import { VOICE_GENDERS, type VoiceGender } from '../../utils/voice/voice-config';
 
 export type SettingsTab = 'profile' | 'permissions' | 'billing';
 
@@ -464,8 +464,9 @@ export function SettingsPage({ onUserContextSaved, showBilling = false, accountE
                                         value={voiceGender}
                                         onChange={(e) => setVoiceGender(e.target.value as VoiceGender)}
                                     >
-                                        <option value="female">{t('voice.gender.female')}</option>
-                                        <option value="male">{t('voice.gender.male')}</option>
+                                        {VOICE_GENDERS.map((gender) => (
+                                            <option key={gender} value={gender}>{t(`voice.gender.${gender}`)}</option>
+                                        ))}
                                     </select>
                                 </div>
                             )}

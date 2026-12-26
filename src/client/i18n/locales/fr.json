@@ -379,7 +379,8 @@
             "label": "Voix",
             "hint": "La voix de Pipali quand il lit à voix haute.",
             "female": "Féminine",
-            "male": "Masculine"
+            "male": "Masculine",
+            "neutral": "Neutre"
         },
         "status": {
             "idle": "À l'écoute de \"Hey Pipali…\" — appuie pour parler",

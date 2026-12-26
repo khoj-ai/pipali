@@ -379,7 +379,8 @@
             "label": "Stimme",
             "hint": "Wie Pipali klingt, wenn es vorliest.",
             "female": "Weiblich",
-            "male": "Männlich"
+            "male": "Männlich",
+            "neutral": "Neutral"
         },
         "status": {
             "idle": "Wartet auf \"Hey Pipali…\" – zum Sprechen tippen",

@@ -379,7 +379,8 @@
             "label": "声音",
             "hint": "Pipali 朗读时使用的声音。",
             "female": "女声",
-            "male": "男声"
+            "male": "男声",
+            "neutral": "中性"
         },
         "status": {
             "idle": "等待 \"Hey Pipali…\" 唤醒——点按说话",
