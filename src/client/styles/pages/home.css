@@ -84,18 +84,17 @@
 .task-gallery-clear {
     font-size: 13px;
     color: var(--color-text-muted);
-    background: transparent;
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     padding: 4px 10px;
     border-radius: var(--radius-md);
     cursor: pointer;
-    transition: color 0.15s, border-color 0.15s, background 0.15s;
+    transition: color 0.15s, background 0.15s;
 }
 
 .task-gallery-clear:hover {
     color: var(--color-text);
-    border-color: var(--color-text-muted);
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
 }
 
 .task-cards {
@@ -106,29 +105,28 @@
 
 /* Individual Task Card */
 .task-card {
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-lg);
     padding: 16px 20px;
     cursor: pointer;
-    transition: all var(--transition);
+    transition: background var(--transition);
     display: flex;
     flex-direction: column;
     gap: 12px;
 }
 
 .task-card:hover {
-    border-color: var(--color-accent);
-    box-shadow: var(--shadow-md);
-    transform: translateY(-2px);
+    background: var(--color-fill-strong);
 }
 
-.task-card.needs-input {
-    border-left: 3px solid var(--color-warning);
-}
-
+.task-card.needs-input,
 .task-card.stopped {
-    border-left: 3px solid var(--color-warning);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+}
+
+.task-card.needs-input:hover,
+.task-card.stopped:hover {
+    background: color-mix(in srgb, var(--color-warning) 18%, transparent);
 }
 
 .task-card-header {
@@ -213,8 +211,6 @@
     justify-content: flex-end;
     gap: 4px;
     margin-top: auto;
-    padding-top: 8px;
-    border-top: 1px solid var(--color-border-subtle);
 }
 
 /* Pinned task card */
@@ -245,7 +241,7 @@
 
 .task-pin-btn:hover {
     color: var(--color-text);
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
 }
 
 .task-pin-btn .pin-off-icon {

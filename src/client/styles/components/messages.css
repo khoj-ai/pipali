@@ -87,10 +87,9 @@
     align-items: center;
     gap: 2px;
     padding: 2px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-bg-floating);
     border-radius: var(--radius-md);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-sm);
 }
 
 /* On the user's bubble the row sits astride its bottom edge, half above, half below */
@@ -142,9 +141,9 @@
     width: 100%;
     min-width: min(60vw, 480px);
     padding: 12px 16px;
-    border: 1px solid var(--color-border);
+    border: none;
     border-radius: var(--radius-lg);
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text);
     font-family: inherit;
     font-size: var(--text-base);
@@ -171,7 +170,6 @@
 
 .run-error-message {
     background: var(--color-error-bg);
-    border: 1px solid var(--color-error-border);
     border-radius: var(--radius-md);
     padding: 16px;
     margin-top: 8px;
@@ -212,7 +210,7 @@
 }
 
 .run-error-message-icon-button:hover {
-    background: rgba(0, 0, 0, 0.1);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
@@ -255,15 +253,14 @@
 }
 
 .run-error-message-details-toggle {
-    background: transparent;
+    background: var(--color-fill);
     color: var(--color-text-secondary);
-    border: 1px solid var(--color-border);
+    border: none;
 }
 
 .run-error-message-details-toggle:hover {
-    background: var(--color-bg-hover);
+    background: var(--color-fill-strong);
     color: var(--color-text);
-    border-color: var(--color-text-muted);
 }
 
 .run-error-message-details {
@@ -275,8 +272,7 @@
     font-size: 12px;
     line-height: 1.5;
     color: var(--color-text-secondary);
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-sm);
     padding: 12px;
 }
@@ -319,8 +315,7 @@
 }
 
 .message-content pre {
-    background: var(--color-bg-muted);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-md);
     padding: 14px 16px;
     overflow-x: auto;
@@ -331,7 +326,7 @@
 }
 
 .message-content code {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     padding: 2px 6px;
     border-radius: var(--radius-sm);
     font-family: var(--font-mono);
@@ -427,29 +422,20 @@
 .message-content td {
     padding: 10px 12px;
     text-align: left;
-    border: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.message-content tr:last-child td {
+    border-bottom: none;
 }
 
 .message-content th {
-    background: var(--color-bg-muted);
     font-weight: 600;
-    color: var(--color-text);
-}
-
-.message-content td {
-    background: var(--color-bg-elevated);
+    color: var(--color-text-secondary);
 }
 
 .message-content tr:hover td {
-    background: var(--color-bg-muted);
-}
-
-.message-content tbody tr:nth-child(even) td {
-    background: var(--color-bg);
-}
-
-.message-content tbody tr:nth-child(even):hover td {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
 }
 
 /* Width-led: fill the column, with a viewport cap so tall images don't take over the scroll */
@@ -471,8 +457,7 @@
     flex-direction: column;
     align-items: center;
     gap: 0;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-bg-floating);
     border-radius: var(--radius-full);
     box-shadow: var(--shadow-sm);
     opacity: 0;

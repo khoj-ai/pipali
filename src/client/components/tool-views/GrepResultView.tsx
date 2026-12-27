@@ -54,7 +54,7 @@ export function GrepResultView({ result }: GrepResultViewProps) {
     return (
         <div className="thought-grep">
             {fileGroups.map((group, groupIdx) => (
-                <div key={groupIdx} className="grep-file-group">
+                <div key={groupIdx}>
                     <div className="grep-file-header">{group.filename}</div>
                     {group.lines.map((line, lineIdx) => (
                         <div key={lineIdx} className={`grep-result-line ${line.isMatch ? 'match' : 'context'}`}>

@@ -67,7 +67,7 @@ export function ConfirmationDialog({ request, onRespond }: ConfirmationDialogPro
 
     return (
         <div className="confirmation-container">
-            <div className={`confirmation-dialog ${isAgentQuestion ? 'agent-question' : ''}`}>
+            <div className="confirmation-dialog">
                 {/* Header: title + badges, compact single row */}
                 <div className="confirmation-header">
                     <h3 className={`confirmation-title ${isAgentQuestion ? 'agent-question-title' : ''}`}>

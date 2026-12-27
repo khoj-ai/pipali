@@ -16,7 +16,6 @@
     width: 100%;
     max-width: 400px;
     background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     padding: 2.5rem;
     box-shadow: var(--shadow-md);
@@ -51,13 +50,12 @@
 }
 
 .login-error {
-    background: rgba(239, 68, 68, 0.1);
-    border: 1px solid rgba(239, 68, 68, 0.3);
+    background: var(--color-error-bg);
     border-radius: var(--radius-md);
     padding: 0.875rem 1rem;
     margin-bottom: 1.5rem;
     font-size: 0.875rem;
-    color: var(--color-error);
+    color: var(--color-error-text);
 }
 
 .login-buttons {
@@ -78,7 +76,7 @@
     border-radius: var(--radius-md);
     cursor: pointer;
     transition: all var(--transition);
-    border: 1px solid var(--color-border);
+    border: none;
 }
 
 .login-btn:disabled {
@@ -87,24 +85,21 @@
 }
 
 .login-btn.google {
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
     color: var(--color-text);
 }
 
 .login-btn.google:hover:not(:disabled) {
-    background: var(--color-bg-muted);
-    border-color: var(--color-text-muted);
+    background: var(--color-fill-strong);
 }
 
 .login-btn.email {
     background: var(--color-accent);
     color: var(--color-bg);
-    border-color: var(--color-accent);
 }
 
 .login-btn.email:hover:not(:disabled) {
     background: var(--color-accent-hover);
-    border-color: var(--color-accent-hover);
 }
 
 .login-divider {
@@ -155,13 +150,12 @@
 }
 
 .login-btn.secondary {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text-secondary);
-    border-color: var(--color-border);
 }
 
 .login-btn.secondary:hover:not(:disabled) {
-    background: var(--color-bg-elevated);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 

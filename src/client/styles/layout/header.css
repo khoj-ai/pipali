@@ -8,7 +8,6 @@
     display: none;
     flex-shrink: 0;
     padding: 12px 20px;
-    border-bottom: 1px solid var(--color-border-subtle);
     background: var(--color-bg-elevated);
     /* Above the pull-to-refresh indicator, which rests behind it, and below the drawer. */
     position: relative;
@@ -41,7 +40,7 @@
 }
 
 .sidebar-toggle:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text);
 }
 
@@ -76,4 +75,3 @@
 .logo.clickable:hover {
     opacity: 0.7;
 }
-

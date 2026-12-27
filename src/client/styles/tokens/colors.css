@@ -10,7 +10,17 @@
   --color-bg: #fafafa;
   --color-bg-elevated: #ffffff;
   --color-bg-muted: #f5f5f5;
-  --color-bg-sidebar: #f8f8f8;
+  --color-bg-sidebar: #f5f5f5;
+  /* Menus, toasts and other surfaces that float over the page */
+  --color-bg-floating: #ffffff;
+
+  /*
+   * Surfaces are set apart by fill rather than an outline. These are translucent, so
+   * they show up on any background, including inside one another. Something that content
+   * scrolls beneath needs an opaque background instead.
+   */
+  --color-fill: rgba(0, 0, 0, 0.04);
+  --color-fill-strong: rgba(0, 0, 0, 0.08);
 
   /* Text */
   --color-text: #1a1a1a;
@@ -59,7 +69,6 @@
   /* Code blocks */
   --color-code-bg: #1e1e1e;
   --color-code-text: #d4d4d4;
-  --color-code-border: #2d2d2d;
 
   /* Syntax highlighting */
   --color-syntax-keyword: #569cd6;
@@ -90,14 +99,12 @@
   --color-link: #2563eb;
   --color-link-visited: #7c3aed;
 
-  /* Interactive states */
-  --bg-hover: rgba(0, 0, 0, 0.04);
-  --bg-active: rgba(0, 0, 0, 0.08);
-
   /* Focus ring. At least 3:1 against every surface, filled or tinted, in its theme */
   --color-focus-ring: #737373;
 
   /* Legacy aliases for backward compatibility */
+  --bg-hover: var(--color-fill);
+  --bg-active: var(--color-fill-strong);
   --bg-primary: var(--color-bg);
   --bg-secondary: var(--color-bg-elevated);
   --bg-tertiary: var(--color-bg-muted);
@@ -106,9 +113,7 @@
   --text-secondary: var(--color-text-secondary);
   --text-tertiary: var(--color-text-muted);
   --text-muted: var(--color-text-muted);
-  --border-color: var(--color-border);
   --border-subtle: var(--color-border-subtle);
-  --border-light: var(--color-border-subtle);
   --accent: var(--color-accent);
   --accent-subtle: var(--color-accent-hover);
   --success: var(--color-success);

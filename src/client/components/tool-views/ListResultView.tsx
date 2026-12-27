@@ -78,7 +78,7 @@ export function ListResultView({ result }: ListResultViewProps) {
     return (
         <div className="thought-list">
             {dirGroups.map((group) => (
-                <div key={group.dir} className="list-dir-group">
+                <div key={group.dir}>
                     <div className="list-dir-header"><FolderOpen size={12} /> {group.displayDir}</div>
                     {group.files.map((file, fileIdx) => (
                         <div key={fileIdx} className="list-file-item">

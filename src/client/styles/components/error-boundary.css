@@ -37,7 +37,6 @@
     margin: 1.5rem 0 0 0;
     text-align: left;
     background: var(--color-bg-muted);
-    border: 1px solid var(--color-border);
     border-radius: 8px;
     padding: 1rem;
     min-height: 0;
@@ -80,17 +79,16 @@
     font-size: 1rem;
     font-weight: 500;
     color: var(--color-text);
-    background: var(--color-bg-muted);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: 6px;
     cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
+    transition: background 0.15s ease;
     min-width: 10rem;
 }
 
 .error-boundary-copy:hover {
-    background: var(--color-bg-hover);
-    border-color: var(--color-text-secondary);
+    background: var(--color-fill-strong);
 }
 
 .error-boundary-copy:active {

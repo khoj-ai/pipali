@@ -32,13 +32,13 @@
 }
 
 .btn-secondary {
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
     color: var(--color-text);
-    border: 1px solid var(--color-border);
+    border: none;
 }
 
 .btn-secondary:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
 }
 
 .btn-danger {
@@ -65,6 +65,7 @@
     cursor: not-allowed;
 }
 
+/* The way in to a delete, filled only when pointed at. The confirmation it opens is solid red. */
 .btn-danger-outline {
     display: flex;
     align-items: center;
@@ -76,8 +77,8 @@
     cursor: pointer;
     transition: all var(--transition);
     background: transparent;
-    color: #dc2626;
-    border: 1px solid #dc2626;
+    color: var(--color-error-text);
+    border: 1px solid var(--color-error-border);
 }
 
 .btn-danger-outline:hover {

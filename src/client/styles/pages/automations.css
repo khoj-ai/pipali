@@ -77,8 +77,8 @@
     align-items: center;
     justify-content: center;
     padding: 8px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     cursor: pointer;
     transition: all var(--transition);
@@ -86,7 +86,7 @@
 }
 
 .automations-reload-btn:hover:not(:disabled) {
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
@@ -112,12 +112,11 @@
 
 /* Automation Card */
 .automation-card {
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-lg);
     padding: 16px 20px;
     cursor: pointer;
-    transition: all var(--transition);
+    transition: background var(--transition);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -126,9 +125,7 @@
 }
 
 .automation-card:hover {
-    border-color: var(--color-accent);
-    box-shadow: var(--shadow-md);
-    transform: translateY(-2px);
+    background: var(--color-fill-strong);
 }
 
 .automation-card.paused {
@@ -168,11 +165,12 @@
 
 .automation-status-badge.awaiting-confirmation {
     background: var(--color-warning-bg);
-    color: #b45309;
+    color: var(--color-warning-text);
     display: flex;
     align-items: center;
     gap: 4px;
     animation: pulse-attention 2s ease-in-out infinite;
+    align-self: flex-start;
 }
 
 @keyframes pulse-attention {
@@ -182,12 +180,11 @@
 
 /* Automation card awaiting confirmation state */
 .automation-card.awaiting-confirmation {
-    border-left: 3px solid #f59e0b;
-    background: linear-gradient(to right, rgba(245, 158, 11, 0.05), var(--color-bg-elevated));
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
 }
 
 .automation-card.awaiting-confirmation:hover {
-    border-color: #f59e0b;
+    background: color-mix(in srgb, var(--color-warning) 18%, transparent);
 }
 
 .automation-toggle-btn {
@@ -210,15 +207,13 @@
     width: 32px;
     height: 18px;
     border-radius: 9px;
-    background: var(--color-bg-muted);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill-strong);
     position: relative;
-    transition: background var(--transition), border-color var(--transition);
+    transition: background var(--transition);
 }
 
 .automation-toggle-on .automation-toggle-track {
     background: var(--color-accent);
-    border-color: var(--color-accent);
 }
 
 .automation-toggle-thumb {
@@ -228,8 +223,8 @@
     border-radius: 50%;
     background: var(--color-text-muted);
     position: absolute;
-    top: 2px;
-    left: 2px;
+    top: 3px;
+    left: 3px;
     transition: transform var(--transition), background var(--transition);
 }
 
@@ -278,8 +273,6 @@
     align-items: center;
     gap: 12px;
     margin-top: auto;
-    padding-top: 12px;
-    border-top: 1px solid var(--color-border-subtle);
     flex-wrap: wrap;
 }
 
@@ -328,7 +321,7 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
-    padding: 16px 24px;
+    padding: 12px 24px;
 }
 
 .form-section {
@@ -364,10 +357,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 14px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
 }
 
 .frequency-icon {
@@ -398,9 +387,9 @@
     padding: 7px 12px;
     font-size: 14px;
     font-family: inherit;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    background: var(--color-fill);
+    border: none;
+    border-radius: var(--radius-md);
     color: var(--color-text);
 }
 
@@ -427,7 +416,7 @@
 
 .start-date-clear:hover {
     color: var(--color-text);
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
 }
 
 .custom-schedule-description {
@@ -458,9 +447,9 @@
 
 .day-toggle {
     padding: 6px 10px;
-    border: 1px solid var(--color-border);
+    border: none;
     border-radius: 6px;
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
     color: var(--color-text-muted);
     font-size: 13px;
     cursor: pointer;
@@ -470,13 +459,12 @@
 }
 
 .day-toggle:hover {
-    border-color: var(--color-border-hover, var(--color-text-muted));
+    background: var(--color-fill-strong);
 }
 
 .day-toggle.active {
     background: var(--color-accent);
     color: var(--color-bg);
-    border-color: var(--color-accent);
 }
 
 .frequency-detail-label {
@@ -495,8 +483,8 @@
 
 .instruction-suggestion {
     padding: 6px 12px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: 20px;
     font-size: 13px;
     color: var(--color-text-secondary);
@@ -505,8 +493,7 @@
 }
 
 .instruction-suggestion:hover {
-    background: var(--color-bg-muted);
-    border-color: var(--color-text-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
@@ -514,10 +501,10 @@
 .instructions-textarea,
 .confirmation-guidance-input {
     width: 100%;
-    border: 1px solid var(--color-border);
+    border: none;
     font-family: inherit;
     color: var(--color-text);
-    transition: all var(--transition);
+    background: var(--color-fill);
 }
 
 .instructions-textarea::placeholder,
@@ -527,7 +514,6 @@
 
 .automation-name-input {
     padding: 8px 14px;
-    background: var(--color-bg-elevated);
     border-radius: var(--radius-md);
     font-size: 15px;
     font-weight: 500;
@@ -535,7 +521,6 @@
 
 .instructions-textarea {
     padding: 12px 14px;
-    background: var(--color-bg-elevated);
     border-radius: var(--radius-md);
     font-size: 14px;
     resize: vertical;
@@ -545,20 +530,18 @@
 /* Save button styling */
 .btn-save {
     background: var(--color-accent);
-    border-color: var(--color-accent);
 }
 
 .btn-save:hover:not(:disabled) {
     background: var(--color-accent-hover);
-    border-color: var(--color-accent-hover);
 }
 
 /* Schedule Section Toggle (Optional schedule) */
 .schedule-section {
-    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     padding: 0;
     gap: 0;
+    background: var(--color-fill);
 }
 
 .schedule-toggle {
@@ -574,10 +557,11 @@
     font-weight: 600;
     color: var(--color-text);
     text-align: left;
+    border-radius: var(--radius-md);
 }
 
 .schedule-toggle:hover {
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
 }
 
 .schedule-toggle svg {
@@ -593,25 +577,20 @@
 }
 
 .schedule-content {
-    padding: 0 16px 16px;
+    padding: 4px 16px 16px;
     display: flex;
     flex-direction: column;
     gap: 16px;
-    border-top: 1px solid var(--color-border);
-    margin-top: 0;
-    padding-top: 16px;
 }
 
 /* Run Now button */
 .btn-run-now {
     background: var(--color-accent);
-    border-color: var(--color-accent);
     color: var(--color-bg);
 }
 
 .btn-run-now:hover:not(:disabled) {
     background: var(--color-accent-hover);
-    border-color: var(--color-accent-hover);
 }
 
 .btn-run-now:disabled {
@@ -652,7 +631,7 @@
 }
 
 .automation-detail-content {
-    padding: 24px;
+    padding: 12px 24px;
     display: flex;
     flex-direction: column;
     gap: 20px;
@@ -705,14 +684,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-4) var(--space-6);
-    border-top: 1px solid var(--color-border-subtle);
-}
-
-/* Ensure consistent button heights in automation detail modal */
-.automation-detail-actions button {
-    min-height: var(--space-10);
-    box-sizing: border-box;
 }
 
 .action-spacer {
@@ -721,8 +692,7 @@
 
 /* Automation Confirmation Section in Detail Modal */
 .automation-confirmation-section {
-    background: linear-gradient(to right, rgba(245, 158, 11, 0.1), rgba(245, 158, 11, 0.02));
-    border: 1px solid #fcd34d;
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
     border-radius: var(--radius-md);
     padding: var(--space-4);
     margin-bottom: var(--space-4);
@@ -733,7 +703,9 @@
     align-items: center;
     gap: var(--space-2);
     margin-bottom: var(--space-3);
-    color: #b45309;
+    color: var(--color-warning-text);
+    padding: 0;
+    justify-content: flex-start;
 }
 
 .automation-confirmation-section .confirmation-header h3 {
@@ -765,8 +737,7 @@
 }
 
 .automation-confirmation-section .confirmation-command-section {
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-sm);
     padding: var(--space-3);
     margin-top: var(--space-2);
@@ -790,7 +761,7 @@
 .automation-confirmation-section .confirmation-workdir {
     font-size: 11px;
     color: var(--color-text-muted);
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     padding: 2px 6px;
     border-radius: var(--radius-sm);
 }
@@ -798,7 +769,7 @@
 .automation-confirmation-section .confirmation-command-code {
     margin: 0;
     font-size: 12px;
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     padding: var(--space-2);
     border-radius: var(--radius-sm);
     overflow-x: auto;
@@ -807,6 +778,7 @@
 .automation-confirmation-section .confirmation-actions {
     display: flex;
     gap: var(--space-2);
+    padding: 0;
 }
 
 .automation-confirmation-section .btn-confirmation {
@@ -819,12 +791,12 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    border: none;
 }
 
 .automation-confirmation-section .btn-confirmation.primary {
     background: var(--color-accent);
-    color: white;
-    border: none;
+    color: var(--color-bg);
 }
 
 .automation-confirmation-section .btn-confirmation.primary:hover {
@@ -837,34 +809,31 @@
 }
 
 .automation-confirmation-section .btn-confirmation.secondary {
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
     color: var(--color-text-secondary);
-    border: 1px solid var(--color-border);
 }
 
 .automation-confirmation-section .btn-confirmation.secondary:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
 .automation-confirmation-section .btn-confirmation.danger {
     background: var(--color-error-bg);
     color: var(--color-error-text);
-    border: 1px solid var(--color-error-border);
 }
 
 .automation-confirmation-section .btn-confirmation.danger:hover {
-    background: #fecaca;
+    background: var(--color-error-border);
 }
 
 .automation-confirmation-section .btn-confirmation.warning {
     background: var(--color-warning-bg);
     color: var(--color-warning-text);
-    border: 1px solid var(--color-warning-border);
 }
 
 .automation-confirmation-section .btn-confirmation.warning:hover {
-    background: #fde68a;
+    background: var(--color-warning-border);
 }
 
 /* Guidance input in automation confirmation section */
@@ -875,7 +844,6 @@
 .confirmation-guidance-input {
     padding: 10px 12px;
     border-radius: var(--radius-sm);
-    background: var(--color-bg);
     font-size: 13px;
     resize: vertical;
     min-height: 60px;
@@ -928,16 +896,11 @@
         max-width: 200px;
     }
 
-    .automation-detail-content {
-        padding: 16px;
-    }
-
     /* Button layout for automation detail modal on mobile */
     .automation-detail-actions {
         flex-direction: column;
         align-items: stretch;
         gap: var(--space-2);
-        padding: var(--space-3) var(--space-4);
     }
 
     .automation-detail-actions button {

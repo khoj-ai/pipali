@@ -18,6 +18,9 @@
     --color-bg-elevated: #1e1e1e;
     --color-bg-muted: #2a2a2a;
     --color-bg-sidebar: #161616;
+    --color-bg-floating: #2e2e2e;
+    --color-fill: rgba(255, 255, 255, 0.06);
+    --color-fill-strong: rgba(255, 255, 255, 0.1);
 
     /* Text */
     --color-text: #e0e0e0;
@@ -67,7 +70,6 @@
     /* Code blocks */
     --color-code-bg: #0d0d0d;
     --color-code-text: #d4d4d4;
-    --color-code-border: #333333;
 
     /* Diff colors */
     --color-diff-add-bg: #052e16;
@@ -89,12 +91,6 @@
     --color-link: #60a5fa;
     --color-link-visited: #a78bfa;
 
-    /* Interactive states */
-    --bg-hover: rgba(255, 255, 255, 0.06);
-    --bg-active: rgba(255, 255, 255, 0.1);
-    --text-muted: var(--color-text-muted);
-    --border-light: var(--color-border-subtle);
-
     /* Shadows need to be more subtle in dark mode */
     --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -111,6 +107,9 @@
   --color-bg-elevated: #1e1e1e;
   --color-bg-muted: #2a2a2a;
   --color-bg-sidebar: #161616;
+  --color-bg-floating: #2e2e2e;
+  --color-fill: rgba(255, 255, 255, 0.06);
+  --color-fill-strong: rgba(255, 255, 255, 0.1);
 
   /* Text */
   --color-text: #e0e0e0;
@@ -160,7 +159,6 @@
   /* Code blocks */
   --color-code-bg: #0d0d0d;
   --color-code-text: #d4d4d4;
-  --color-code-border: #333333;
 
   /* Diff colors */
   --color-diff-add-bg: #052e16;
@@ -181,12 +179,6 @@
   /* Links - brighter for dark mode contrast */
   --color-link: #60a5fa;
   --color-link-visited: #a78bfa;
-
-  /* Interactive states */
-  --bg-hover: rgba(255, 255, 255, 0.06);
-  --bg-active: rgba(255, 255, 255, 0.1);
-  --text-muted: var(--color-text-muted);
-  --border-light: var(--color-border-subtle);
 
   /* Shadows */
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
