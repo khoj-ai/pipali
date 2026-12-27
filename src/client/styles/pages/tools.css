@@ -118,11 +118,6 @@
     transform: translateY(-2px);
 }
 
-.mcp-server-card:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-}
-
 .mcp-server-card.disabled {
     opacity: 0.55;
 }

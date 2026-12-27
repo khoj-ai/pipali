@@ -31,6 +31,7 @@
     /* Interactive */
     --color-accent: #e0e0e0;
     --color-accent-hover: #ffffff;
+    --color-focus-ring: #999999;
 
     /* Status - Success */
     --color-success: #4ade80;
@@ -123,6 +124,7 @@
   /* Interactive */
   --color-accent: #e0e0e0;
   --color-accent-hover: #ffffff;
+  --color-focus-ring: #999999;
 
   /* Status - Success */
   --color-success: #4ade80;

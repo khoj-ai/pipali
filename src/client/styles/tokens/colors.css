@@ -94,6 +94,9 @@
   --bg-hover: rgba(0, 0, 0, 0.04);
   --bg-active: rgba(0, 0, 0, 0.08);
 
+  /* Focus ring. At least 3:1 against every surface, filled or tinted, in its theme */
+  --color-focus-ring: #737373;
+
   /* Legacy aliases for backward compatibility */
   --bg-primary: var(--color-bg);
   --bg-secondary: var(--color-bg-elevated);

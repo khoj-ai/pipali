@@ -131,11 +131,6 @@
     transform: translateY(-2px);
 }
 
-.automation-card:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-}
-
 .automation-card.paused {
     opacity: 0.55;
 }
@@ -407,12 +402,6 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     color: var(--color-text);
-    transition: border-color var(--transition);
-}
-
-.start-date-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
 }
 
 /* So the native picker icon and popup follow the app theme */
@@ -529,14 +518,6 @@
     font-family: inherit;
     color: var(--color-text);
     transition: all var(--transition);
-}
-
-.automation-name-input:focus,
-.instructions-textarea:focus,
-.confirmation-guidance-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgba(23, 23, 23, 0.1);
 }
 
 .instructions-textarea::placeholder,

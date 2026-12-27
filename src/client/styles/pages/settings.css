@@ -451,13 +451,6 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     color: var(--color-text);
-    transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.settings-field input[type="text"]:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-subtle);
 }
 
 .settings-field input[type="text"]::placeholder {
@@ -475,13 +468,6 @@
     color: var(--color-text);
     resize: vertical;
     min-height: 150px;
-    transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.settings-field textarea:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-subtle);
 }
 
 .settings-field textarea::placeholder {
@@ -599,6 +585,13 @@
     cursor: not-allowed;
 }
 
+/* The inputs these switches wrap are invisible, so the track shows their focus */
+.toggle-switch input:focus-visible + .toggle-slider,
+.mcp-card-toggle-switch input:focus-visible + .mcp-card-toggle-slider {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+}
+
 /* Path List Editor */
 .path-list-editor {
     display: flex;
@@ -677,18 +670,11 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     color: var(--color-text);
-    transition: border-color var(--transition), box-shadow var(--transition);
 }
 
 .email-recipient-input {
     min-width: 0;
     font-family: inherit;
-}
-
-.path-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-subtle);
 }
 
 .path-input::placeholder {

@@ -395,12 +395,11 @@
     border-radius: var(--radius-md);
     color: var(--color-text-muted);
     font-size: 14px;
-    transition: border-color var(--transition), box-shadow var(--transition);
 }
 
 .billing-dollar-input:focus-within {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-subtle);
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
 }
 
 .billing-dollar-input input {

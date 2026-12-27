@@ -895,11 +895,6 @@
     box-sizing: border-box;
 }
 
-.toast-guidance-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
-}
-
 .toast-guidance-input::placeholder {
     color: var(--text-muted);
 }

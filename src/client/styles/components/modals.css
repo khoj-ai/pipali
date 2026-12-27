@@ -93,13 +93,6 @@
     transition: all var(--transition);
 }
 
-.form-group input:focus,
-.form-group textarea:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgba(23, 23, 23, 0.1);
-}
-
 .form-group input.invalid {
     border-color: var(--color-error);
 }
@@ -242,12 +235,6 @@
     line-height: 1.6;
     color: var(--color-text);
     resize: vertical;
-    transition: border-color var(--transition);
-}
-
-.skill-detail-textarea:focus {
-    outline: none;
-    border-color: var(--color-accent);
 }
 
 .skill-detail-description-input {
