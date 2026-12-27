@@ -90,6 +90,10 @@ export function ListResultView({ result }: ListResultViewProps) {
             {truncationMessage && (
                 <div className="list-result-truncated">{truncationMessage}</div>
             )}
+            {/* No files, or an error */}
+            {dirGroups.length === 0 && (
+                <div className="list-result-truncated">{result}</div>
+            )}
         </div>
     );
 }

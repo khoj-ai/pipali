@@ -64,6 +64,10 @@ export function GrepResultView({ result }: GrepResultViewProps) {
                     ))}
                 </div>
             ))}
+            {/* No matches, or an error */}
+            {fileGroups.length === 0 && (
+                <div className="grep-result-truncated">{result}</div>
+            )}
         </div>
     );
 }

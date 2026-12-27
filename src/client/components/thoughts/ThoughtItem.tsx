@@ -46,7 +46,7 @@ const TOOLS_WITH_CUSTOM_VIEWS = new Set([
 ]);
 
 /** Tools whose custom views already render error output — skip the generic error fallback */
-const TOOLS_WITH_ERROR_HANDLING_VIEWS = new Set(['shell_command']);
+const TOOLS_WITH_ERROR_HANDLING_VIEWS = new Set(['shell_command', 'grep_files', 'list_files']);
 
 interface ThoughtItemProps {
     thought: Thought;

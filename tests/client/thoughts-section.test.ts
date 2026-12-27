@@ -1,6 +1,8 @@
 import { test, expect, describe } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { getCollapsedPreviewThoughts } from '../../src/client/components/thoughts/ThoughtsSection';
-import { newestSentence } from '../../src/client/components/thoughts/ThoughtItem';
+import { newestSentence, ThoughtItem } from '../../src/client/components/thoughts/ThoughtItem';
 import { formatCharCount } from '../../src/client/utils/formatting';
 import {
     buildDelegatedTaskTitleMap,
@@ -314,4 +316,16 @@ describe('Chrome script tool formatting', () => {
         expect(formatToolCallsForSidebar([call('chrome-browser__evaluate_script', { function: script })]))
             .toBe(getFriendlyToolName('chrome-browser__evaluate_script'));
     });
+});
+
+test.each([
+    ['grep_files', 'No matches found.'],
+    ['grep_files', 'Error: Regex pattern is too complex'],
+    ['list_files', 'No files found.'],
+    ['list_files', 'Error: Path is on a network share'],
+])('an opened %s step says "%s" once', (toolName, toolResult) => {
+    const thought: Thought = { id: 'step-1', type: 'tool_call', content: '', toolName, toolArgs: { path: '/tmp' }, toolResult };
+    const html = renderToStaticMarkup(createElement(ThoughtItem, { thought, stepNumber: 1, showResult: true }));
+
+    expect(html.split(toolResult)).toHaveLength(2);
 });
