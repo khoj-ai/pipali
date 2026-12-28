@@ -1,6 +1,6 @@
 /*
  * Pipali Styles - Messages Component
- * Includes: message layout, content formatting, streaming animation
+ * Includes: message layout, content formatting
  */
 
 /* Messages */
@@ -527,39 +527,5 @@
 @media (max-width: 960px) {
     .message-navigator {
         display: none;
-    }
-}
-
-/* Streaming Animation */
-.streaming {
-    display: flex;
-    gap: 4px;
-    padding: 4px 0;
-}
-
-.streaming-dot {
-    width: 6px;
-    height: 6px;
-    background: var(--color-text-muted);
-    border-radius: 50%;
-    animation: pulse 1.4s ease-in-out infinite;
-}
-
-.streaming-dot:nth-child(2) {
-    animation-delay: 0.2s;
-}
-
-.streaming-dot:nth-child(3) {
-    animation-delay: 0.4s;
-}
-
-@keyframes pulse {
-    0%, 80%, 100% {
-        opacity: 0.3;
-        transform: scale(0.8);
-    }
-    40% {
-        opacity: 1;
-        transform: scale(1);
     }
 }

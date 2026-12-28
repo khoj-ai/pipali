@@ -172,6 +172,77 @@ test.describe('Train of Thought Section', () => {
         await expect(preview).toHaveCSS('height', '96px');
     });
 
+    for (const [view, level] of [['outline', '1'], ['collapsed preview', '0']] as const) {
+        test(`dots flow from the last step only while the next is being chosen, ${view}`, async ({ page }) => {
+            await page.addInitScript(level => localStorage.setItem('thoughts-expand-level', level), level);
+            const publish = await scriptRun(page, 'scripted-run');
+            await page.reload();
+            await chatPage.sendMessage('list the project files');
+            await chatPage.waitForAssistantResponse();
+
+            const thought = 'Submit is the button to press.';
+            const message = chatPage.assistantMessages.last();
+            const steps = message.locator(Selectors.thoughtItem);
+            const flow = message.locator('.thought-flow:visible');
+            const flowFromLastStep = steps.last().locator('.thought-flow:visible');
+
+            // Before the first step the dots flow from a bullet of their own
+            const start = message.locator('.trail-start');
+            publish('run_started');
+            await expect(start).toBeVisible();
+            await expect(flow).toHaveCount(1);
+            publish('reasoning_delta', { delta: thought });
+            await expect(message.locator('.trail-icon--reasoning')).toBeVisible();
+            await expect(start).toHaveCount(view === 'outline' ? 0 : 1);
+            await expect(flow).toHaveCount(1);
+
+            publish('step_start', {
+                toolCalls: [{ function_name: 'list_files', arguments: { path: '/tmp' }, tool_call_id: 'tc-list' }],
+            });
+            await expect(steps).toHaveCount(1);
+            await expect(start).toHaveCount(0);
+            await expect(flow).toHaveCount(0);
+
+            // The wait before any reasoning streams looks the same as the reasoning itself
+            publish('step_end', { toolResults: [{ source_call_id: 'tc-list', content: '- /tmp/a.txt' }] });
+            await expect(flowFromLastStep).toHaveCount(1);
+            publish('reasoning_delta', { delta: thought });
+            await expect(message.locator('.trail-icon--reasoning')).toBeVisible();
+            await expect(flowFromLastStep).toHaveCount(1);
+            await expect(flow).toHaveCount(1);
+
+            publish('tool_call_progress', { callId: 'tc-read', name: 'view_file', argChars: 12 });
+            await expect(flow).toHaveCount(0);
+            publish('step_start', {
+                thought,
+                toolCalls: [{ function_name: 'view_file', arguments: { path: '/tmp/a.txt' }, tool_call_id: 'tc-read' }],
+            });
+            publish('step_end', { toolResults: [{ source_call_id: 'tc-read', content: 'a' }] });
+            await expect(flowFromLastStep).toHaveCount(1);
+
+            publish('text_delta', { delta: 'All done.' });
+            await expect(flow).toHaveCount(0);
+        });
+    }
+
+    test('a step too long for the preview still shows the dots once it finishes', async ({ page }) => {
+        const publish = await scriptRun(page, 'scripted-run');
+        await page.reload();
+        await chatPage.sendMessage('list the project files');
+        await chatPage.waitForAssistantResponse();
+
+        const ids = Array.from({ length: 8 }, (_, i) => `tc-read-${i}`);
+        publish('run_started');
+        publish('step_start', {
+            toolCalls: ids.map(id => ({ function_name: 'view_file', arguments: { path: `/tmp/${id}.txt` }, tool_call_id: id })),
+        });
+        const steps = page.locator('.thoughts-preview').locator(Selectors.thoughtItem);
+        await expect(steps).toHaveCount(ids.length);
+        await expect(steps.last()).not.toBeInViewport();
+        publish('step_end', { toolResults: ids.map(id => ({ source_call_id: id, content: 'a' })) });
+        await expect(steps.last().locator('.thought-flow')).toBeInViewport({ ratio: 0.9 });
+    });
+
     test('should accumulate thoughts as task progresses and stay expanded', async ({ page }) => {
         await chatPage.sendMessage('analyze my codebase slowly');
 

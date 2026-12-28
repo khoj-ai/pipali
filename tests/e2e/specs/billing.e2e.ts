@@ -57,16 +57,16 @@ test.describe('Billing', () => {
         await chatPage.sendMessage('spend my last credit');
 
         const offer = page.locator('.billing-message');
-        const spinners = page.locator(Selectors.streamingIndicator);
+        const runningMessages = page.locator(Selectors.runningMessage);
         await expect(offer.getByRole('radio', { checked: true })).toHaveText('$40');
-        await expect(spinners).toHaveCount(0);
+        await expect(runningMessages).toHaveCount(0);
         await offer.getByRole('button', { name: 'Add $40 & continue' }).click();
 
         await expect(offer).toHaveCount(0);
         await expect(chatPage.userMessages).toHaveText([/spend my last credit/, /Continue/]);
-        await expect(spinners).toHaveCount(1);
+        await expect(runningMessages).toHaveCount(1);
         await expect(chatPage.assistantMessages.last()).toContainText('Picked up where we left off.');
-        await expect(spinners).toHaveCount(0);
+        await expect(runningMessages).toHaveCount(0);
         expect(charges).toEqual([4000]);
     });
 

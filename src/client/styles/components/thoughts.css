@@ -138,6 +138,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
+    padding-bottom: 12px; /* Room for the dots past the last row */
 }
 
 /* An opened step grows the preview to fit its result, which scrolls within its own cap */
@@ -154,10 +155,61 @@
 }
 
 /* Inset so each bullet is centred under the first icon in the header */
-.thought-item {
+.thought-item,
+.trail-start {
     display: flex;
     gap: 12px;
     padding-left: 9px;
+    position: relative;
+}
+
+.trail-start {
+    padding-bottom: 8px;
+}
+
+.thoughts-header + .trail-start {
+    margin-top: 12px;
+}
+
+/*
+ * What a live run is doing shows at its last step: the bullet pulses while the step runs,
+ * then dots flow down from it while the next is chosen. This is a still window onto the
+ * moving dots, so the fade at its end holds still too.
+ */
+.thought-flow {
+    display: none;
+    position: absolute;
+    top: 20px;
+    bottom: -12px;
+    left: 17px;
+    width: 4px;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image: linear-gradient(to top, transparent, black 10px);
+}
+
+.trail-start > .thought-flow,
+.deciding > .thought-item:last-child > .thought-flow {
+    display: block;
+}
+
+/* Moves one dot's spacing per loop, by transform to stay off the main thread */
+.thought-flow::before {
+    content: '';
+    position: absolute;
+    inset: -6px 0 0;
+    background: radial-gradient(circle, var(--color-text-muted) 1px, transparent 1.5px) 0 0 / 4px 6px repeat-y;
+    animation: trail-flow 1.2s linear infinite;
+}
+
+@keyframes trail-flow {
+    to { transform: translateY(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .thought-flow::before {
+        animation: none;
+    }
 }
 
 .thought-item.clickable,

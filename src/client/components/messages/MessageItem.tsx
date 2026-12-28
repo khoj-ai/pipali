@@ -4,8 +4,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Trash2, Paperclip, Clock, Copy, Check, Pencil, GitBranch } from 'lucide-react';
 import type { Message } from '../../types';
-import { ThoughtsSection } from '../thoughts/ThoughtsSection';
-import { StreamingIndicator } from './StreamingIndicator';
+import { ThoughtsSection, TrailStart } from '../thoughts/ThoughtsSection';
 import { ChatMarkdown } from '../ChatMarkdown';
 import { BillingMessage } from '../billing';
 import { AuthErrorMessage } from '../auth';
@@ -170,6 +169,7 @@ export const MessageItem = memo(function MessageItem({ message, onDelete, onEdit
                     <ThoughtsSection
                         thoughts={message.thoughts}
                         isStreaming={isStreaming}
+                        isAnswering={!!message.content}
                         startedAt={message.startedAt}
                         endedAt={message.createdAt}
                     />
@@ -204,8 +204,8 @@ export const MessageItem = memo(function MessageItem({ message, onDelete, onEdit
                     <div className="message-content">
                         <ChatMarkdown>{message.content}</ChatMarkdown>
                     </div>
-                ) : isStreaming ? (
-                    <StreamingIndicator />
+                ) : isStreaming && !message.thoughts?.length ? (
+                    <TrailStart />
                 ) : null}
             </div>
 
