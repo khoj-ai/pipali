@@ -1,5 +1,6 @@
 import type { Responses } from 'openai/resources/responses/responses';
 import type { RefusalInfo } from '../../../shared';
+import type { BillingErrorDetails } from '../../http/billing-errors';
 
 // OpenAI Responses API message types
 export type ChatMessage = Responses.EasyInputMessage | Responses.ResponseInputItem;
@@ -33,6 +34,8 @@ export interface ResponseWithThought {
     compactionSummary?: string;
     /** System message the platform put after the conversation for this response */
     systemNotice?: string;
+    /** Set when the account ran out of budget and this reply is the last before the platform refuses requests */
+    billingError?: BillingErrorDetails;
     /** Set when the model declined to respond; its other fields hold whatever came before */
     refusal?: RefusalInfo;
 }

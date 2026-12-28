@@ -5,6 +5,7 @@ import { toOpenaiTools, getReasoningText, getFunctionCallName, getRefusal } from
 import { calculateCost, type PricingConfig } from '../costs';
 import { createChildLogger } from '../../../logger';
 import { getClientHeaders } from '../../../http/client-info';
+import { PlatformBillingError } from '../../../http/billing-errors';
 
 const log = createChildLogger({ component: 'llm' });
 
@@ -146,6 +147,10 @@ export async function sendMessageToGpt(
         log.info('Context was compacted by platform');
     }
     const systemNotice = metadata?.system_notice as string | undefined;
+    // The body of the 402 that the platform answers further requests with
+    const billingError = metadata?.billing_error
+        ? PlatformBillingError.fromResponse(402, metadata.billing_error)?.details
+        : undefined;
 
-    return { thought, message: outputText?.trim(), raw: response.output, usage, compactionSummary, systemNotice, refusal: getRefusal(response) };
+    return { thought, message: outputText?.trim(), raw: response.output, usage, compactionSummary, systemNotice, billingError, refusal: getRefusal(response) };
 }

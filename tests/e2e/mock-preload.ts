@@ -208,6 +208,7 @@ function getMockResponse(query: string, ctx?: MockCtx): ResponseWithThought | Pr
             message: scenario.finalResponse,
             raw: [],
             thought: undefined,
+            ...scenario.finalResponseContext,
         };
         // Async (not sync) sleep, so a mid-flight soft interrupt lands before the run ends.
         if (scenario.finalResponseDelayMs && scenario.finalResponseDelayMs > 0) {
@@ -245,7 +246,6 @@ function getMockResponse(query: string, ctx?: MockCtx): ResponseWithThought | Pr
         })),
         thought: iteration.thought,
         compactionSummary: iteration.compactionSummary,
-        systemNotice: iteration.systemNotice,
     };
     return iteration.responseDelayMs ? Bun.sleep(iteration.responseDelayMs).then(() => response) : response;
 }

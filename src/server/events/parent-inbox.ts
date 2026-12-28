@@ -89,14 +89,15 @@ export interface DeliverToParentOptions {
  * Append an update to a conversation and make sure the agent acts on it.
  *
  * If a run is in flight the update joins it; otherwise the conversation is woken so
- * the user hears about the result without having to ask. A note of a stop the user asked
- * for joins a run in flight too, but never wakes the conversation.
+ * the user hears about the result without having to ask. A note that background work
+ * stopped joins a run in flight too, but never wakes the conversation.
  */
 export async function deliverToParent(options: DeliverToParentOptions): Promise<void> {
     const { parentConversationId, user, message, kind = 'delegated_task_update' } = options;
     const wakes = kind !== BACKGROUND_STOPPED_KIND;
 
-    if (suppressed.has(parentConversationId)) {
+    // A waiting agent is handed what its tasks last said, which doesn't tell it that one stopped
+    if (wakes && suppressed.has(parentConversationId)) {
         log.debug({ parentConversationId }, 'Delivery suppressed - the agent is waiting on this itself');
         return;
     }

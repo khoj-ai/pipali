@@ -144,6 +144,8 @@ export interface RunCompleteMessage {
     data: {
         response: string;
         stepId: number;
+        /** Set when the account ran out of budget and the response only wraps up */
+        billingError?: BillingError;
     };
 }
 
@@ -318,6 +320,17 @@ export interface BillingErrorMessage {
     error: BillingError;
 }
 
+/**
+ * A task this conversation delegated was refused for want of budget. The conversation's
+ * own run, if any, carries on.
+ */
+export interface TaskBillingErrorMessage {
+    type: 'task_billing_error';
+    conversationId: string;
+    taskConversationId: string;
+    error: BillingError;
+}
+
 export interface BillingError {
     code: 'insufficient_credits' | 'spend_limit_reached';
     message: string;
@@ -360,6 +373,7 @@ export type ServerMessage =
     | CompactionMessage
     | ObserveStatusMessage
     | BillingErrorMessage
+    | TaskBillingErrorMessage
     | AuthErrorMessage;
 
 // ============================================================================

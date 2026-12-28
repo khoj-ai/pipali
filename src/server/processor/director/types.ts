@@ -5,6 +5,7 @@ import type { ATIFMetrics, ATIFObservationResult, ATIFToolCall } from "../conver
 import type { ConfirmationContext } from "../confirmation";
 import type { McpCatalog } from "../actor/search_tools";
 import type { User } from "../../db/schema";
+import type { BillingErrorDetails } from "../../http/billing-errors";
 
 export interface ToolCall {
     name: string;
@@ -44,6 +45,8 @@ export interface ResearchIteration {
     compactionSummary?: string;
     /** System message the platform put after the conversation for this response */
     systemNotice?: string;
+    /** Why this response is the last the platform allows, see ResponseWithThought.billingError */
+    billingError?: BillingErrorDetails;
 }
 
 /**

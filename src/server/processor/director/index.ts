@@ -807,6 +807,7 @@ async function pickNextTool(
                 systemPrompt: isFirstIteration ? systemPrompt : undefined,
                 compactionSummary: response.compactionSummary,
                 systemNotice: response.systemNotice,
+                billingError: response.billingError,
             };
         }
 

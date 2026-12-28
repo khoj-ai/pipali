@@ -62,8 +62,9 @@ export const PARENT_INBOX_KINDS = ['delegated_task_update', 'background_command_
 export type ParentInboxKind = typeof PARENT_INBOX_KINDS[number];
 
 /**
- * A `system` step noting that the user stopped background work. It reaches the model on
- * its next turn but starts none, and the chat has nothing to show for it.
+ * A `system` step noting that background work stopped and that a turn now would not help:
+ * the user stopped it, or the account can't pay for more. It reaches the model on its next
+ * turn but starts none, and the chat has nothing to show for it.
  */
 export const BACKGROUND_STOPPED_KIND = 'background_stopped';
 

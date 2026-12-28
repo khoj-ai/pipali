@@ -32,6 +32,7 @@ import type { ResearchIteration } from './director/types';
 import type { ATIFStep } from './conversation/atif/atif.types';
 import { COMPACTION_SOURCE_STEPS_KEY, PLATFORM_NOTICE_KIND, RAW_OUTPUT_MODEL_KEY } from './conversation/utils';
 import type { ConfirmationContext } from './confirmation';
+import type { BillingErrorDetails } from '../http/billing-errors';
 import { createChildLogger } from '../logger';
 import { routineHistoryPolicy, routineHistoryView } from '../automation/history';
 import { foldRoutineHistory } from '../automation/summary';
@@ -89,6 +90,8 @@ export interface ResearchRunnerResult {
     conversationId: string;
     /** Step ID of the final response in ATIF trajectory */
     stepId: number;
+    /** Set when the account ran out of budget and the response only wraps up */
+    billingError?: BillingErrorDetails;
 }
 
 /**
@@ -304,6 +307,7 @@ export async function* runResearchWithConversation(
     let finalMetrics: ResearchIteration['metrics'];
     let finalRaw: ResearchIteration['raw'];
     let finalRawModel: ResearchIteration['rawModel'];
+    let billingError: ResearchIteration['billingError'];
     let iterationCount = 0;
     let systemPromptPersisted = false;
 
@@ -419,6 +423,7 @@ export async function* runResearchWithConversation(
             finalMetrics = iteration.metrics;
             finalRaw = iteration.raw;
             finalRawModel = iteration.rawModel;
+            billingError = iteration.billingError;
 
             // If there's a thought with the final response, yield it for display
             if (iteration.thought || iteration.message) {
@@ -495,5 +500,6 @@ export async function* runResearchWithConversation(
         iterationCount,
         conversationId,
         stepId: finalStep.step_id,
+        billingError,
     };
 }

@@ -8,7 +8,7 @@
  * - Client sends: message, stop, fork, confirmation_response
  * - Server sends: conversation_created, run_started, run_stopped, run_complete,
  *                 step_start, step_end, confirmation_request, user_step_saved,
- *                 billing_error
+ *                 billing_error, task_billing_error
  *
  * State Machine:
  * - idle: No active run
@@ -508,9 +508,15 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 // - we're bootstrapping a new chat (no current conv AND no target conv specified)
                 // Don't add if explicitly targeting a different conversation (e.g., background task)
                 const isBootstrapping = state.conversationId === undefined && !action.conversationId;
+                // A chat has one billing card, after the latest message it applies to
+                const append = (msgs: Message[]) => {
+                    if (!action.message.billingInfo) return [...msgs, action.message];
+                    if (msgs.at(-1)?.billingInfo) return msgs;
+                    return [...msgs.filter(m => !m.billingInfo), action.message];
+                };
                 const nextMessages =
                     (isCurrentConversation || isBootstrapping)
-                        ? [...state.messages, action.message]
+                        ? append(state.messages)
                         : state.messages;
 
                 // Also keep conversationStates in sync so RUN_STARTED doesn't read stale messages.
@@ -531,7 +537,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                     isStopped: existing?.isStopped ?? false,
                     isCompleted: existing?.isCompleted ?? false,
                     latestReasoning: existing?.latestReasoning,
-                    messages: isCurrentConversation ? baseMessages : [...baseMessages, action.message],
+                    messages: isCurrentConversation ? baseMessages : append(baseMessages),
                 });
 
                 return {
@@ -808,7 +814,10 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
             const messageId = String(stepId);
 
             const finalizeMessages = (msgs: Message[]): Message[] => {
-                const filteredMsgs = msgs.filter(msg => !msg.billingInfo && !msg.authInfo);
+                // An answer shows that what stopped earlier turns is past, but not what came up during its run
+                const answerIdx = findRunAssistantIndex(msgs, runId);
+                const filteredMsgs = msgs.filter((msg, i) =>
+                    (!msg.billingInfo && !msg.authInfo) || (answerIdx !== -1 && i > answerIdx));
 
                 // Silent completion (e.g. research terminated by repeated warnings) —
                 // no final assistant message to show, just clean up streaming state
@@ -1408,8 +1417,13 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 // a more complete message set than the (potentially stale) HTTP response.
                 const countThoughts = (msgs: Message[]) =>
                     msgs.reduce((n, m) => n + (m.thoughts?.length ?? 0), 0);
-                // Billing and sign-in cards aren't persisted, and stand until the turn is answered.
-                const cards = turnOpen ? currentMessages.filter(m => m.billingInfo || m.authInfo) : [];
+                // Billing and sign-in cards aren't persisted. One under an open turn stands until it is
+                // answered, and one under an answer that only wrapped up until the chat moves on.
+                const isCard = (m: Message) => !!(m.billingInfo || m.authInfo);
+                const lastShown = currentMessages.findLast(m => !isCard(m));
+                const lastSaved = historyMessages.at(-1);
+                const cardsStand = turnOpen || (lastShown?.role === 'assistant' && lastShown.id === lastSaved?.id);
+                const cards = cardsStand ? currentMessages.filter(isCard) : [];
                 mergedMessages = countThoughts(currentMessages) > countThoughts(historyMessages)
                     ? currentMessages
                     : [...historyMessages, ...cards];
@@ -1614,9 +1628,12 @@ export interface UseWebSocketChatOptions {
     onConfirmationResolved?: (requestId: string, conversationId: string) => void;
     /** Fires for every run, including ones this client never started. */
     onRunStarted?: (conversationId: string, runId: string) => void;
-    onTaskComplete?: (request: string | undefined, response: string, conversationId: string) => void;
+    /** billingError is set when the account ran out of budget and the response only wraps up */
+    onTaskComplete?: (request: string | undefined, response: string, conversationId: string, billingError?: BillingError) => void;
     onStepStart?: (conversationId: string, runId: string) => void;
     onBillingError?: (error: BillingError, conversationId?: string) => void;
+    /** A task that conversationId delegated was refused */
+    onTaskBillingError?: (error: BillingError, conversationId: string, taskConversationId: string) => void;
     onAuthError?: (error: AuthError, conversationId?: string) => void;
     onError?: (error: string, conversationId?: string) => void;
     shouldActivateConversationOnCreate?: (conversationId: string, history?: any[]) => boolean;
@@ -1634,6 +1651,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
         onTaskComplete,
         onStepStart,
         onBillingError,
+        onTaskBillingError,
         onAuthError,
         onError,
         shouldActivateConversationOnCreate,
@@ -1669,6 +1687,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
         | 'onTaskComplete'
         | 'onStepStart'
         | 'onBillingError'
+        | 'onTaskBillingError'
         | 'onAuthError'
         | 'onError'
         | 'shouldActivateConversationOnCreate'
@@ -1680,6 +1699,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
         onTaskComplete,
         onStepStart,
         onBillingError,
+        onTaskBillingError,
         onAuthError,
         onError,
         shouldActivateConversationOnCreate,
@@ -1694,6 +1714,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
             onTaskComplete,
             onStepStart,
             onBillingError,
+            onTaskBillingError,
             onAuthError,
             onError,
             shouldActivateConversationOnCreate,
@@ -1706,6 +1727,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
         onTaskComplete,
         onStepStart,
         onBillingError,
+        onTaskBillingError,
         onAuthError,
         onError,
         shouldActivateConversationOnCreate,
@@ -1736,6 +1758,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
             onTaskComplete: onTaskCompleteCb,
             onStepStart: onStepStartCb,
             onBillingError: onBillingErrorCb,
+            onTaskBillingError: onTaskBillingErrorCb,
             onAuthError: onAuthErrorCb,
             onError: onErrorCb,
             shouldActivateConversationOnCreate: shouldActivateConversationOnCreateCb,
@@ -1793,7 +1816,7 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
                     response: message.data.response,
                     stepId: message.data.stepId,
                 });
-                onTaskCompleteCb?.(undefined, message.data.response, convId);
+                onTaskCompleteCb?.(undefined, message.data.response, convId, message.data.billingError);
                 break;
 
             case 'text_delta':
@@ -1902,6 +1925,10 @@ export function useWebSocketChat(options: UseWebSocketChatOptions) {
                 if (convId && runId) clearRun(convId, runId);
                 dispatch({ type: 'BILLING_ERROR', conversationId: convId, runId, error: message.error });
                 onBillingErrorCb?.(message.error, convId);
+                break;
+
+            case 'task_billing_error':
+                onTaskBillingErrorCb?.(message.error, convId, message.taskConversationId);
                 break;
 
             case 'auth_error':

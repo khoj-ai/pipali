@@ -408,6 +408,7 @@ export async function executeRun(options: ExecuteRunOptions): Promise<void> {
                     data: {
                         response: result.response,
                         stepId: result.stepId,
+                        billingError: result.billingError,
                     },
                 });
                 if (worthPushing && user) pushRunComplete(user.id, result.response, conversationId);
@@ -434,8 +435,9 @@ export async function executeRun(options: ExecuteRunOptions): Promise<void> {
             bus.onRunFinished();
 
             // A settled run is the moment new material exists and nobody is waiting on
-            // the turn. Whether it is time to consolidate is the dream's own business.
-            void maybeDream(user);
+            // the turn. Whether it is time to consolidate is the dream's own business, but
+            // one started out of budget would only be refused.
+            if (!result?.billingError) void maybeDream(user);
             return;
         } catch (error) {
             // The stop that ended this run has already reported it

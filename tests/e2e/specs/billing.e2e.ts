@@ -1,7 +1,7 @@
 /**
  * Billing Tests
  *
- * What the chat shows when the platform refuses a run the account can't pay for. The test
+ * What the chat shows when the account can't pay for a run, or for the rest of one. The test
  * server runs without a platform account, so each test says who the platform signed in.
  */
 
@@ -70,24 +70,67 @@ test.describe('Billing', () => {
         expect(charges).toEqual([4000]);
     });
 
-    test('a low credits notice stays in the conversation, ahead of the step that read it', async ({ page, request }) => {
-        const prompt = 'work until credits run low';
-        const notice = 'Mock notice: credits are low.';
+    test('running out of credits mid-task ends with what got done, and the way past it under that', async ({ page, request }) => {
+        await signedInAs(page, 'admin');
+        const notice = 'Mock notice: out of credits.';
         const chatPage = new ChatPage(page);
         await chatPage.goto();
-        await chatPage.sendMessage(prompt);
-        await expect(chatPage.assistantMessages.last()).toContainText('Wrapped up as credits are low.');
+        await chatPage.sendMessage('work until credits run out');
 
-        const res = await request.get(`/api/chat/${await chatPage.waitForConversationId()}/history`);
-        const { history } = await res.json() as { history: { message?: string; tool_calls?: { tool_call_id: string }[] }[] };
+        const thread = page.locator('.messages > *');
+        const offer = page.locator('.billing-message');
+        await expect(offer.locator('.billing-message-title')).toHaveText('Free Credits Used Up');
+        await expect(thread.nth(-2)).toContainText('Half of it is done.');
+        await expect(thread.last().locator('.billing-message')).toBeVisible();
+        await expect(page.locator('.billing-alert-banner')).toBeVisible();
+
+        // It is still there on coming back to the chat
+        const conversationId = await chatPage.waitForConversationId();
+        await chatPage.goHome();
+        await expect(offer).toHaveCount(0);
+        await page.getByRole('button', { name: 'Open conversation: work until credits run out' }).first().click();
+        await expect(thread.last().locator('.billing-message')).toBeVisible();
+
+        await offer.getByRole('button', { name: 'Done, Continue' }).click();
+        await expect(chatPage.assistantMessages.last()).toContainText('Picked up where we left off.');
+        await expect(offer).toHaveCount(0);
+
+        // What the platform told the agent is kept ahead of the reply that read it, but not shown to the user
+        const res = await request.get(`/api/chat/${conversationId}/history`);
+        const { history } = await res.json() as { history: { message?: string }[] };
         const noticeIndex = history.findIndex(step => step.message === notice);
-        expect(noticeIndex).toBeGreaterThan(0);
-        expect(history[noticeIndex + 1]!.tool_calls?.[0]?.tool_call_id).toBe('tc-low-credits-1');
-
-        // Sent back from then on, but not shown to the user
-        expect((await requestsFor(prompt)).at(-1)!.systemUpdates).toContain(notice);
+        expect(history[noticeIndex + 1]!.message).toContain('Half of it is done.');
+        expect((await requestsFor('Continue')).at(-1)!.systemUpdates).toContain(notice);
         await expect(page.getByText(notice)).toHaveCount(0);
     });
+
+    for (const prompt of ['delegate more than I can afford', 'delegate more than I can afford and wait']) {
+        test(`a task refused for want of credits is reported to the chat that started it: ${prompt}`, async ({ page, request }) => {
+            await signedInAs(page, 'admin');
+            const chatPage = new ChatPage(page);
+            await chatPage.goto();
+            await chatPage.sendMessage(prompt);
+
+            // The card shows here, not only in the task's own chat, and outlasts the answer being written
+            const thread = page.locator('.messages > *');
+            await expect(chatPage.assistantMessages.filter({ hasText: 'That is as far as I got.' })).toHaveCount(1);
+            await expect(thread.last().locator('.billing-message-title')).toHaveText('Free Credits Used Up');
+
+            // The note of it starts no turn, which would only be refused
+            await page.waitForTimeout(2_500);
+            const conversationId = await chatPage.waitForConversationId();
+            const { history } = await (await request.get(`/api/chat/${conversationId}/history`)).json() as { history: { source: string; extra?: { kind?: string } }[] };
+            expect(history.filter(step => step.extra?.kind === 'background_stopped')).toHaveLength(1);
+            expect(history.at(-1)!.source).toBe('agent');
+            await expect(chatPage.assistantMessages.filter({ hasText: 'That is as far as I got.' })).toHaveCount(1);
+
+            // Once the user has paid, the agent knows the task isn't running
+            await page.locator('.billing-message').getByRole('button', { name: 'Done, Continue' }).click();
+            await expect(chatPage.assistantMessages.last()).toContainText('Picked up where we left off.');
+            const { systemUpdates } = (await requestsFor('Continue')).at(-1)!;
+            expect(systemUpdates).toContainEqual(expect.stringMatching(/^\[Delegated task did not finish\] Unaffordable task\n.*\nReason: Insufficient credits/));
+        });
+    }
 
     test('the computer is kept awake only while a run is going', async ({ page }) => {
         await signedInAs(page, 'member');

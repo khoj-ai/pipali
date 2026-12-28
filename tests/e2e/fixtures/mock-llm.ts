@@ -25,8 +25,6 @@ export interface MockIteration {
     toolResults?: MockToolResult[];
     // Summary of the context the platform compacted to answer, as its response reports one
     compactionSummary?: string;
-    // System message the platform put after the conversation, as its response reports one
-    systemNotice?: string;
     // Holds this response open without blocking the server, so things can happen during it
     responseDelayMs?: number;
 }
@@ -36,6 +34,8 @@ export interface MockScenario {
     queryPattern: string; // Regex pattern to match user query
     iterations: MockIteration[];
     finalResponse: string;
+    // What the platform reports with the final response, when the account ran out of budget before it
+    finalResponseContext?: { systemNotice: string; billingError: BillingErrorDetails };
     iterationDelayMs?: number; // Delay between iterations for testing async behavior
     // Async delay before the final response resolves. Unlike iterationDelayMs's
     // sync sleep, it yields the event loop so a mid-response soft interrupt lands.
@@ -1235,17 +1235,43 @@ export function outOfCreditsScenario(): MockScenario {
     };
 }
 
-/** The platform asks the agent to wrap up as credits run low */
-export function lowCreditsScenario(): MockScenario {
+/** Credits run out after a step, and the platform has the agent wrap up with its last reply */
+export function outOfCreditsMidTaskScenario(): MockScenario {
     return {
-        name: 'low-credits',
-        queryPattern: '^work until credits run low$',
+        name: 'out-of-credits-mid-task',
+        queryPattern: '^work until credits run out$',
         iterations: [{
-            thought: 'Checking one last thing.',
-            toolCalls: [{ function_name: 'read_file', arguments: { path: '/tmp/pipali/no-such-note.txt' }, tool_call_id: 'tc-low-credits-1' }],
-            systemNotice: 'Mock notice: credits are low.',
+            toolCalls: [{ function_name: 'read_file', arguments: { path: '/tmp/pipali/no-such-note.txt' }, tool_call_id: 'tc-out-of-credits-1' }],
         }],
-        finalResponse: 'Wrapped up as credits are low.',
+        finalResponse: 'Half of it is done. The rest needs more credits.',
+        finalResponseContext: {
+            systemNotice: 'Mock notice: out of credits.',
+            billingError: {
+                code: 'insufficient_credits',
+                message: 'Insufficient credits. Please purchase more credits to continue.',
+                card_bonus_usd: 20,
+            },
+        },
+    };
+}
+
+/**
+ * Delegates a task that the account can't pay for, which is refused at once. In the
+ * background, that is while this turn is still being answered.
+ */
+export function unaffordableDelegationScenario(wait: boolean): MockScenario {
+    return {
+        name: `unaffordable-delegation-${wait ? 'foreground' : 'background'}`,
+        queryPattern: wait ? '^delegate more than I can afford and wait$' : '^delegate more than I can afford$',
+        iterations: [{
+            toolCalls: [{
+                function_name: 'delegate_task',
+                arguments: { title: 'Unaffordable task', message: 'spend my last free credit', run_in_background: !wait },
+                tool_call_id: 'tc-delegate-unaffordable-1',
+            }],
+        }],
+        finalResponse: 'That is as far as I got.',
+        finalResponseDelayMs: 1500,
     };
 }
 
@@ -1315,7 +1341,9 @@ export const defaultMockScenarios: MockScenario[] = [
     addMcpServerScenario(),
     outOfFreeCreditsScenario(),
     outOfCreditsScenario(),
-    lowCreditsScenario(),
+    outOfCreditsMidTaskScenario(),
+    unaffordableDelegationScenario(false),
+    unaffordableDelegationScenario(true),
     continueScenario(),
     refusalScenario(),
     compactingRoutineScenario(),

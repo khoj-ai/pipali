@@ -16,6 +16,7 @@ import type {
     ActiveTask,
     AuthStatus,
     BillingAlert,
+    BillingError,
     ChatModelInfo,
     ConfirmationResponseAttachment,
 } from "./types";
@@ -290,7 +291,7 @@ const App = () => {
             // on an unknown conversation is the sidebar's first sight of it.
             if (!conversationsRef.current.some(c => c.id === convId)) fetchConversations();
         },
-        onTaskComplete: (_request, response, convId) => {
+        onTaskComplete: (_request, response, convId, billingError) => {
             const state = conversationStatesRef.current.get(convId);
             const userRequest = state?.messages.filter(m => m.role === 'user').pop()?.content;
             // A delegated task reports back to the conversation that started it, which
@@ -299,6 +300,10 @@ const App = () => {
             if (!isDelegated) notifyTaskComplete(userRequest, response, convId);
             voiceCompanionRef.current?.onTaskComplete(response, convId);
             setBillingAlerts([]);
+            if (billingError) {
+                addBillingAlert(billingError, convId);
+                addBillingCard(billingError, convId);
+            }
             fetchConversations();
         },
         onStepStart: (convId) => {
@@ -326,46 +331,56 @@ const App = () => {
         },
         onBillingError: (billingError, convId) => {
             console.warn("Billing error:", billingError);
-
-            const conversationTitle = convId ? conversationsRef.current.find(c => c.id === convId)?.title : undefined;
-            const alert: BillingAlert = {
-                id: generateUUID(),
-                code: billingError.code,
-                message: billingError.message,
-                conversationId: convId,
-                conversationTitle,
-                source: 'chat',
-                timestamp: new Date(),
-                details: {
-                    credits_balance_cents: billingError.credits_balance_cents,
-                    current_period_spent_cents: billingError.current_period_spent_cents,
-                    spend_hard_limit_cents: billingError.spend_hard_limit_cents,
-                    card_bonus_usd: billingError.card_bonus_usd,
-                },
-            };
-            setBillingAlerts(prev => [alert, ...prev]);
-
+            addBillingAlert(billingError, convId);
             if (convId && convId !== conversationIdRef.current) {
                 removeConversationState(convId);
             } else {
-                const billingMsgId = generateUUID();
-                addMessage({
-                    id: billingMsgId,
-                    stableId: billingMsgId,
-                    role: 'assistant',
-                    content: '',
-                    billingInfo: {
-                        code: billingError.code,
-                        message: getRandomBillingMessage(billingError.code, billingError.card_bonus_usd),
-                        cardBonusUsd: billingError.card_bonus_usd,
-                    },
-                }, convId);
+                addBillingCard(billingError, convId);
             }
+        },
+        onTaskBillingError: (billingError, convId, taskConvId) => {
+            addBillingAlert(billingError, taskConvId);
+            addBillingCard(billingError, convId);
         },
         onError: (error, convId) => {
             console.warn("Run error:", { error, conversationId: convId });
         },
     });
+
+    const addBillingAlert = (error: BillingError, convId?: string) => {
+        const alert: BillingAlert = {
+            id: generateUUID(),
+            code: error.code,
+            message: error.message,
+            conversationId: convId,
+            conversationTitle: convId ? conversationsRef.current.find(c => c.id === convId)?.title : undefined,
+            source: 'chat',
+            timestamp: new Date(),
+            details: {
+                credits_balance_cents: error.credits_balance_cents,
+                current_period_spent_cents: error.current_period_spent_cents,
+                spend_hard_limit_cents: error.spend_hard_limit_cents,
+                card_bonus_usd: error.card_bonus_usd,
+            },
+        };
+        // One alert per chat, as the banner counts the others as further tasks affected
+        setBillingAlerts(prev => [alert, ...prev.filter(({ conversationId }) => conversationId !== convId)]);
+    };
+
+    const addBillingCard = (error: BillingError, convId?: string) => {
+        const id = generateUUID();
+        addMessage({
+            id,
+            stableId: id,
+            role: 'assistant',
+            content: '',
+            billingInfo: {
+                code: error.code,
+                message: getRandomBillingMessage(error.code, error.card_bonus_usd),
+                cardBonusUsd: error.card_bonus_usd,
+            },
+        }, convId);
+    };
 
     // Late-bound: stopResearch is defined below, and voice only calls it on speech.
     const stopResearchRef = useRef<() => void>(() => {});

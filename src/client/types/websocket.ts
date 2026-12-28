@@ -141,7 +141,7 @@ export type RunCompleteMessage = {
     type: 'run_complete';
     conversationId: string;
     runId: string;
-    data: { response: string; stepId: number };
+    data: { response: string; stepId: number; billingError?: BillingError };
 };
 
 export type TextDeltaMessage = {
@@ -210,6 +210,14 @@ export type BillingErrorMessage = {
     error: BillingError;
 };
 
+/** A task this conversation delegated was refused; its own run, if any, carries on */
+export type TaskBillingErrorMessage = {
+    type: 'task_billing_error';
+    conversationId: string;
+    taskConversationId: string;
+    error: BillingError;
+};
+
 export type AuthErrorCode = 'session_expired';
 
 export interface AuthError {
@@ -253,6 +261,7 @@ export type ServerMessage =
     | ConfirmationRequestMessage
     | UserStepSavedMessage
     | BillingErrorMessage
+    | TaskBillingErrorMessage
     | AuthErrorMessage
     | CompactionMessage
     | ObserveStatusMessage;

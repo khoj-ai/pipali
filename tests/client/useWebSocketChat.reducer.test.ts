@@ -474,6 +474,23 @@ describe('BILLING_ERROR ends the run it refused', () => {
         expect(refresh(true)).toEqual([user, cardMessage]);
         expect(refresh(false)).toEqual([user]);
     });
+
+    test('a card under an answer that only wrapped up stands until the chat moves on, and only once', () => {
+        const answer: Message = { id: '2', stableId: '2', role: 'assistant', content: 'Half of it is done.' };
+        const complete = { type: 'RUN_COMPLETE', conversationId, runId: 'run-1', response: answer.content, stepId: 2 } as const;
+        const add = (state: ChatState, id: string) => __test__.chatReducer(state, { type: 'ADD_MESSAGE', conversationId, message: { ...cardMessage, id } });
+        const ids = (state: ChatState) => state.messages.map(m => m.id);
+
+        const state = add(add(__test__.chatReducer(refuse([]), complete), 'card-1'), 'card-2');
+        expect(ids(state)).toEqual(['1', '2', 'card-1']);
+
+        const refresh = (messages: Message[]) => ids(__test__.chatReducer(state, {
+            type: 'MERGE_HISTORY', conversationId, history: { messages, turnOpen: false },
+        }));
+        expect(refresh([user, answer])).toEqual(['1', '2', 'card-1']);
+        const movedOn: Message[] = [{ id: '3', stableId: '3', role: 'user', content: 'Go on' }, { id: '4', stableId: '4', role: 'assistant', content: 'Done.' }];
+        expect(refresh([user, answer, ...movedOn])).toEqual(['1', '2', '3', '4']);
+    });
 });
 
 // Cover all reasons: error/disconnect leave the queue unrecoverable, same UX cleanup as user_stop.

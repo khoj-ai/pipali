@@ -16,7 +16,7 @@ import { getActiveStatus } from '../../sessions/activeSessionsStore';
 import { atifConversationService } from '../conversation/atif/atif.service';
 import type { ATIFStep } from '../conversation/atif/atif.types';
 import type { ConfirmationPreferences } from '../confirmation';
-import { formatConversationHeader, PLATFORM_TIER_MODELS, type PlatformModelTier } from '../../../shared';
+import { BACKGROUND_STOPPED_KIND, formatConversationHeader, PLATFORM_TIER_MODELS, type PlatformModelTier } from '../../../shared';
 import { createChildLogger } from '../../logger';
 
 const log = createChildLogger({ component: 'delegate_task' });
@@ -231,6 +231,18 @@ function createDelegatedRunWatcher(
 ): (event: ConversationEvent) => void {
     let done = false;
 
+    const reportUnfinished = (childConversationId: string | undefined, reason: string, kind?: typeof BACKGROUND_STOPPED_KIND) =>
+        void deliverToParent({
+            parentConversationId,
+            user,
+            message: [
+                `[Delegated task did not finish] ${title}`,
+                `Conversation: ${childConversationId}`,
+                `Reason: ${reason}`,
+            ].join('\n'),
+            kind,
+        });
+
     return (event: ConversationEvent) => {
         if (done) return;
         const childConversationId = event.conversationId;
@@ -251,16 +263,7 @@ function createDelegatedRunWatcher(
             done = true;
             if (childConversationId && stoppedOnPurpose.delete(childConversationId)) return;
 
-            const reason = event.error ? `${event.reason}: ${event.error}` : event.reason;
-            void deliverToParent({
-                parentConversationId,
-                user,
-                message: [
-                    `[Delegated task did not finish] ${title}`,
-                    `Conversation: ${childConversationId}`,
-                    `Reason: ${reason}`,
-                ].join('\n'),
-            });
+            reportUnfinished(childConversationId, event.error ? `${event.reason}: ${event.error}` : event.reason);
         } else if (event.type === 'confirmation_request') {
             void deliverToParent({
                 parentConversationId,
@@ -272,8 +275,18 @@ function createDelegatedRunWatcher(
                 ].join('\n'),
             });
         } else if (event.type === 'billing_error' || event.type === 'auth_error') {
-            // Nothing to report and nothing to retry - the parent would hit the same wall.
             done = true;
+            // A turn now would hit the same wall, so the parent learns of it on its next one
+            reportUnfinished(childConversationId, event.error.message, BACKGROUND_STOPPED_KIND);
+            // Whoever has the parent open is told there, as the task's own chat is out of sight
+            if (event.type === 'billing_error' && childConversationId) {
+                getBus(parentConversationId)?.publish({
+                    type: 'task_billing_error',
+                    conversationId: parentConversationId,
+                    taskConversationId: childConversationId,
+                    error: event.error,
+                });
+            }
         }
     };
 }
