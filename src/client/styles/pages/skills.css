@@ -73,8 +73,8 @@
     align-items: center;
     justify-content: center;
     padding: 8px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     cursor: pointer;
     transition: all var(--transition);
@@ -82,7 +82,7 @@
 }
 
 .skills-reload-btn:hover:not(:disabled) {
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
@@ -104,7 +104,6 @@
     gap: 8px;
     padding: 12px;
     background: var(--color-error-bg);
-    border: 1px solid var(--color-error-border);
     border-radius: var(--radius-md);
     color: var(--color-error-text);
     font-size: 13px;
@@ -132,26 +131,18 @@
 
 /* Skill Card */
 .skill-card {
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-lg);
     padding: 16px 20px;
     cursor: pointer;
-    transition: all var(--transition);
+    transition: background var(--transition);
     display: flex;
     flex-direction: column;
     gap: 12px;
 }
 
 .skill-card:hover {
-    border-color: var(--color-accent);
-    box-shadow: var(--shadow-md);
-    transform: translateY(-2px);
-}
-
-.skill-card:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    background: var(--color-fill-strong);
 }
 
 .skill-card-hidden {
@@ -180,15 +171,13 @@
     width: 32px;
     height: 18px;
     border-radius: 9px;
-    background: var(--color-bg-muted);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill-strong);
     position: relative;
-    transition: background var(--transition), border-color var(--transition);
+    transition: background var(--transition);
 }
 
 .skill-toggle-on .skill-toggle-track {
     background: var(--color-accent);
-    border-color: var(--color-accent);
 }
 
 .skill-toggle-thumb {
@@ -198,8 +187,8 @@
     border-radius: 50%;
     background: var(--color-text-muted);
     position: absolute;
-    top: 2px;
-    left: 2px;
+    top: 3px;
+    left: 3px;
     transition: transform var(--transition), background var(--transition);
 }
 
@@ -221,12 +210,12 @@
     margin-right: auto;
     flex-shrink: 0;
     padding: 1px 6px;
-    border: 1px solid var(--color-border);
     border-radius: var(--radius-full);
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--color-text-muted);
+    background: var(--color-fill);
 }
 
 .skill-card-description {
@@ -246,8 +235,6 @@
     align-items: center;
     justify-content: space-between;
     margin-top: auto;
-    padding-top: 8px;
-    border-top: 1px solid var(--color-border-subtle);
     color: var(--color-text-muted);
 }
 

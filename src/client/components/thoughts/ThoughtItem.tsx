@@ -46,7 +46,7 @@ const TOOLS_WITH_CUSTOM_VIEWS = new Set([
 ]);
 
 /** Tools whose custom views already render error output — skip the generic error fallback */
-const TOOLS_WITH_ERROR_HANDLING_VIEWS = new Set(['shell_command']);
+const TOOLS_WITH_ERROR_HANDLING_VIEWS = new Set(['shell_command', 'grep_files', 'list_files']);
 
 interface ThoughtItemProps {
     thought: Thought;
@@ -175,6 +175,7 @@ export const ThoughtItem = memo(function ThoughtItem({ thought, stepNumber, isPr
                 className={`thought-item reasoning ${isInternal ? 'internal' : ''} ${isPreview ? 'preview' : ''}${canToggle ? ' clickable' : ''}`}
                 onClick={canToggle ? toggle : undefined}
             >
+                <span className="thought-flow" />
                 <div className="thought-step"><span className="thought-reasoning-dot" /></div>
                 <div className="thought-content">
                     <div
@@ -231,6 +232,7 @@ export const ThoughtItem = memo(function ThoughtItem({ thought, stepNumber, isPr
 
         return (
             <div className={`thought-item ${isPreview ? 'preview' : ''} ${thought.isPending ? 'pending' : ''}`}>
+                <span className="thought-flow" />
                 <div className={`thought-step ${showResult ? stepStatus : ''}${canToggle ? ' clickable' : ''}`} onClick={toggle}>
                     {showResult ? stepNumber : (
                         <span className={`thought-category-dot thought-category-dot--${category}${thought.isPending ? ' thought-category-dot--pending' : ''}`} />

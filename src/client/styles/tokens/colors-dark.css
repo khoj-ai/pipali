@@ -3,7 +3,8 @@
  *
  * Supports:
  * - System preference via prefers-color-scheme
- * - Manual toggle via .dark/.light class on :root
+ * - Manual toggle via .dark/.light class on :root. The light palette is the default in
+ *   colors.css, so .light only has to opt out of the system preference
  */
 
 /* System preference dark mode */
@@ -17,6 +18,9 @@
     --color-bg-elevated: #1e1e1e;
     --color-bg-muted: #2a2a2a;
     --color-bg-sidebar: #161616;
+    --color-bg-floating: #2e2e2e;
+    --color-fill: rgba(255, 255, 255, 0.06);
+    --color-fill-strong: rgba(255, 255, 255, 0.1);
 
     /* Text */
     --color-text: #e0e0e0;
@@ -30,6 +34,7 @@
     /* Interactive */
     --color-accent: #e0e0e0;
     --color-accent-hover: #ffffff;
+    --color-focus-ring: #999999;
 
     /* Status - Success */
     --color-success: #4ade80;
@@ -65,7 +70,6 @@
     /* Code blocks */
     --color-code-bg: #0d0d0d;
     --color-code-text: #d4d4d4;
-    --color-code-border: #333333;
 
     /* Diff colors */
     --color-diff-add-bg: #052e16;
@@ -87,12 +91,6 @@
     --color-link: #60a5fa;
     --color-link-visited: #a78bfa;
 
-    /* Interactive states */
-    --bg-hover: rgba(255, 255, 255, 0.06);
-    --bg-active: rgba(255, 255, 255, 0.1);
-    --text-muted: var(--color-text-muted);
-    --border-light: var(--color-border-subtle);
-
     /* Shadows need to be more subtle in dark mode */
     --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -109,6 +107,9 @@
   --color-bg-elevated: #1e1e1e;
   --color-bg-muted: #2a2a2a;
   --color-bg-sidebar: #161616;
+  --color-bg-floating: #2e2e2e;
+  --color-fill: rgba(255, 255, 255, 0.06);
+  --color-fill-strong: rgba(255, 255, 255, 0.1);
 
   /* Text */
   --color-text: #e0e0e0;
@@ -122,6 +123,7 @@
   /* Interactive */
   --color-accent: #e0e0e0;
   --color-accent-hover: #ffffff;
+  --color-focus-ring: #999999;
 
   /* Status - Success */
   --color-success: #4ade80;
@@ -157,7 +159,6 @@
   /* Code blocks */
   --color-code-bg: #0d0d0d;
   --color-code-text: #d4d4d4;
-  --color-code-border: #333333;
 
   /* Diff colors */
   --color-diff-add-bg: #052e16;
@@ -179,94 +180,7 @@
   --color-link: #60a5fa;
   --color-link-visited: #a78bfa;
 
-  /* Interactive states */
-  --bg-hover: rgba(255, 255, 255, 0.06);
-  --bg-active: rgba(255, 255, 255, 0.1);
-  --text-muted: var(--color-text-muted);
-  --border-light: var(--color-border-subtle);
-
   /* Shadows */
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-/* Manual light mode override (when user explicitly chooses light) */
-:root.light {
-  /* Backgrounds */
-  --color-bg: #fafafa;
-  --color-bg-elevated: #ffffff;
-  --color-bg-muted: #f5f5f5;
-  --color-bg-sidebar: #f8f8f8;
-
-  /* Text */
-  --color-text: #1a1a1a;
-  --color-text-secondary: #525252;
-  --color-text-muted: #a3a3a3;
-
-  /* Borders */
-  --color-border: #e5e5e5;
-  --color-border-subtle: #f0f0f0;
-
-  /* Interactive */
-  --color-accent: #1a1a1a;
-  --color-accent-hover: #404040;
-
-  /* Status - Success */
-  --color-success: #22c55e;
-  --color-success-bg: #dcfce7;
-  --color-success-text: #166534;
-  --color-success-border: #86efac;
-
-  /* Status - Warning */
-  --color-warning: #f59e0b;
-  --color-warning-bg: #fef3c7;
-  --color-warning-text: #92400e;
-  --color-warning-border: #fcd34d;
-
-  /* Status - Error */
-  --color-error: #ef4444;
-  --color-error-bg: #fee2e2;
-  --color-error-text: #991b1b;
-  --color-error-border: #fca5a5;
-
-  /* Status - Info */
-  --color-info: #3498db;
-  --color-info-bg: #dbeafe;
-  --color-info-text: #1e40af;
-  --color-info-border: #93c5fd;
-
-  /* Code blocks */
-  --color-code-bg: #1e1e1e;
-  --color-code-text: #d4d4d4;
-  --color-code-border: #2d2d2d;
-
-  /* Diff colors */
-  --color-diff-add-bg: #dcfce7;
-  --color-diff-add-text: #166534;
-  --color-diff-remove-bg: #fee2e2;
-  --color-diff-remove-text: #991b1b;
-  --color-diff-context-bg: #f5f5f5;
-
-  /* Scrollbar */
-  --color-scrollbar-track: transparent;
-  --color-scrollbar-thumb: #d4d4d4;
-  --color-scrollbar-thumb-hover: #a3a3a3;
-
-  /* Selection */
-  --color-selection-bg: #1a1a1a;
-  --color-selection-text: #ffffff;
-
-  /* Links */
-  --color-link: #2563eb;
-  --color-link-visited: #7c3aed;
-
-  /* Interactive states */
-  --bg-hover: rgba(0, 0, 0, 0.04);
-  --bg-active: rgba(0, 0, 0, 0.08);
-  --text-muted: var(--color-text-muted);
-  --border-light: var(--color-border-subtle);
-
-  /* Shadows */
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.08);
-  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.06);
 }

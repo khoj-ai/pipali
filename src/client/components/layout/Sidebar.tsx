@@ -1,7 +1,7 @@
 // Sidebar with conversation list, collapsible to an icon rail
 
 import React, { memo, useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Loader2, MessageSquare, AlertCircle, CheckCircle, Plus, MoreVertical, Trash2, ChevronRight, Search, X, ScrollText, Clock, Hammer, Settings, LogOut, Shield, Sun, Moon, Monitor, Pencil, Pin, PinOff, Copy, Link, FileText, Gift, PanelLeft, PanelLeftClose, CreditCard } from 'lucide-react';
+import { Loader2, MessageSquare, AlertCircle, Circle, Plus, MoreVertical, Trash2, ChevronRight, Search, X, ScrollText, Clock, Hammer, Settings, LogOut, Shield, Sun, Moon, Monitor, Pencil, Pin, PinOff, Copy, Link, FileText, Gift, PanelLeft, PanelLeftClose, CreditCard } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import type { ConversationSummary, ConversationState, ConfirmationRequest, AuthStatus, BillingAlert } from '../../types';
 import { useTheme } from '../../hooks';
@@ -59,6 +59,13 @@ function getUserInitial(name?: string, email?: string): string {
     return '?';
 }
 
+const STATUS_LABEL_KEYS = {
+    'needs-input': 'tasks.needsInput',
+    running: 'tasks.running',
+    stopped: 'tasks.stopped',
+    completed: 'tasks.completed',
+} as const;
+
 interface ConversationItemActions {
     select: (id: string, inModal: boolean) => void;
     hover: (modalIndex: number) => void;
@@ -115,12 +122,18 @@ const ConversationItem = memo(function ConversationItem({
     const inModal = modalIndex !== undefined;
     const isActive = liveState?.isProcessing ?? conv.isActive ?? false;
     const isCompleted = liveState?.isCompleted ?? false;
-    const isStopped = liveState ? !liveState.isProcessing && liveState.isStopped : false;
+    const isStopped = liveState?.isStopped ?? false;
     // For completed/stopped tasks, show the final response instead of intermediate reasoning
     const assistantMsg = liveState?.messages.findLast(m => m.role === 'assistant');
     const latestReasoning = (isCompleted || isStopped) && assistantMsg?.content
         ? assistantMsg.content
         : (liveState?.latestReasoning ?? conv.latestReasoning);
+    const status = hasPendingConfirmation ? 'needs-input'
+        : isActive ? 'running'
+        : isStopped ? 'stopped'
+        : isCompleted ? 'completed'
+        : undefined;
+    const label = t('sidebar.openConversation', { title: conv.title });
     const select = () => actions.select(conv.id, inModal);
 
     return (
@@ -138,22 +151,9 @@ const ConversationItem = memo(function ConversationItem({
             }}
             role={inModal ? 'option' : 'button'}
             tabIndex={inModal ? -1 : 0}
-            aria-label={t('sidebar.openConversation', { title: conv.title })}
+            aria-label={status ? `${label}, ${t(STATUS_LABEL_KEYS[status])}` : label}
             aria-selected={inModal ? isSelected : undefined}
         >
-            {/* Activity indicator */}
-            {isActive && !hasPendingConfirmation ? (
-                <Loader2 size={16} className="conversation-icon running" />
-            ) : hasPendingConfirmation ? (
-                <AlertCircle size={16} className="conversation-icon needs-attention" />
-            ) : isCompleted ? (
-                <CheckCircle size={16} className="conversation-icon completed" />
-            ) : conv.isAutomation ? (
-                <Clock size={16} className="conversation-icon" />
-            ) : (
-                <MessageSquare size={16} className="conversation-icon" />
-            )}
-
             <div className="conversation-info">
                 {renameValue !== undefined ? (
                     <input
@@ -178,7 +178,7 @@ const ConversationItem = memo(function ConversationItem({
                             <span className="conversation-match-snippet">
                                 <Highlighted text={conv.matchSnippet} pattern={searchPattern} />
                             </span>
-                        ) : (isActive || isCompleted || hasPendingConfirmation) && latestReasoning ? (
+                        ) : status && latestReasoning ? (
                             <span className="conversation-subtitle">
                                 {(() => {
                                     const firstLine = latestReasoning.split('\n')[0] ?? '';
@@ -196,9 +196,11 @@ const ConversationItem = memo(function ConversationItem({
                 )}
             </div>
 
-            {/* A running chat's status icon says more than when it last changed */}
-            <span className="conversation-age">
-                {!isActive && !hasPendingConfirmation && age}
+            {/* A chat's status says more than when it last changed */}
+            <span className={`conversation-status ${status ?? ''}`}>
+                {!status ? age
+                    : status === 'running' ? <Loader2 size={14} />
+                    : <Circle size={8} fill="currentColor" />}
             </span>
 
             <div className="conversation-menu-container">

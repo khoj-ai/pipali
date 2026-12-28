@@ -28,7 +28,6 @@ function getStatusPageStyles(): string {
             --color-text: #1a1a1a;
             --color-text-secondary: #525252;
             --color-text-muted: #a3a3a3;
-            --color-border: #e5e5e5;
             --color-accent: #1a1a1a;
             --color-success: #22c55e;
             --color-success-soft: rgba(34, 197, 94, 0.12);
@@ -44,7 +43,6 @@ function getStatusPageStyles(): string {
                 --color-text: #e0e0e0;
                 --color-text-secondary: #a0a0a0;
                 --color-text-muted: #707070;
-                --color-border: #333333;
                 --color-accent: #e0e0e0;
                 --color-success: #4ade80;
                 --color-success-soft: rgba(74, 222, 128, 0.14);
@@ -107,7 +105,6 @@ function getStatusPageStyles(): string {
             background: var(--color-bg-elevated);
             padding: 2.5rem;
             border-radius: 12px;
-            border: 1px solid var(--color-border);
             text-align: center;
             box-shadow: var(--shadow-md);
         }
@@ -154,7 +151,6 @@ function getStatusPageStyles(): string {
             border-radius: 8px;
             font-weight: 500;
             font-size: 0.9375rem;
-            border: 1px solid var(--color-accent);
             transition: opacity 150ms ease;
         }
 

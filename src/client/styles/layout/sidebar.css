@@ -8,7 +8,6 @@
     width: var(--sidebar-width);
     height: var(--app-height, 100dvh);
     background: var(--color-bg-sidebar);
-    border-right: 1px solid var(--color-border-subtle);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -93,7 +92,6 @@
 
 .sidebar-header {
     padding: 12px;
-    border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .sidebar-header-row {
@@ -129,7 +127,7 @@
 
 .sidebar-close-btn:hover,
 .sidebar-collapse-btn:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text);
 }
 
@@ -149,7 +147,6 @@
     flex-direction: column;
     gap: 4px;
     padding: 8px 12px;
-    border-bottom: 1px solid var(--color-border-subtle);
 }
 
 /*
@@ -178,12 +175,12 @@
 }
 
 .sidebar-nav-btn:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text);
 }
 
 .sidebar-nav-btn.active {
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text);
     font-weight: 500;
 }
@@ -191,7 +188,6 @@
 /* User Profile Section */
 .sidebar-user-section {
     padding: 12px;
-    border-top: 1px solid var(--color-border-subtle);
     margin-top: auto;
 }
 
@@ -214,7 +210,7 @@
 }
 
 .user-profile-btn:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
 }
 
 .user-avatar {
@@ -223,7 +219,7 @@
     justify-content: center;
     width: 32px;
     height: 32px;
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     border-radius: 50%;
     color: var(--color-text-secondary);
     flex-shrink: 0;
@@ -273,12 +269,12 @@
     bottom: calc(100% + 6px);
     left: 0;
     right: 0;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-bg-floating);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
     z-index: 200;
     overflow: hidden;
+    padding: 4px;
 }
 
 .user-menu-item {
@@ -286,7 +282,7 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    padding: 10px 12px;
+    padding: 8px 10px;
     background: transparent;
     border: none;
     font-size: 13px;
@@ -294,10 +290,11 @@
     cursor: pointer;
     transition: background var(--transition);
     text-align: left;
+    border-radius: var(--radius-sm);
 }
 
 .user-menu-item:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
 }
 
 .user-menu-item.danger {
@@ -309,7 +306,7 @@
 }
 
 .user-menu-info {
-    padding: 10px 12px;
+    padding: 8px 10px;
     font-size: 12px;
     color: var(--color-text-muted);
     text-align: center;
@@ -356,7 +353,6 @@
 
 .changelog-footer {
     padding: 12px 20px;
-    border-top: 1px solid var(--color-border-subtle);
     font-size: 12px;
 }
 
@@ -374,8 +370,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--color-border-subtle);
+    padding: 4px 4px 8px 10px;
 }
 
 .user-menu-label {
@@ -387,7 +382,7 @@
 .theme-toggle-group {
     display: flex;
     gap: 2px;
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     padding: 2px;
     border-radius: var(--radius-md);
 }
@@ -409,13 +404,12 @@
 
 .theme-toggle-btn:hover {
     color: var(--color-text);
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
 }
 
 .theme-toggle-btn.active {
     color: var(--color-text);
-    background: var(--color-bg-elevated);
-    box-shadow: var(--shadow-sm);
+    background: var(--color-fill-strong);
 }
 
 /* Conversations List */
@@ -450,20 +444,14 @@
     position: relative;
 }
 
-.conversation-item:focus-visible {
-    outline: 2px solid rgba(23, 23, 23, 0.25);
-    outline-offset: 2px;
-}
-
 .conversation-item:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text);
 }
 
 .conversation-item.active {
-    background: var(--color-bg-elevated);
+    background: var(--color-fill-strong);
     color: var(--color-text);
-    box-shadow: var(--shadow-sm);
 }
 
 /* Conversation info wrapper for title + subtitle */
@@ -473,25 +461,6 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-}
-
-/* Muted, so a status colour stands out from the rows around it */
-.conversation-icon {
-    flex-shrink: 0;
-    color: var(--color-text-muted);
-}
-
-.conversation-icon.running {
-    color: var(--color-info);
-    animation: spin 1s linear infinite;
-}
-
-.conversation-icon.needs-attention {
-    color: var(--color-warning);
-}
-
-.conversation-icon.completed {
-    color: var(--color-success);
 }
 
 .conversation-title {
@@ -538,25 +507,38 @@
 
 .conversation-rename-input {
     width: 100%;
-    padding: 2px 6px;
+    padding: 3px 7px;
     font-size: 13px;
     font-family: inherit;
-    background: var(--color-bg);
+    background: var(--color-fill-strong);
     color: var(--color-text);
-    border: 1px solid var(--color-primary);
     border-radius: var(--radius-sm);
-    outline: none;
+    border: none;
 }
 
-/* At least as wide as the actions button, which sits over it */
-.conversation-age {
+/* The chat's status, or else its age. At least as wide as the actions button, which sits over it */
+.conversation-status {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
     flex-shrink: 0;
     min-width: 24px;
-    text-align: right;
     font-size: 11px;
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+.conversation-status:is(.running, .completed) {
+    color: var(--color-info);
+}
+
+.conversation-status:is(.needs-input, .stopped) {
+    color: var(--color-warning);
+}
+
+.conversation-status.running svg {
+    animation: spin 1s linear infinite;
 }
 
 .conversation-menu-container {
@@ -577,8 +559,8 @@
 }
 
 /*
- * Where there is hover, the actions button sits over the age and swaps in while the row
- * is pointed at, focused or has its menu open. Without hover it stays beside the age.
+ * Where there is hover, the actions button sits over the status and swaps in while the row
+ * is pointed at, focused or has its menu open. Without hover it stays beside it.
  */
 @media (hover: hover) {
     .conversation-menu-container {
@@ -596,13 +578,13 @@
         opacity: 1;
     }
 
-    .conversation-item:is(:hover, :focus-within, :has(.conversation-menu)) .conversation-age {
+    .conversation-item:is(:hover, :focus-within, :has(.conversation-menu)) .conversation-status {
         visibility: hidden;
     }
 }
 
 .menu-btn:hover {
-    background: var(--color-bg-elevated);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
@@ -611,12 +593,12 @@
     top: calc(100% + 6px);
     right: 0;
     min-width: 180px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-bg-floating);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
     z-index: 200;
     overflow: hidden;
+    padding: 4px;
 }
 
 .conversation-menu-item {
@@ -624,7 +606,7 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    padding: 10px 12px;
+    padding: 8px 10px;
     background: transparent;
     border: none;
     font-size: 13px;
@@ -632,10 +614,11 @@
     cursor: pointer;
     transition: background var(--transition);
     text-align: left;
+    border-radius: var(--radius-sm);
 }
 
 .conversation-menu-item:hover:not(:disabled) {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
 }
 
 .conversation-menu-item:disabled {
@@ -698,13 +681,8 @@
 }
 
 .all-chats-btn:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text);
-}
-
-.all-chats-btn:focus-visible {
-    outline: 2px solid rgba(23, 23, 23, 0.25);
-    outline-offset: 2px;
 }
 
 /* Chat Modal Overlay */
@@ -753,8 +731,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--color-border-subtle);
+    padding: 16px 20px 12px;
 }
 
 .chat-modal-header h2 {
@@ -779,7 +756,7 @@
 }
 
 .chat-modal-close:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text);
 }
 
@@ -788,9 +765,10 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 12px 20px;
-    border-bottom: 1px solid var(--color-border-subtle);
-    background: var(--color-bg-muted);
+    padding: 10px 12px;
+    background: var(--color-fill);
+    margin: 0 20px 8px;
+    border-radius: var(--radius-md);
 }
 
 .chat-modal-search .search-icon {
@@ -817,7 +795,7 @@
     justify-content: center;
     width: 20px;
     height: 20px;
-    background: var(--color-border);
+    background: var(--color-fill-strong);
     border: none;
     border-radius: 50%;
     color: var(--color-text-secondary);
@@ -872,7 +850,7 @@
 }
 
 .chat-modal-list .conversation-item.keyboard-selected {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
 }
 
 .chat-modal-list .no-conversations {
@@ -885,8 +863,6 @@
     align-items: center;
     justify-content: space-between;
     padding: 12px 20px;
-    border-top: 1px solid var(--color-border-subtle);
-    background: var(--color-bg-muted);
     gap: 12px;
 }
 
@@ -902,12 +878,10 @@
 
 .keyboard-hint kbd {
     display: inline-block;
-    padding: 1px 5px;
+    padding: 2px 6px;
     font-size: 10px;
     font-family: inherit;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: 3px;
-    box-shadow: 0 1px 0 var(--color-border);
     margin: 0 1px;
 }

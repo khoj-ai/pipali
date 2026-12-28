@@ -193,7 +193,8 @@ function getAuthPageStyles(): string {
             /* Light mode (default) */
             --color-bg: #fafafa;
             --color-bg-elevated: #ffffff;
-            --color-bg-muted: #f5f5f5;
+            --color-fill: rgba(0, 0, 0, 0.04);
+            --color-fill-strong: rgba(0, 0, 0, 0.08);
             --color-text: #1a1a1a;
             --color-text-secondary: #525252;
             --color-text-muted: #a3a3a3;
@@ -203,7 +204,6 @@ function getAuthPageStyles(): string {
             --color-error: #ef4444;
             --color-error-bg: #fee2e2;
             --color-error-text: #991b1b;
-            --color-error-border: #fca5a5;
             --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.06);
         }
 
@@ -211,7 +211,8 @@ function getAuthPageStyles(): string {
             :root {
                 --color-bg: #121212;
                 --color-bg-elevated: #1e1e1e;
-                --color-bg-muted: #2a2a2a;
+                --color-fill: rgba(255, 255, 255, 0.06);
+                --color-fill-strong: rgba(255, 255, 255, 0.1);
                 --color-text: #e0e0e0;
                 --color-text-secondary: #a0a0a0;
                 --color-text-muted: #707070;
@@ -221,7 +222,6 @@ function getAuthPageStyles(): string {
                 --color-error: #f87171;
                 --color-error-bg: #450a0a;
                 --color-error-text: #fca5a5;
-                --color-error-border: #991b1b;
                 --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.4);
             }
         }
@@ -277,7 +277,6 @@ function getAuthPageStyles(): string {
             background: var(--color-bg-elevated);
             padding: 2.5rem;
             border-radius: 12px;
-            border: 1px solid var(--color-border);
             text-align: center;
             box-shadow: var(--shadow-md);
         }
@@ -305,19 +304,17 @@ function getAuthPageStyles(): string {
             display: inline-block;
             margin-top: 1.5rem;
             padding: 0.75rem 1.5rem;
-            background: var(--color-bg-muted);
+            background: var(--color-fill);
             color: var(--color-text);
             text-decoration: none;
             border-radius: 8px;
             font-weight: 500;
             font-size: 0.9375rem;
-            border: 1px solid var(--color-border);
-            transition: background 150ms ease, border-color 150ms ease;
+            transition: background 150ms ease;
         }
 
         .btn:hover {
-            background: var(--color-bg-elevated);
-            border-color: var(--color-text-muted);
+            background: var(--color-fill-strong);
         }
     `;
 }
@@ -481,7 +478,6 @@ function getAuthErrorHtml(error: string): string {
         }
         .error-details {
             background: var(--color-error-bg);
-            border: 1px solid var(--color-error-border);
             border-radius: 8px;
             padding: 1rem;
             margin-top: 1.5rem;

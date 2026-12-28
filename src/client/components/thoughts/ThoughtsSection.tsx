@@ -31,6 +31,7 @@ function getStoredExpanded(): boolean {
 interface ThoughtsSectionProps {
     thoughts: Thought[];
     isStreaming?: boolean;
+    isAnswering?: boolean; // The reply is streaming, so nothing is left to decide
     startedAt?: string;
     endedAt?: string;
 }
@@ -85,7 +86,17 @@ export function getCollapsedPreviewThoughts(thoughts: Thought[]): Thought[] {
     return stepThoughts.filter(thought => thought.type === 'tool_call' || (thought.type === 'thought' && !thought.isInternalThought));
 }
 
-export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: ThoughtsSectionProps) {
+/** Stands in for the last step while a live run has none to show. */
+export function TrailStart() {
+    return (
+        <div className="trail-start">
+            <span className="thought-flow" />
+            <div className="thought-step"><span className="thought-reasoning-dot" /></div>
+        </div>
+    );
+}
+
+export function ThoughtsSection({ thoughts, isStreaming, isAnswering, startedAt, endedAt }: ThoughtsSectionProps) {
     const [isExpanded, setIsExpanded] = useState(getStoredExpanded);
     // Steps opened individually to show their results
     const [toggledItems, setToggledItems] = useState<Set<string>>(new Set());
@@ -103,6 +114,9 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
     if (thoughts.length === 0) return null;
 
     const toolCalls = thoughts.filter(t => t.type === 'tool_call');
+    // With no call in flight, the model is choosing what comes next. Whether it streams its
+    // reasoning or stays quiet, the wait means the same to the reader.
+    const isDeciding = !!isStreaming && !isAnswering && !toolCalls.some(t => t.isPending);
     // Collapsed hides reasoning itself, so its size is the only sign the model is
     // thinking. Its own trail category marks the count as reasoning, not as another tool.
     const internalThoughts = thoughts.filter(t => t.type === 'thought' && t.isInternalThought);
@@ -151,6 +165,12 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
         const preview = previewRef.current;
         if (preview) preview.scrollTop = 0;
     }, [previewStepKey]);
+
+    // A step too long for the preview ends out of sight, and the dots flow from its end
+    useEffect(() => {
+        const preview = previewRef.current;
+        if (preview && isDeciding) preview.scrollTop = preview.scrollHeight;
+    }, [isDeciding]);
 
     const toggleExpanded = () => {
         setIsExpanded(prev => {
@@ -223,7 +243,7 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
                 let toolCallIndex = 0;
                 const isPreviewOpen = collapsedPreviewThoughts.some(thought => toggledItems.has(thought.id));
                 return (
-                    <div className={`thoughts-preview${isPreviewOpen ? ' open' : ''}`} ref={previewRef}>
+                    <div className={`thoughts-preview${isDeciding ? ' deciding' : ''}${isPreviewOpen ? ' open' : ''}`} ref={previewRef}>
                         {collapsedPreviewThoughts.map((thought) => {
                             const stepNumber = thought.type === 'tool_call' ? ++toolCallIndex : 0;
                             return (
@@ -244,12 +264,14 @@ export function ThoughtsSection({ thoughts, isStreaming, startedAt, endedAt }: T
                 );
             })()}
 
+            {!isExpanded && isDeciding && collapsedPreviewThoughts.length === 0 && <TrailStart />}
+
             {/* Outline - titles with category dots; steps toggled open add their results */}
             {isExpanded && (() => {
                 const displayThoughts = splitMultiHeadingThoughts(thoughts);
                 let toolCallIndex = 0;
                 return (
-                    <div className="thoughts-list">
+                    <div className={`thoughts-list${isDeciding ? ' deciding' : ''}`}>
                         {displayThoughts.map((thought) => {
                             const stepNumber = thought.type === 'tool_call' ? ++toolCallIndex : 0;
                             return (

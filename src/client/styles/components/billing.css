@@ -9,19 +9,16 @@
 
 .sidebar-billing-section {
     padding: 8px 12px;
-    border-top: 1px solid var(--color-border-subtle);
 }
 
 .billing-alert-banner {
     background: var(--color-warning-bg);
-    border: 1px solid var(--color-warning-border);
     border-radius: var(--radius-md);
     overflow: hidden;
 }
 
 .billing-alert-banner--limit {
     background: var(--color-error-bg);
-    border-color: var(--color-error-border);
 }
 
 .billing-alert-content {
@@ -77,7 +74,7 @@
 }
 
 .billing-alert-dismiss:hover {
-    background: rgba(0, 0, 0, 0.1);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
@@ -131,7 +128,6 @@
 
 .billing-message {
     background: var(--color-warning-bg);
-    border: 1px solid var(--color-warning-border);
     border-radius: var(--radius-md);
     padding: 16px;
     margin-top: 8px;
@@ -139,7 +135,6 @@
 
 .billing-message--limit {
     background: var(--color-error-bg);
-    border-color: var(--color-error-border);
 }
 
 .billing-message-header {
@@ -166,7 +161,7 @@
 }
 
 .billing-message-dismiss:hover {
-    background: rgba(0, 0, 0, 0.1);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
@@ -229,18 +224,17 @@
     padding: 8px 14px;
     font-size: 13px;
     font-weight: 500;
-    background: transparent;
+    background: var(--color-fill);
     color: var(--color-text-secondary);
-    border: 1px solid var(--color-border);
+    border: none;
     border-radius: var(--radius-sm);
     cursor: pointer;
     transition: all var(--transition);
 }
 
 .billing-message-continue:hover {
-    background: var(--color-bg-hover);
+    background: var(--color-fill-strong);
     color: var(--color-text);
-    border-color: var(--color-text-muted);
 }
 
 .billing-message-action:hover {
@@ -298,9 +292,9 @@
     font-size: 13px;
     font-family: inherit;
     font-variant-numeric: tabular-nums;
-    background: var(--color-bg);
+    background: var(--color-fill);
     color: var(--color-text-secondary);
-    border: 1px solid var(--color-border);
+    border: none;
     border-radius: var(--radius-full);
     cursor: pointer;
     transition: all var(--transition);
@@ -308,13 +302,12 @@
 
 .billing-amount:hover:not(:disabled, .selected) {
     color: var(--color-text);
-    border-color: var(--color-text-muted);
+    background: var(--color-fill-strong);
 }
 
 .billing-amount.selected {
     background: var(--color-accent);
     color: var(--color-bg);
-    border-color: var(--color-accent);
 }
 
 .billing-card-line {
@@ -347,8 +340,6 @@
 .billing-links {
     display: flex;
     gap: 16px;
-    padding-top: 12px;
-    border-top: 1px solid var(--color-border);
 }
 
 .billing-success {
@@ -369,7 +360,7 @@
 
 .billing-meter {
     height: 6px;
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     border-radius: var(--radius-full);
     overflow: hidden;
 }
@@ -390,17 +381,15 @@
     align-items: center;
     gap: 4px;
     padding: 0 10px;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-md);
     color: var(--color-text-muted);
     font-size: 14px;
-    transition: border-color var(--transition), box-shadow var(--transition);
 }
 
 .billing-dollar-input:focus-within {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-subtle);
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
 }
 
 .billing-dollar-input input {

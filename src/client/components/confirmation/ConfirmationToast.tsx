@@ -72,7 +72,7 @@ export function ConfirmationToast({
                         (source.type === 'automation' && (!!onNavigateToAutomations || (!!source.conversationId && !!onNavigateToConversation)));
 
     return (
-        <div className={`confirmation-toast ${isAutomation ? 'confirmation-toast--automation' : ''} ${isAgentQuestion ? 'confirmation-toast--question' : ''}`}>
+        <div className={`confirmation-toast ${isAutomation ? 'confirmation-toast--automation' : ''}`}>
             <div className="toast-header">
                 <div className="toast-info">
                     {/* Source indicator - clickable to navigate */}

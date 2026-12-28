@@ -6,7 +6,7 @@ import type { Message } from '../../src/client/types';
 
 const noop = () => {};
 
-function countSpinners(messages: Message[], activeRunId?: string): number {
+function countTrailStarts(messages: Message[], activeRunId?: string): number {
     const html = renderToStaticMarkup(
         <MessageList
             messages={messages}
@@ -24,13 +24,13 @@ function countSpinners(messages: Message[], activeRunId?: string): number {
             activeRunId={activeRunId}
         />
     );
-    return html.split('message-content streaming').length - 1;
+    return html.split('trail-start').length - 1;
 }
 
-test('only the active run shows a spinner, whatever other messages are left streaming', () => {
+test('only the active run shows a live trail, whatever other messages are left streaming', () => {
     const messages: Message[] = ['run-1', 'run-2'].map(runId => (
         { id: runId, stableId: runId, role: 'assistant', content: '', isStreaming: true }
     ));
-    expect(countSpinners(messages, 'run-2')).toBe(1);
-    expect(countSpinners(messages)).toBe(0);
+    expect(countTrailStarts(messages, 'run-2')).toBe(1);
+    expect(countTrailStarts(messages)).toBe(0);
 });

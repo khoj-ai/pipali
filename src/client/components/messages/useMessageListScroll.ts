@@ -151,10 +151,12 @@ export function useMessageListScroll({ messages, conversationId, isProcessing, a
 
     const getActiveRunTail = useCallback(() => {
         const activeAssistant = getLastAssistantMessage();
-        const tailCandidates = activeAssistant?.querySelectorAll('.thought-item, .message-content');
+        const tailCandidates = activeAssistant?.querySelectorAll(
+            '.trail-start, .thoughts-preview, .thoughts-list > .thought-item, .message-content',
+        );
 
         // Follow the last visible part of the active assistant message. Thoughts
-        // render before streamed content/spinner, so the final candidate covers
+        // render before streamed content, so the final candidate covers
         // both trajectory-only runs and runs that are already emitting an answer.
         if (tailCandidates?.length) return tailCandidates[tailCandidates.length - 1];
         return activeAssistant;
@@ -186,9 +188,8 @@ export function useMessageListScroll({ messages, conversationId, isProcessing, a
         // is still in frame, keep the prompt framed (cap at its top). Pure trajectory
         // or an already-scrolled-away prompt free-follows the tail instead. The answer
         // text is fed in bursts that clear and refill, so this is read live rather
-        // than latched at a single "text started" moment. `:not(.streaming)` excludes
-        // the placeholder dots, which also render as `.message-content`.
-        const hasAnswerText = !!getLastAssistantMessage()?.querySelector('.message-content:not(.streaming)');
+        // than latched at a single "text started" moment.
+        const hasAnswerText = !!getLastAssistantMessage()?.querySelector('.message-content');
         if (hasAnswerText && isUserMessageInFrame()) {
             const userStartScrollTop = getLastUserTargetScrollTop();
             if (userStartScrollTop !== null && nextScrollTop > userStartScrollTop) {

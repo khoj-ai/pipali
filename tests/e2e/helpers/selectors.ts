@@ -98,7 +98,8 @@ export const Selectors = {
     logo: '.logo.clickable:visible',
 
     // Streaming
-    streamingIndicator: '.message-content.streaming',
+    // Either a step is running or the next is being chosen
+    runningMessage: '.assistant-message:has(.trail-start, .deciding, .thought-item.pending)',
 
     // Confirmation Dialog
     confirmationDialog: '.confirmation-dialog',

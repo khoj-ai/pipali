@@ -3,9 +3,9 @@ import type { Page } from '@playwright/test';
 /**
  * The mock model streams nothing, so a spec plays the server's part for one run. Events
  * published through this reach the page on its chat socket, addressed to the conversation
- * the server last spoke about.
+ * the server last spoke about. `fields` go beside `data`, where a few events keep theirs.
  */
-export async function scriptRun(page: Page, runId: string): Promise<(type: string, data?: object) => void> {
+export async function scriptRun(page: Page, runId: string): Promise<(type: string, data?: object, fields?: object) => void> {
     let publish: (event: object) => void = () => { throw new Error('No conversation to publish to yet'); };
     await page.routeWebSocket(/\/ws\/chat/, socket => {
         const server = socket.connectToServer();
@@ -16,5 +16,5 @@ export async function scriptRun(page: Page, runId: string): Promise<(type: strin
             if (conversationId) publish = event => socket.send(JSON.stringify({ conversationId, runId, ...event }));
         });
     });
-    return (type, data) => publish({ type, data });
+    return (type, data, fields) => publish({ type, data, ...fields });
 }

@@ -18,8 +18,8 @@
     align-items: center;
     gap: 6px;
     padding: 6px 10px;
-    background: var(--color-bg-muted);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     font-size: 12px;
     color: var(--color-text-secondary);
@@ -28,7 +28,7 @@
 }
 
 .thoughts-toggle:hover {
-    background: var(--color-border);
+    background: var(--color-fill-strong);
 }
 
 .thoughts-summary {
@@ -97,12 +97,12 @@
 }
 
 .trail-icon--reasoning {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text-muted);
 }
 
 .trail-icon--other {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text-muted);
 }
 
@@ -133,17 +133,12 @@
 /* Streaming preview - shows latest thought while streaming */
 .thoughts-preview {
     margin-top: 12px;
-    padding-left: 8px;
-    border-left: 2px solid var(--color-border);
     box-sizing: border-box;
     height: 96px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
-}
-
-.thoughts-preview .thought-item {
-    padding-left: 12px;
+    padding-bottom: 12px; /* Room for the dots past the last row */
 }
 
 /* An opened step grows the preview to fit its result, which scrolls within its own cap */
@@ -154,17 +149,67 @@
 
 .thoughts-list {
     margin-top: 12px;
-    padding-left: 8px;
-    border-left: 2px solid var(--color-border);
     display: flex;
     flex-direction: column;
     gap: 12px;
 }
 
-.thought-item {
+/* Inset so each bullet is centred under the first icon in the header */
+.thought-item,
+.trail-start {
     display: flex;
     gap: 12px;
-    padding-left: 12px;
+    padding-left: 9px;
+    position: relative;
+}
+
+.trail-start {
+    padding-bottom: 8px;
+}
+
+.thoughts-header + .trail-start {
+    margin-top: 12px;
+}
+
+/*
+ * What a live run is doing shows at its last step: the bullet pulses while the step runs,
+ * then dots flow down from it while the next is chosen. This is a still window onto the
+ * moving dots, so the fade at its end holds still too.
+ */
+.thought-flow {
+    display: none;
+    position: absolute;
+    top: 20px;
+    bottom: -12px;
+    left: 17px;
+    width: 4px;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image: linear-gradient(to top, transparent, black 10px);
+}
+
+.trail-start > .thought-flow,
+.deciding > .thought-item:last-child > .thought-flow {
+    display: block;
+}
+
+/* Moves one dot's spacing per loop, by transform to stay off the main thread */
+.thought-flow::before {
+    content: '';
+    position: absolute;
+    inset: -6px 0 0;
+    background: radial-gradient(circle, var(--color-text-muted) 1px, transparent 1.5px) 0 0 / 4px 6px repeat-y;
+    animation: trail-flow 1.2s linear infinite;
+}
+
+@keyframes trail-flow {
+    to { transform: translateY(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .thought-flow::before {
+        animation: none;
+    }
 }
 
 .thought-item.clickable,
@@ -345,11 +390,10 @@
 .chat-markdown-compact td {
     padding: 3px 8px;
     text-align: left;
-    border: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
 }
 
 .chat-markdown-compact th {
-    background: var(--color-bg-muted);
     font-weight: 600;
     color: var(--color-text);
 }
@@ -358,8 +402,7 @@
     margin: 6px 0;
     padding: 6px 8px;
     font-size: 12px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-sm);
     overflow-x: auto;
 }
@@ -382,28 +425,26 @@
 /* Generic tool result view */
 .thought-tool-result {
     margin-top: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     overflow: hidden;
     font-size: 12px;
     max-height: 200px;
     overflow-y: auto;
-    background: var(--color-bg-elevated);
+    background: var(--color-bg-muted);
 }
 
 .tool-result-header {
-    padding: 4px 8px;
+    padding: 6px 10px;
     font-weight: 600;
     color: var(--color-text);
     background: var(--color-bg-muted);
     font-size: 11px;
-    border-bottom: 1px solid var(--color-border);
     position: sticky;
     top: 0;
 }
 
 .tool-result-content {
-    padding: 6px 8px;
+    padding: 2px 10px 8px;
 }
 
 .tool-result-line {
@@ -418,23 +459,21 @@
 /* Thought diff view for edit operations */
 .thought-diff {
     margin-top: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     overflow: hidden;
     font-family: var(--font-mono);
     font-size: 12px;
     max-height: 200px;
     overflow-y: auto;
-    background: var(--color-bg-elevated);
+    background: var(--color-bg-muted);
 }
 
 .thought-diff-file-header {
-    padding: 4px 8px;
+    padding: 6px 10px;
     font-weight: 600;
     color: var(--color-text);
-    background: var(--color-success-bg);
+    background: var(--color-bg-muted);
     font-size: 11px;
-    border-bottom: 1px solid var(--color-border);
     position: sticky;
     top: 0;
 }
@@ -445,14 +484,13 @@
 
 .thought-diff-line {
     display: flex;
-    padding: 1px 8px;
+    padding: 1px 10px;
     line-height: 1.5;
     white-space: pre-wrap;
     word-break: break-word;
 }
 
 .thought-diff-line.context {
-    background: var(--color-bg-elevated);
     color: var(--color-text-muted);
 }
 
@@ -481,23 +519,21 @@
 /* Write file view */
 .thought-write {
     margin-top: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     overflow: hidden;
     font-family: var(--font-mono);
     font-size: 12px;
     max-height: 200px;
     overflow-y: auto;
-    background: var(--color-bg-elevated);
+    background: var(--color-bg-muted);
 }
 
 .write-file-header {
-    padding: 4px 8px;
+    padding: 6px 10px;
     font-weight: 600;
     color: var(--color-text);
-    background: var(--color-success-bg);
+    background: var(--color-bg-muted);
     font-size: 11px;
-    border-bottom: 1px solid var(--color-border);
     position: sticky;
     top: 0;
 }
@@ -508,7 +544,7 @@
 
 .write-file-line {
     display: flex;
-    padding: 1px 8px;
+    padding: 1px 10px;
     gap: 4px;
     line-height: 1.5;
 }
@@ -564,41 +600,31 @@
 /* Grep results view */
 .thought-grep {
     margin-top: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     overflow: hidden;
     font-family: var(--font-mono);
     font-size: 12px;
     max-height: 200px;
     overflow-y: auto;
-    background: var(--color-bg-elevated);
-}
-
-.grep-file-group {
-    border-bottom: 1px solid var(--color-border);
-}
-
-.grep-file-group:last-child {
-    border-bottom: none;
+    background: var(--color-bg-muted);
 }
 
 .grep-file-header {
-    padding: 4px 8px;
+    padding: 6px 10px;
     font-weight: 600;
     color: var(--color-text);
-    background: var(--color-bg-muted);
     font-size: 11px;
 }
 
 .grep-result-line {
     display: flex;
-    padding: 1px 8px;
+    padding: 1px 10px;
     gap: 8px;
 }
 
 /* Matched line - highlighted */
 .grep-result-line.match {
-    background: #ffffe3;
+    background: color-mix(in srgb, var(--color-warning) 15%, transparent);
 }
 
 /* Context line - dimmed */
@@ -622,38 +648,27 @@
 }
 
 .grep-result-truncated {
-    padding: 4px 8px;
+    padding: 4px 10px 6px;
     font-size: 11px;
     color: var(--color-text-muted);
-    background: var(--color-bg-muted);
-    border-top: 1px solid var(--color-border);
 }
 
 /* List files results view */
 .thought-list {
     margin-top: 6px;
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
+    border-radius: var(--radius-md);
     overflow: hidden;
     font-size: 11px;
     font-family: var(--font-mono);
     max-height: 200px;
     overflow-y: auto;
-}
-
-.list-dir-group {
-    border-bottom: 1px solid var(--color-border);
-}
-
-.list-dir-group:last-child {
-    border-bottom: none;
+    background: var(--color-bg-muted);
 }
 
 .list-dir-header {
-    padding: 4px 8px;
+    padding: 6px 10px;
     font-weight: 600;
     color: var(--color-text);
-    background: var(--color-bg-muted);
     font-size: 11px;
 }
 
@@ -666,11 +681,9 @@
 }
 
 .list-result-truncated {
-    padding: 4px 8px;
+    padding: 4px 10px 6px;
     font-size: 11px;
     color: var(--color-text-muted);
-    background: var(--color-bg-muted);
-    border-top: 1px solid var(--color-border);
 }
 
 /* Bash command results view */
@@ -684,7 +697,7 @@
     gap: 6px;
     padding: 6px 8px;
     background: var(--color-bg-muted);
-    border-radius: 4px;
+    border-radius: var(--radius-md);
     margin-bottom: 6px;
     font-size: 11px;
     line-height: 1.4;
@@ -703,8 +716,7 @@
 }
 
 .bash-command-block {
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
+    border-radius: var(--radius-md);
     overflow: hidden;
     background: var(--color-code-bg);
 }
@@ -713,9 +725,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 8px;
-    background: var(--color-code-border);
-    border-bottom: 1px solid var(--color-code-border);
+    padding: 6px 10px 0;
 }
 
 .bash-cwd {
@@ -734,7 +744,7 @@
 
 .bash-command-text {
     margin: 0;
-    padding: 8px;
+    padding: 4px 10px 8px;
     font-family: var(--font-mono);
     font-size: 11px;
     line-height: 1.4;
@@ -754,34 +764,20 @@
 
 .bash-output {
     margin-top: 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-md);
     overflow: hidden;
-    border: 1px solid var(--color-border);
-}
-
-.bash-output.success {
-    border-color: rgba(34, 197, 94, 0.25);
+    background: var(--color-bg-muted);
 }
 
 .bash-output.error {
-    border-color: rgba(239, 68, 68, 0.25);
+    background: color-mix(in srgb, var(--color-error) 8%, transparent);
 }
 
 .bash-output-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 4px 8px;
-    background: var(--color-bg-muted);
-    border-bottom: 1px solid var(--color-border);
-}
-
-.bash-output.success .bash-output-header {
-    background: rgba(34, 197, 94, 0.06);
-}
-
-.bash-output.error .bash-output-header {
-    background: rgba(239, 68, 68, 0.06);
+    padding: 6px 10px 0;
 }
 
 .bash-expand-hint {
@@ -791,7 +787,7 @@
 
 .bash-output-text {
     margin: 0;
-    padding: 6px 8px;
+    padding: 2px 10px 8px;
     font-family: var(--font-mono);
     font-size: 11px;
     line-height: 1.4;
@@ -800,33 +796,30 @@
     word-break: break-word;
     max-height: 150px;
     overflow-y: auto;
-    background: var(--color-bg);
 }
 
 .bash-output.error .bash-output-text {
-    color: #ef4444;
+    color: var(--color-error-text);
 }
 
 /* Read file results view */
 .thought-read {
     margin-top: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     overflow: hidden;
     font-family: var(--font-mono);
     font-size: 12px;
     max-height: 200px;
     overflow-y: auto;
-    background: var(--color-bg-elevated);
+    background: var(--color-bg-muted);
 }
 
 .read-file-header {
-    padding: 4px 8px;
+    padding: 6px 10px;
     font-weight: 600;
     color: var(--color-text);
     background: var(--color-bg-muted);
     font-size: 11px;
-    border-bottom: 1px solid var(--color-border);
     position: sticky;
     top: 0;
 }
@@ -837,7 +830,7 @@
 
 .read-file-line {
     display: flex;
-    padding: 1px 8px;
+    padding: 1px 10px;
     gap: 8px;
     line-height: 1.5;
 }
@@ -862,14 +855,12 @@
     padding: 6px 8px;
     font-size: 11px;
     color: var(--color-text-muted);
-    border-bottom: 1px solid var(--color-border);
 }
 
 .read-file-image {
     padding: 8px;
     display: flex;
     justify-content: left;
-    background: var(--color-bg-muted);
 }
 
 .read-file-image img {
@@ -883,26 +874,24 @@
 /* Web search results view */
 .thought-web-search {
     margin-top: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     overflow: hidden;
     font-size: 12px;
     max-height: 200px;
     overflow-y: auto;
-    background: var(--color-bg-elevated);
+    background: var(--color-bg-muted);
 }
 
 .thought-web-search.error {
-    border-color: rgba(239, 68, 68, 0.25);
+    background: color-mix(in srgb, var(--color-error) 8%, transparent);
 }
 
 .web-search-header {
-    padding: 4px 8px;
+    padding: 6px 10px;
     font-weight: 600;
     color: var(--color-text);
     background: var(--color-bg-muted);
     font-size: 11px;
-    border-bottom: 1px solid var(--color-border);
     position: sticky;
     top: 0;
     display: flex;
@@ -917,7 +906,7 @@
 }
 
 .web-search-content {
-    padding: 8px;
+    padding: 2px 10px 8px;
     color: var(--color-text-secondary);
     font-size: 11px;
 }
@@ -927,12 +916,7 @@
 }
 
 .web-search-result {
-    padding: 6px 8px;
-    border-bottom: 1px solid var(--color-border);
-}
-
-.web-search-result:last-child {
-    border-bottom: none;
+    padding: 4px 10px 6px;
 }
 
 .web-search-title {
@@ -969,24 +953,22 @@
 /* Webpage content view */
 .thought-webpage {
     margin-top: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     overflow: hidden;
     font-size: 12px;
     max-height: 200px;
     overflow-y: auto;
-    background: var(--color-bg-elevated);
+    background: var(--color-bg-muted);
 }
 
 .thought-webpage.error {
-    border-color: rgba(239, 68, 68, 0.25);
+    background: color-mix(in srgb, var(--color-error) 8%, transparent);
 }
 
 .webpage-header {
-    padding: 4px 8px;
+    padding: 6px 10px;
     background: var(--color-bg-muted);
     font-size: 11px;
-    border-bottom: 1px solid var(--color-border);
     position: sticky;
     top: 0;
     display: flex;
@@ -1003,7 +985,7 @@
 }
 
 .webpage-content {
-    padding: 6px 8px;
+    padding: 2px 10px 8px;
 }
 
 /* Markdown styling within webpage content */
@@ -1061,13 +1043,13 @@
 .webpage-content.webpage-markdown code {
     font-family: var(--font-mono);
     font-size: 10px;
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     padding: 1px 4px;
     border-radius: 2px;
 }
 
 .webpage-content.webpage-markdown pre {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     padding: 6px 8px;
     border-radius: 4px;
     overflow-x: auto;
@@ -1094,39 +1076,35 @@
 
 .webpage-content.webpage-markdown th,
 .webpage-content.webpage-markdown td {
-    border: 1px solid var(--color-border);
     padding: 4px 6px;
+    border-bottom: 1px solid var(--color-border);
 }
 
 .webpage-content.webpage-markdown th {
-    background: var(--color-bg-muted);
     font-weight: 600;
 }
 
 .thought-webpage.error .webpage-content {
-    color: #ef4444;
+    color: var(--color-error-text);
 }
 
 /* Chrome snapshot view */
 .thought-snapshot {
     margin-top: 8px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     overflow: hidden;
     font-size: 12px;
-    background: var(--color-bg-elevated);
+    background: var(--color-bg-muted);
 }
 
 .snapshot-header {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 8px;
+    padding: 6px 10px;
     font-weight: 600;
     font-size: 11px;
     color: var(--color-text);
-    background: var(--color-bg-muted);
-    border-bottom: 1px solid var(--color-border);
 }
 
 .snapshot-title {
@@ -1194,9 +1172,8 @@
 
 /* Role-based styling */
 .snapshot-role-interactive .snapshot-badge {
-    background: var(--color-accent-bg);
+    background: var(--color-fill-strong);
     color: var(--color-accent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 
 .snapshot-role-link .snapshot-label {
@@ -1204,9 +1181,8 @@
 }
 
 .snapshot-role-button .snapshot-badge {
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text-secondary);
-    border: 1px solid var(--color-border);
 }
 
 .snapshot-role-structure .snapshot-badge {
@@ -1228,7 +1204,7 @@
 }
 
 .snapshot-role-image .snapshot-badge {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text-secondary);
 }
 
@@ -1240,11 +1216,9 @@
 }
 
 .snapshot-footer {
-    padding: 2px 8px;
+    padding: 2px 10px 6px;
     font-size: 10px;
     color: var(--color-text-muted);
-    border-top: 1px solid var(--color-border);
-    background: var(--color-bg-muted);
 }
 
 /* Chrome page list (list_pages, navigate_page, etc.) */
@@ -1287,9 +1261,8 @@
     font-weight: 600;
     padding: 0 4px;
     border-radius: 2px;
-    background: var(--color-accent-bg);
+    background: var(--color-fill-strong);
     color: var(--color-accent);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 
 /* Trajectory step that opens a conversation, styled as the links beside it */
@@ -1304,10 +1277,9 @@
 /* Ask user question card */
 .thought-ask-user {
     margin-top: 8px;
-    padding: 8px 10px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg-elevated);
+    padding: 10px;
+    border-radius: var(--radius-md);
+    background: var(--color-bg-muted);
     font-size: 12px;
     display: flex;
     flex-direction: column;
@@ -1329,17 +1301,15 @@
     align-items: center;
     gap: 4px;
     padding: 2px 9px;
-    border: 1px solid var(--color-border);
     border-radius: 999px;
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text);
     font-size: 11px;
 }
 
 .ask-user-option.chosen {
-    background: var(--color-accent-bg);
+    background: var(--color-fill-strong);
     color: var(--color-accent);
-    border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
     font-weight: 600;
 }
 

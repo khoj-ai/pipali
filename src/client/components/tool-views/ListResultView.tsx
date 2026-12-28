@@ -78,7 +78,7 @@ export function ListResultView({ result }: ListResultViewProps) {
     return (
         <div className="thought-list">
             {dirGroups.map((group) => (
-                <div key={group.dir} className="list-dir-group">
+                <div key={group.dir}>
                     <div className="list-dir-header"><FolderOpen size={12} /> {group.displayDir}</div>
                     {group.files.map((file, fileIdx) => (
                         <div key={fileIdx} className="list-file-item">
@@ -89,6 +89,10 @@ export function ListResultView({ result }: ListResultViewProps) {
             ))}
             {truncationMessage && (
                 <div className="list-result-truncated">{truncationMessage}</div>
+            )}
+            {/* No files, or an error */}
+            {dirGroups.length === 0 && (
+                <div className="list-result-truncated">{result}</div>
             )}
         </div>
     );

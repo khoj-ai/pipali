@@ -73,8 +73,8 @@
     align-items: center;
     justify-content: center;
     padding: 8px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     cursor: pointer;
     transition: all var(--transition);
@@ -82,7 +82,7 @@
 }
 
 .mcp-tools-refresh-btn:hover:not(:disabled) {
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
@@ -99,12 +99,11 @@
 
 /* MCP Server Card */
 .mcp-server-card {
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-lg);
     padding: 16px 20px;
     cursor: pointer;
-    transition: all var(--transition);
+    transition: background var(--transition);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -113,22 +112,11 @@
 }
 
 .mcp-server-card:hover {
-    border-color: var(--color-accent);
-    box-shadow: var(--shadow-md);
-    transform: translateY(-2px);
-}
-
-.mcp-server-card:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+    background: var(--color-fill-strong);
 }
 
 .mcp-server-card.disabled {
     opacity: 0.55;
-}
-
-.mcp-server-card.has-error {
-    border-left: 3px solid var(--color-error);
 }
 
 .mcp-server-card-title-row {
@@ -191,7 +179,7 @@
 
 .mcp-server-status-badge.disconnected,
 .mcp-server-status-badge.disabled {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text-muted);
 }
 
@@ -218,8 +206,7 @@
 .mcp-card-toggle-slider {
     position: absolute;
     inset: 0;
-    background: var(--color-bg-muted);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill-strong);
     border-radius: 9px;
     transition: var(--transition);
 }
@@ -229,8 +216,8 @@
     content: "";
     width: 12px;
     height: 12px;
-    left: 2px;
-    top: 2px;
+    left: 3px;
+    top: 3px;
     background-color: var(--color-text-muted);
     border-radius: 50%;
     transition: var(--transition);
@@ -294,8 +281,6 @@
     align-items: center;
     gap: 12px;
     margin-top: auto;
-    padding-top: 12px;
-    border-top: 1px solid var(--color-border-subtle);
 }
 
 .mcp-server-meta {
@@ -312,22 +297,20 @@
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
-    border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text-muted);
     font-size: 11px;
     line-height: 1.2;
 }
 
 .mcp-server-confirmation-prefix {
-    padding: 3px 5px 3px 6px;
-    border-right: 1px solid var(--color-border);
+    padding: 4px 4px 4px 8px;
     white-space: nowrap;
 }
 
 .mcp-server-confirmation-value {
-    padding: 3px 6px 3px 5px;
+    padding: 4px 8px 4px 0;
     color: var(--color-text-secondary);
     font-weight: 600;
     white-space: nowrap;
@@ -353,7 +336,7 @@
     gap: 4px;
     font-size: 11px;
     color: var(--color-text-muted);
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     padding: 2px 8px;
     border-radius: var(--radius-sm);
 }
@@ -445,7 +428,7 @@
     display: flex;
     flex-direction: column;
     gap: 20px;
-    padding: 16px 24px;
+    padding: 12px 24px;
 }
 
 /* Transport Type Selector */
@@ -461,8 +444,8 @@
     align-items: center;
     gap: 6px;
     padding: 16px 12px;
-    background: var(--color-bg-elevated);
-    border: 2px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     cursor: pointer;
     transition: all var(--transition);
@@ -480,13 +463,13 @@
 }
 
 .transport-type-btn:hover {
-    border-color: var(--color-text-muted);
+    background: var(--color-fill-strong);
 }
 
 .transport-type-btn.active {
-    border-color: var(--color-accent);
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text);
+    box-shadow: inset 0 0 0 1.5px var(--color-accent);
 }
 
 /* Compact variant for edit modal */
@@ -540,8 +523,8 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: var(--color-bg-elevated);
-    border: 2px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-sm);
     padding: 6px 10px;
     font-size: 12px;
@@ -552,7 +535,7 @@
 
 .btn-text:hover {
     color: var(--color-text);
-    border: 2px solid var(--color-text-muted);
+    background: var(--color-fill-strong);
 }
 
 .add-env-var-btn {
@@ -567,8 +550,8 @@
     width: 30px;
     height: 36px;
     padding: 0;
-    background: var(--color-bg-elevated);
-    border: 2px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-sm);
     color: var(--color-text-muted);
     cursor: pointer;
@@ -577,7 +560,7 @@
 }
 
 .btn-icon-sm:hover svg {
-    color: var(--danger, #dc2626);
+    color: var(--color-error);
 }
 
 /* Confirmation Mode Selector */
@@ -589,8 +572,8 @@
 .confirmation-mode-btn {
     flex: 1;
     padding: 10px 12px;
-    background: var(--color-bg-elevated);
-    border: 2px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     font-size: 13px;
     font-weight: 500;
@@ -600,14 +583,14 @@
 }
 
 .confirmation-mode-btn:hover {
-    border-color: var(--color-text-muted);
     color: var(--color-text);
+    background: var(--color-fill-strong);
 }
 
 .confirmation-mode-btn.active {
-    border-color: var(--color-accent);
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text);
+    box-shadow: inset 0 0 0 1.5px var(--color-accent);
 }
 
 /* Form Hint */
@@ -647,7 +630,6 @@
     flex-direction: column;
     gap: 16px;
     padding-left: 22px;
-    border-left: 1px solid var(--color-border-subtle);
 }
 
 .mcp-oauth-section {
@@ -656,8 +638,7 @@
     justify-content: space-between;
     gap: 12px;
     padding: 12px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border-subtle);
+    background: var(--color-fill);
     border-radius: var(--radius-md);
 }
 
@@ -688,9 +669,6 @@
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
-    padding: 12px 0;
-    border-top: 1px solid var(--color-border-subtle);
-    border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .test-result {
@@ -714,8 +692,7 @@
 
 /* MCP Tools List */
 .mcp-tools-list {
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-md);
     padding: 12px 16px;
 }
@@ -742,8 +719,8 @@
 
 .btn-text-sm {
     background: none;
-    border: 1px solid transparent;
-    padding: 2px 6px;
+    border: none;
+    padding: 3px 7px;
     font-size: 11px;
     color: var(--color-accent);
     cursor: pointer;
@@ -752,7 +729,7 @@
 }
 
 .btn-text-sm:hover:not(:disabled) {
-    border: 1px solid var(--color-text-muted);
+    background: var(--color-fill-strong);
 }
 
 .btn-text-sm:disabled {
@@ -777,21 +754,13 @@
 .tools-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 4px;
     max-height: 200px;
     overflow-y: auto;
 }
 
 .tool-item {
-    padding: 8px 12px;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-sm);
-    transition: border-color 0.15s;
-}
-
-.tool-item.disabled {
-    border-color: transparent;
+    padding: 6px 0;
 }
 
 /* The row's button stays at full strength so it does not read as disabled. */

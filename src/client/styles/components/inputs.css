@@ -21,15 +21,14 @@
     flex-direction: column;
     gap: 6px;
     padding: 12px 16px;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    transition: border-color var(--transition), box-shadow var(--transition);
+    background: var(--color-fill);
+    border-radius: var(--radius-xl);
+    transition: box-shadow var(--transition);
+    box-shadow: var(--shadow-sm);
 }
 
 .input-form:focus-within {
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgba(23, 23, 23, 0.06);
+    box-shadow: var(--shadow-md);
 }
 
 .input-form textarea {
@@ -62,13 +61,6 @@
 
 .input-form textarea:disabled {
     opacity: 0.6;
-}
-
-/* Divider between textarea and toolbar */
-.input-divider {
-    height: 1px;
-    background: var(--color-border-subtle);
-    margin: 0 -16px;
 }
 
 /* Toolbar row below textarea */
@@ -149,8 +141,7 @@
     bottom: calc(100% + 4px);
     right: 0;
     min-width: 260px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-bg-floating);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
     z-index: var(--z-dropdown);
@@ -194,8 +185,6 @@
 
 .voice-mode-menu-footer {
     padding: 6px 10px 4px;
-    border-top: 1px solid var(--color-border);
-    margin-top: 4px;
     font-size: 11px;
     color: var(--color-text-muted);
 }
@@ -205,7 +194,6 @@
     padding: 4px 8px 6px;
     font-size: 12px;
     color: var(--color-text-muted);
-    border-bottom: 1px solid var(--border-color, rgba(128, 128, 128, 0.15));
 }
 
 .voice-live-text {
@@ -276,22 +264,19 @@
     min-width: 360px;
     max-height: 440px;
     overflow-y: auto;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-bg-floating);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
     z-index: var(--z-dropdown);
-    padding: 4px 0;
+    padding: 4px;
 }
 
 .input-toolbar .model-tier-group + .model-tier-group {
-    margin-top: 4px;
-    border-top: 1px solid var(--color-border);
-    padding-top: 4px;
+    margin-top: 8px;
 }
 
 .input-toolbar .model-tier-header {
-    padding: 6px 12px 2px;
+    padding: 6px 10px 2px;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -304,7 +289,7 @@
     flex-direction: column;
     gap: 2px;
     width: 100%;
-    padding: 8px 12px;
+    padding: 8px 10px;
     background: transparent;
     border: none;
     font-size: 13px;
@@ -312,15 +297,15 @@
     cursor: pointer;
     transition: background var(--transition);
     text-align: left;
+    border-radius: var(--radius-sm);
 }
 
 .input-toolbar .model-option:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
 }
 
 .input-toolbar .model-option.selected {
     background: var(--bg-active);
-    box-shadow: inset 3px 0 0 var(--color-brand);
 }
 
 .input-toolbar .model-option.selected .model-option-name {
@@ -473,8 +458,7 @@
     align-items: center;
     gap: 8px;
     padding: 4px 8px;
-    background: var(--color-bg-muted);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill-strong);
     border-radius: var(--radius-md);
     max-width: 220px;
 }
@@ -532,7 +516,7 @@
 }
 
 .staged-file-chip .remove-file:hover {
-    background: var(--color-border);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
@@ -565,8 +549,7 @@
     max-width: 480px;
     max-height: 320px;
     overflow-y: auto;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-bg-floating);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
     z-index: var(--z-dropdown);
@@ -611,7 +594,7 @@ button.background-work-label {
     padding: 6px 8px;
     max-height: 120px;
     overflow-y: auto;
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     border-radius: var(--radius-sm);
     font-family: var(--font-mono);
     font-size: 11px;

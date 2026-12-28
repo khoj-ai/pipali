@@ -26,9 +26,8 @@
 }
 
 .confirmation-dialog {
-    background: var(--color-bg);
-    border-radius: 10px;
-    border: 1px solid var(--color-border);
+    background: var(--color-bg-floating);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-md);
     width: 100%;
     overflow: hidden;
@@ -39,9 +38,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border-light);
-    background: var(--color-bg-elevated);
+    padding: 12px 14px 4px;
 }
 
 .confirmation-title {
@@ -79,25 +76,6 @@
     flex-shrink: 0;
 }
 
-/* Agent question dialog styling */
-.confirmation-dialog.agent-question {
-    border-color: var(--color-info-border);
-}
-
-.confirmation-dialog.agent-question .confirmation-header {
-    background: var(--color-info-bg);
-    border-bottom-color: var(--color-info-border);
-}
-
-/* Toast agent question styling */
-.confirmation-toast--question {
-    border-color: var(--color-info-border);
-}
-
-.confirmation-toast--question .toast-header {
-    background: var(--color-info-bg);
-}
-
 /* Badges container */
 .confirmation-badges {
     display: flex;
@@ -132,7 +110,7 @@
 }
 
 .confirmation-body {
-    padding: 10px 12px;
+    padding: 8px 14px;
     max-height: 40vh;
     overflow-y: auto;
 }
@@ -191,10 +169,9 @@
     font-family: var(--font-mono);
     font-size: 10px;
     color: var(--color-text-secondary);
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
     padding: 2px 6px;
     border-radius: 10px;
-    border: 1px solid var(--border-light);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -209,10 +186,6 @@
     font-size: 13px;
     line-height: 1.4;
     color: var(--color-text-secondary);
-    padding: 6px 10px;
-    border-left: 2px solid var(--color-success-text, #22c55e);
-    background: var(--color-bg-elevated);
-    border-radius: 0 4px 4px 0;
 }
 
 .command-content {
@@ -221,9 +194,8 @@
     line-height: 1.4;
     color: var(--color-text);
     padding: 8px 10px;
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
     border-radius: 6px;
-    border: 1px solid var(--border-light);
     max-height: 150px;
     overflow-y: auto;
     overflow-x: auto;
@@ -249,9 +221,8 @@
     flex-direction: column;
     gap: 3px;
     padding: 8px 10px;
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
     border-radius: 6px;
-    border: 1px solid var(--border-light);
 }
 
 .mcp-arg-row {
@@ -302,7 +273,7 @@
 
 .arg-value.string {
     color: var(--color-text);
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     padding: 1px 5px;
     border-radius: 3px;
     font-size: 11px;
@@ -315,7 +286,7 @@
 .arg-value.object {
     margin: 2px 0 0 0;
     padding: 6px;
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     border-radius: 4px;
     font-size: 10px;
     line-height: 1.4;
@@ -333,7 +304,7 @@
 .confirmation-files {
     margin-top: 8px;
     padding: 8px 10px;
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
     border-radius: 6px;
 }
 
@@ -363,9 +334,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 8px 12px;
-    border-top: 1px solid var(--border-light);
-    background: var(--color-bg-elevated);
+    padding: 8px 14px 14px;
     overflow-x: auto;
 }
 
@@ -378,50 +347,47 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
-    border: 1px solid transparent;
+    border: none;
     white-space: nowrap;
 }
 
 .confirmation-btn.primary {
     background: var(--color-accent);
     color: var(--color-bg);
-    border-color: var(--color-accent);
 }
 
 .confirmation-btn.primary:hover {
     background: var(--color-accent-hover);
-    border-color: var(--color-accent-hover);
 }
 
 .confirmation-btn.secondary {
-    background: var(--color-bg);
+    background: var(--color-fill);
     color: var(--color-text-secondary);
-    border-color: var(--color-border);
 }
 
 .confirmation-btn.secondary:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
 .confirmation-btn.danger {
     background: var(--color-error-bg);
     color: var(--color-error-text);
-    border-color: var(--color-error-border);
 }
 
 .confirmation-btn.danger:hover {
     background: var(--color-error-border);
 }
 
-.confirmation-btn.warning {
+.confirmation-btn.warning,
+.toast-btn.warning {
     background: var(--color-warning-bg);
     color: var(--color-warning-text);
-    border-color: #fde68a;
 }
 
-.confirmation-btn.warning:hover {
-    background: #fde68a;
+.confirmation-btn.warning:hover,
+.toast-btn.warning:hover {
+    background: var(--color-warning-border);
 }
 
 /* Keyboard shortcut badges */
@@ -448,11 +414,11 @@
 
 /* Diff display styles */
 .diff-container {
-    border: 1px solid var(--color-border);
     border-radius: 6px;
     overflow: hidden;
     font-family: var(--font-mono);
     font-size: 12px;
+    background: var(--color-fill);
 }
 
 .diff-file-header {
@@ -460,8 +426,6 @@
     align-items: center;
     gap: 6px;
     padding: 6px 10px;
-    background: var(--color-bg-muted);
-    border-bottom: 1px solid var(--color-border);
     font-size: 11px;
     font-weight: 500;
     color: var(--color-text);
@@ -487,7 +451,6 @@
 }
 
 .diff-line.context {
-    background: var(--color-bg-elevated);
     color: var(--color-text-secondary);
 }
 
@@ -517,8 +480,6 @@
     padding: 4px 10px;
     font-size: 10px;
     color: var(--color-text-muted);
-    background: var(--color-bg-muted);
-    border-top: 1px solid var(--color-border);
 }
 
 @media (max-width: 480px) {
@@ -560,9 +521,8 @@
 }
 
 .confirmation-toast {
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    background: var(--color-bg-floating);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow-md);
     overflow: hidden;
     animation: toast-slide-in 0.2s ease-out;
@@ -584,9 +544,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
-    padding: 10px 14px;
-    background: var(--color-bg-muted);
-    border-bottom: 1px solid var(--color-border);
+    padding: 12px 14px 8px;
 }
 
 .toast-info {
@@ -683,15 +641,14 @@
 
 .toast-expand-btn:hover,
 .toast-close-btn:hover {
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
     color: var(--color-text);
 }
 
 .toast-body {
-    padding: 12px 14px;
+    padding: 4px 14px 8px;
     max-height: 200px;
     overflow-y: auto;
-    border-bottom: 1px solid var(--color-border);
 }
 
 .toast-message {
@@ -726,7 +683,7 @@
 .toast-workdir {
     font-size: 10px;
     color: var(--color-text-muted);
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     padding: 2px 6px;
     border-radius: var(--radius-sm);
 }
@@ -734,7 +691,7 @@
 .toast-command-code {
     margin: 0;
     padding: 8px 10px;
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     border-radius: var(--radius-sm);
     font-family: var(--font-mono);
     font-size: 11px;
@@ -803,7 +760,7 @@
     font-weight: 500;
     cursor: pointer;
     transition: all var(--transition);
-    border: 1px solid transparent;
+    border: none;
     white-space: nowrap;
 }
 
@@ -817,29 +774,25 @@
 .toast-btn.primary {
     background: var(--color-accent);
     color: var(--color-bg);
-    border-color: var(--color-accent);
 }
 
 .toast-btn.primary:hover {
     background: var(--color-accent-hover);
-    border-color: var(--color-accent-hover);
 }
 
 .toast-btn.secondary {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text-secondary);
-    border-color: var(--color-border);
 }
 
 .toast-btn.secondary:hover {
-    background: var(--color-border);
+    background: var(--color-fill-strong);
     color: var(--color-text);
 }
 
 .toast-btn.danger {
     background: var(--color-error-bg);
     color: var(--color-error-text);
-    border-color: var(--color-error-border);
 }
 
 .toast-btn.danger:hover {
@@ -869,7 +822,6 @@
 /* Guidance input in confirmation section */
 .guidance-input-section {
     padding: 12px 20px 16px;
-    border-top: 1px solid var(--border-light);
 }
 
 /* Toast - guidance input row with send button */
@@ -877,27 +829,21 @@
     display: flex;
     gap: 8px;
     align-items: center;
-    padding: 8px 14px 12px;
-    border-top: 1px solid var(--color-border);
+    padding: 0 14px 14px;
 }
 
 .toast-guidance-input {
     flex: 1;
     min-width: 0;
     padding: 6px 10px;
-    border: 1px solid var(--color-border);
+    border: none;
     border-radius: var(--radius-sm);
-    background: var(--color-bg);
+    background: var(--color-fill);
     color: var(--color-text);
     font-size: 12px;
     font-family: inherit;
     height: 32px;
     box-sizing: border-box;
-}
-
-.toast-guidance-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
 }
 
 .toast-guidance-input::placeholder {
@@ -930,15 +876,11 @@
 }
 
 /* Automation confirmation toast variant */
-.confirmation-toast--automation {
-    border-left: 3px solid #f59e0b;
-}
-
 .confirmation-toast--automation .automation-source {
     display: flex;
     align-items: center;
     gap: 4px;
-    color: #b45309;
+    color: var(--color-warning-text);
 }
 
 .toast-expiry {
@@ -948,14 +890,13 @@
     font-size: 11px;
     color: var(--color-text-muted);
     padding: 2px 6px;
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     border-radius: var(--radius-sm);
 }
 
 /* Toast guidance section */
 .toast-guidance-section {
     padding: 8px 14px 10px;
-    border-top: 1px solid var(--border-light);
 }
 
 .toast-guidance-input-row {

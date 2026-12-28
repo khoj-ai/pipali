@@ -8,7 +8,6 @@
     display: none;
     flex-shrink: 0;
     padding: 12px 20px;
-    border-bottom: 1px solid var(--color-border-subtle);
     background: var(--color-bg-elevated);
     /* Above the pull-to-refresh indicator, which rests behind it, and below the drawer. */
     position: relative;
@@ -41,7 +40,7 @@
 }
 
 .sidebar-toggle:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
     color: var(--color-text);
 }
 
@@ -70,14 +69,9 @@
 .logo.clickable {
     cursor: pointer;
     transition: opacity var(--transition);
+    border-radius: var(--radius-sm);
 }
 
 .logo.clickable:hover {
     opacity: 0.7;
-}
-
-.logo.clickable:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-    border-radius: var(--radius-sm);
 }

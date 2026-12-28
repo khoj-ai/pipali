@@ -91,7 +91,7 @@ test('a run interrupted while the socket was down stops showing as running on re
     await other.waitForConnection();
     await other.sendMessage('run a very slow follow up');
     // The follow up's own run has started once it, not the queued message, comes last
-    await expect(other.page.locator(Selectors.message).last().locator(Selectors.streamingIndicator)).toBeVisible();
+    await expect(other.page.locator(Selectors.message).last().and(other.page.locator(Selectors.runningMessage))).toBeVisible();
 
     // Reconnecting re-reads history and observes the follow up's run
     const historyLoaded = page.waitForResponse(res => res.url().includes(`/api/chat/${conversationId}/history`));
@@ -101,7 +101,7 @@ test('a run interrupted while the socket was down stops showing as running on re
     await Promise.all([historyLoaded, observed]);
     await expect(chatPage.userMessages).toHaveCount(2);
 
-    // Counted once both have rendered: a poll would pass on the moment before the second spinner
+    // Counted once both have rendered: a poll would pass on the moment before the second one shows as running
     await page.waitForTimeout(1000);
-    expect(await page.locator(Selectors.streamingIndicator).count()).toBe(1);
+    expect(await page.locator(Selectors.runningMessage).count()).toBe(1);
 });

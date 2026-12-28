@@ -41,7 +41,7 @@
     gap: 6px;
     padding: 6px 12px;
     background: transparent;
-    border: 1px solid var(--color-border);
+    border: none;
     border-radius: 100px;
     font-size: 13px;
     font-weight: 500;
@@ -52,12 +52,12 @@
 
 .settings-tab:hover {
     color: var(--color-text);
-    background: var(--color-bg-elevated);
+    background: var(--color-fill);
 }
 
 .settings-tab.active {
     color: var(--color-accent);
-    border-color: var(--color-accent);
+    background: var(--color-fill-strong);
 }
 
 .settings-tab svg {
@@ -79,7 +79,6 @@
     gap: 8px;
     padding: 12px;
     background: var(--color-error-bg);
-    border: 1px solid var(--color-error-border);
     border-radius: var(--radius-md);
     color: var(--color-error-text);
     font-size: 13px;
@@ -99,7 +98,6 @@
     margin: 0;
     padding: 10px 12px;
     background: var(--color-warning-bg);
-    border: 1px solid var(--color-warning-border);
     border-radius: var(--radius-md);
     color: var(--color-warning-text);
     font-size: 13px;
@@ -121,8 +119,7 @@
 
 /* Settings Section */
 .settings-section {
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: var(--radius-lg);
     padding: 24px;
 }
@@ -187,8 +184,6 @@
 
 .memory-manager {
     margin-top: 16px;
-    padding-top: 14px;
-    border-top: 1px solid var(--color-border);
 }
 
 .memory-manager-header {
@@ -247,19 +242,15 @@
 
 .memory-list {
     overflow: hidden;
-    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
-}
-
-.memory-item + .memory-item {
-    border-top: 1px solid var(--color-border);
+    background: var(--color-fill);
 }
 
 .memory-item-row {
     display: flex;
     align-items: center;
     min-height: 44px;
-    padding: 4px 6px 4px 8px;
+    padding: 4px 6px 4px 12px;
 }
 
 .memory-expand {
@@ -308,7 +299,7 @@
 }
 
 .memory-item-meta {
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
     font-size: 11px;
 }
 
@@ -328,9 +319,7 @@
     max-height: 220px;
     overflow: auto;
     margin: 0;
-    padding: 10px 12px;
-    border-top: 1px solid var(--color-border);
-    background: var(--color-bg-muted);
+    padding: 4px 12px 12px 34px;
     color: var(--color-text-secondary);
     font-family: var(--font-mono);
     font-size: 12px;
@@ -344,7 +333,6 @@
     justify-content: flex-end;
     gap: 6px;
     padding: 7px 8px;
-    border: 1px solid var(--color-error-border);
     border-radius: var(--radius-sm);
     background: var(--color-error-bg);
     color: var(--color-error-text);
@@ -352,7 +340,6 @@
 }
 
 .memory-item .memory-delete-confirm {
-    border-width: 1px 0 0;
     border-radius: 0;
 }
 
@@ -365,16 +352,15 @@
     align-items: center;
     min-height: 26px;
     padding: 3px 8px;
-    border: 1px solid var(--color-border);
+    border: none;
     border-radius: var(--radius-sm);
-    background: var(--color-bg-elevated);
+    background: var(--color-fill-strong);
     color: var(--color-text);
     font-size: 12px;
     cursor: pointer;
 }
 
 .memory-delete-confirm button.danger {
-    border-color: var(--color-error);
     background: var(--color-error);
     color: white;
 }
@@ -389,18 +375,17 @@
     min-height: 44px;
     margin: 0;
     padding: 8px;
-    border: 1px dashed var(--color-border);
     border-radius: var(--radius-md);
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
     font-size: 12px;
     text-align: center;
+    background: var(--color-fill);
 }
 
 .memory-manager-error {
     justify-content: flex-start;
     min-height: 0;
     margin-bottom: 8px;
-    border-color: var(--color-error-border);
     background: var(--color-error-bg);
     color: var(--color-error-text);
 }
@@ -439,7 +424,7 @@
 
 .settings-field-hint {
     font-size: 13px;
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
     margin: 0 0 4px;
     line-height: 1.4;
 }
@@ -447,17 +432,10 @@
 .settings-field input[type="text"] {
     padding: 10px 12px;
     font-size: 14px;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     color: var(--color-text);
-    transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.settings-field input[type="text"]:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-subtle);
 }
 
 .settings-field input[type="text"]::placeholder {
@@ -469,19 +447,12 @@
     font-size: 14px;
     font-family: inherit;
     line-height: 1.6;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     color: var(--color-text);
     resize: vertical;
     min-height: 150px;
-    transition: border-color var(--transition), box-shadow var(--transition);
-}
-
-.settings-field textarea:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-subtle);
 }
 
 .settings-field textarea::placeholder {
@@ -534,7 +505,7 @@
 
 /* Multiple sections */
 .settings-section + .settings-section {
-    margin-top: 24px;
+    margin-top: 16px;
 }
 
 .settings-section-title {
@@ -569,7 +540,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: var(--color-border);
+    background-color: var(--color-fill-strong);
     transition: var(--transition);
     border-radius: 24px;
 }
@@ -599,6 +570,13 @@
     cursor: not-allowed;
 }
 
+/* The inputs these switches wrap are invisible, so the track shows their focus */
+.toggle-switch input:focus-visible + .toggle-slider,
+.mcp-card-toggle-switch input:focus-visible + .mcp-card-toggle-slider {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
+}
+
 /* Path List Editor */
 .path-list-editor {
     display: flex;
@@ -617,8 +595,7 @@
     align-items: center;
     gap: 6px;
     padding: 4px 10px;
-    background: transparent;
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
     border-radius: 100px;
     font-size: 13px;
     max-width: 100%;
@@ -673,22 +650,15 @@
     padding: 8px 12px;
     font-size: 13px;
     font-family: var(--font-mono);
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     color: var(--color-text);
-    transition: border-color var(--transition), box-shadow var(--transition);
 }
 
 .email-recipient-input {
     min-width: 0;
     font-family: inherit;
-}
-
-.path-input:focus {
-    outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px var(--color-accent-subtle);
 }
 
 .path-input::placeholder {
@@ -700,8 +670,8 @@
     align-items: center;
     justify-content: center;
     padding: 8px 12px;
-    background: var(--color-bg-elevated);
-    border: 1px solid var(--color-border);
+    background: var(--color-fill);
+    border: none;
     border-radius: var(--radius-md);
     color: var(--color-text);
     cursor: pointer;
@@ -709,9 +679,7 @@
 }
 
 .path-add-btn:hover:not(:disabled) {
-    background: var(--color-bg);
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    background: var(--color-fill-strong);
 }
 
 .path-add-btn:disabled {
@@ -756,7 +724,6 @@
     .settings-section {
         padding: 16px;
     }
-
 }
 
 /* Devices receiving push notifications */
@@ -764,13 +731,9 @@
     overflow: hidden;
     margin: 0;
     padding: 0;
-    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     list-style: none;
-}
-
-.settings-device + .settings-device {
-    border-top: 1px solid var(--color-border);
+    background: var(--color-fill);
 }
 
 .settings-device {
@@ -783,7 +746,7 @@
 }
 
 .settings-device:hover {
-    background: var(--color-bg-muted);
+    background: var(--color-fill);
 }
 
 /* Stacked, so a long device name and a long timestamp never compete for one line. */
@@ -809,7 +772,7 @@
 }
 
 .settings-device-meta {
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
     font-size: 11px;
 }
 
@@ -830,7 +793,7 @@
 }
 
 .settings-device-action:hover:not(:disabled) {
-    background: var(--color-accent-subtle);
+    background: var(--color-fill-strong);
     color: var(--color-accent);
 }
 

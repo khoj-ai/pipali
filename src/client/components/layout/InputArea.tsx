@@ -269,9 +269,6 @@ export function InputArea({
                         autoFocus
                     />
 
-                    {/* Divider between textarea and toolbar */}
-                    <div className="input-divider" />
-
                     {/* Toolbar row: status + model selector (left), attach + send/stop (right) */}
                     <div className="input-toolbar">
                         <div className="input-toolbar-left">

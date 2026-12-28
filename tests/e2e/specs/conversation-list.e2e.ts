@@ -345,7 +345,7 @@ test.describe('Sidebar away from UTC', () => {
         await page.goto('/');
 
         const row = page.locator('aside.sidebar .conversation-item', { hasText: 'Harbour budget' });
-        await expect(row.locator('.conversation-age')).toHaveText('3h');
+        await expect(row.locator('.conversation-status')).toHaveText('3h');
     });
 });
 
