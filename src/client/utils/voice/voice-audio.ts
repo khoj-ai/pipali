@@ -4,6 +4,7 @@
  * playback lives in notifications.ts so it can share the AudioContext and queue.
  */
 
+import type { BillingError } from '../../types';
 import { apiFetch } from '../api';
 import { SUMMARIZE_TEXT_CAP } from './voice-config';
 import { PcmBlockBuffer, WavStreamParser } from './voice-pcm';
@@ -19,20 +20,26 @@ export function isVoiceCaptureSupported(): boolean {
 export interface VoiceRequestError extends Error {
     status: number;
     code?: string;
+    /** Set on a billing_error */
+    billing?: BillingError;
+}
+
+/** Whether every voice request will fail this way until the user adds credits, signs in or sets up a provider */
+export function isLastingVoiceError(error: unknown): error is VoiceRequestError {
+    const code = (error as VoiceRequestError | null | undefined)?.code;
+    return code === 'billing_error' || code === 'auth_error' || code === 'voice_unavailable';
 }
 
 async function toVoiceError(res: Response): Promise<VoiceRequestError> {
     let message = `Voice request failed (${res.status})`;
     let code: string | undefined;
+    let billing: BillingError | undefined;
     try {
-        const body = await res.json() as { error?: string; code?: string };
+        const body = await res.json() as { error?: string; code?: string; billing?: BillingError };
         if (body.error) message = body.error;
-        code = body.code;
+        ({ code, billing } = body);
     } catch { /* non-JSON error body */ }
-    const err = new Error(message) as VoiceRequestError;
-    err.status = res.status;
-    err.code = code;
-    return err;
+    return Object.assign(new Error(message), { status: res.status, code, billing });
 }
 
 function extensionForMime(mime: string): string {

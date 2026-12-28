@@ -13,6 +13,7 @@ import { db } from '../db';
 import { AiModelApi, ChatModel } from '../db/schema';
 import { isAuthenticated, getPlatformUrl } from '../auth';
 import { platformFetch, withTokenRefresh } from '../http/platform-fetch';
+import { PlatformBillingError } from '../http/billing-errors';
 import { getClientHeaders } from '../http/client-info';
 import { sendMessageToFastModel } from '../processor/conversation';
 import { createChildLogger } from '../logger';
@@ -132,6 +133,8 @@ export async function synthesizeSpeech(params: {
             });
             if (!res.ok) {
                 const errText = await res.text();
+                const billingError = PlatformBillingError.fromResponse(res.status, errText);
+                if (billingError) throw billingError;
                 const err = new Error(`Platform speech error: ${res.status} - ${errText}`) as Error & { status?: number };
                 err.status = res.status;
                 throw err;

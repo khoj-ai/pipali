@@ -35,14 +35,15 @@
  * Free-form replies like confirmation guidance, follow-ups are sent directly.
  *
  * Safety/limits: an idle timeout that ends the session after prolonged
- * unaddressed silence, announcement dedup across reconnect replays, and an
- * active-conversation gate.
+ * unaddressed silence, ending the session on an error that every later request
+ * would get too (out of credits, signed out), announcement dedup across
+ * reconnect replays, and an active-conversation gate.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConfirmationRequest } from '../../server/processor/confirmation/confirmation.types';
 import { CONFIRMATION_OPTIONS } from '../../server/processor/confirmation/confirmation.types';
-import { isVoiceCaptureSupported, transcribeAudio, startSpeech, summarizeForSpeech, type SpeechHandle } from '../utils/voice/voice-audio';
+import { isLastingVoiceError, isVoiceCaptureSupported, transcribeAudio, startSpeech, summarizeForSpeech, type SpeechHandle, type VoiceRequestError } from '../utils/voice/voice-audio';
 import { SegmentedCapture, type CapturedSegment } from '../utils/voice/voice-capture';
 import { TurnTranscript, isHallucination, isSelfEcho, isImplausibleSpeechRate } from '../utils/voice/voice-turn';
 import { VOICE_TUNABLES, STT_BIAS_PROMPT, type VoiceGender, type VoiceMode, type VoiceStatus } from '../utils/voice/voice-config';
@@ -108,6 +109,8 @@ export interface UseVoiceCompanionParams {
     /** Stop in flight run via voice command ("Pipali, stop"), equivalent of clicking stop button. */
     stopRun?: () => void;
     onError?: (message: string) => void;
+    /** An error ended the session, as every request would get it until the user acts on it */
+    onSessionError?: (error: VoiceRequestError) => void;
     /** Persist a mode change via voice commands. */
     onModeChange?: (mode: VoiceMode) => void;
 }
@@ -222,9 +225,14 @@ export function useVoiceCompanion(params: UseVoiceCompanionParams) {
         duckSpeech(false);
     }, []);
 
-    const reportError = useCallback((message: string) => {
+    const reportError = useCallback((error: unknown, fallback: string) => {
+        if (isLastingVoiceError(error)) {
+            goDormantRef.current();
+            cbRef.current.onSessionError?.(error);
+            return;
+        }
         playVoiceCue('error');
-        cbRef.current.onError?.(message);
+        cbRef.current.onError?.(error instanceof Error ? error.message : fallback);
     }, []);
 
     /** Abort and forget a prefetched readout that will never be played. */
@@ -316,7 +324,7 @@ export function useVoiceCompanion(params: UseVoiceCompanionParams) {
         try {
             await capture.start();
         } catch (err) {
-            reportError(err instanceof Error ? err.message : 'Microphone unavailable');
+            reportError(err, 'Microphone unavailable');
             setStatus('dormant');
             return;
         }
@@ -550,7 +558,7 @@ export function useVoiceCompanion(params: UseVoiceCompanionParams) {
         handle.ready.catch((err: unknown) => {
             // A cancelled prefetch (superseded, dismissed, session end) is not a failure.
             if ((err as { name?: string })?.name === 'AbortError') return;
-            reportError(err instanceof Error ? err.message : 'Voice synthesis failed');
+            reportError(err, 'Voice synthesis failed');
         });
         prefetchRef.current.set(pending.key, handle);
         return handle;
@@ -781,14 +789,22 @@ export function useVoiceCompanion(params: UseVoiceCompanionParams) {
      * noise with invented speech — most visibly its own prompt — and that text
      * arrives at a word rate no speaker could produce. Wording-based checks run
      * downstream on whatever survives this.
+     *
+     * Ambient speech fails quietly in most contexts, so an error that ends the
+     * session is reported here for all of them.
      */
     const transcribeSegment = useCallback((segment: CapturedSegment) => (
         transcribeAudio(segment.wav, { prompt: STT_BIAS_PROMPT }).then((text) => {
             if (!isImplausibleSpeechRate(text, segment.durationMs)) return text;
             console.warn('[voice] dropped transcript denser than its audio:', text);
             return '';
+        }, (err: unknown) => {
+            if (!isLastingVoiceError(err)) throw err;
+            // Segments transcribe concurrently, and the first to fail ended the session
+            if (captureRef.current) reportError(err, 'Transcription failed');
+            return '';
         })
-    ), []);
+    ), [reportError]);
 
     const handleTurnSegment = useCallback((turn: ActiveTurn, segment: CapturedSegment) => {
         const { seq, overlappedPlayback } = segment;
@@ -803,7 +819,7 @@ export function useVoiceCompanion(params: UseVoiceCompanionParams) {
         // dropped one, so the sequence bookkeeping still closes the turn.
         transcribeSegment(segment)
             .catch((err) => {
-                reportError(err instanceof Error ? err.message : 'Transcription failed');
+                reportError(err, 'Transcription failed');
                 return '';
             })
             .then((text) => {

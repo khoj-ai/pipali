@@ -14,6 +14,7 @@ import type {
     ConversationSummary,
     ConversationState,
     ActiveTask,
+    AuthError,
     AuthStatus,
     BillingAlert,
     BillingError,
@@ -309,26 +310,7 @@ const App = () => {
         onStepStart: (convId) => {
             voiceCompanionRef.current?.onStepStart(convId);
         },
-        onAuthError: (authError, convId) => {
-            console.warn("Auth error:", authError);
-
-            if (convId && convId !== conversationIdRef.current) {
-                removeConversationState(convId);
-            } else {
-                const authMsgId = generateUUID();
-                addMessage({
-                    id: authMsgId,
-                    stableId: authMsgId,
-                    role: 'assistant',
-                    content: '',
-                    authInfo: { code: authError.code, message: authError.message },
-                }, convId);
-            }
-
-            // Refresh auth status — if refresh truly failed server-side,
-            // this will flip the app to the LoginPage.
-            fetchAuthStatus();
-        },
+        onAuthError: (authError, convId) => handleAuthError(authError, convId),
         onBillingError: (billingError, convId) => {
             console.warn("Billing error:", billingError);
             addBillingAlert(billingError, convId);
@@ -346,6 +328,27 @@ const App = () => {
             console.warn("Run error:", { error, conversationId: convId });
         },
     });
+
+    const handleAuthError = (authError: AuthError, convId?: string) => {
+        console.warn("Auth error:", authError);
+
+        if (convId && convId !== conversationIdRef.current) {
+            removeConversationState(convId);
+        } else {
+            const authMsgId = generateUUID();
+            addMessage({
+                id: authMsgId,
+                stableId: authMsgId,
+                role: 'assistant',
+                content: '',
+                authInfo: { code: authError.code, message: authError.message },
+            }, convId);
+        }
+
+        // Refresh auth status — if refresh truly failed server-side,
+        // this will flip the app to the LoginPage.
+        fetchAuthStatus();
+    };
 
     const addBillingAlert = (error: BillingError, convId?: string) => {
         const alert: BillingAlert = {
@@ -399,6 +402,18 @@ const App = () => {
         respondToConfirmation,
         stopRun: () => stopResearchRef.current(),
         onError: (msg) => console.warn('[voice]', msg),
+        onSessionError: (error) => {
+            console.warn('[voice] session ended:', error.message);
+            if (!error.billing && error.code !== 'auth_error') return;
+            // Home has no messages to show the card among, so it shows in a new chat
+            setCurrentPage(page => page === 'home' ? 'chat' : page);
+            if (error.billing) {
+                addBillingAlert(error.billing, conversationId);
+                addBillingCard(error.billing, conversationId);
+            } else {
+                handleAuthError({ code: 'session_expired', message: error.message }, conversationId);
+            }
+        },
         onModeChange: setVoiceMode,
     });
     voiceCompanionRef.current = voice;

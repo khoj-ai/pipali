@@ -53,7 +53,7 @@ beforeEach(() => {
         platformCalls.push({
             path: url.pathname,
             method: init?.method ?? 'GET',
-            body: init?.body ? JSON.parse(String(init.body)) : undefined,
+            body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
             authorization: new Headers(init?.headers).get('Authorization'),
         });
         return respond(url.pathname);
@@ -315,5 +315,22 @@ describe('/api/email-recipients', () => {
             expect((await send(CONFIRMATION_OPTIONS.YES)).compiled).toStartWith('Error sending email');
             expect(paths()).toEqual(['GET /email-recipients']);
         });
+    });
+});
+
+describe('voice on an account out of credits', () => {
+    test('says so in full, so the client can stop listening and offer the way past it', async () => {
+        const billing = { code: 'insufficient_credits', message: 'Insufficient credits.', card_bonus_usd: 20 };
+        respond = () => Response.json({ error: { type: 'billing_error', ...billing } }, { status: 402 });
+        const clip = new FormData();
+        clip.append('file', new File(['speech'], 'clip.wav', { type: 'audio/wav' }));
+
+        for (const response of [
+            await api.fetch(new Request('http://127.0.0.1:6464/api/voice/transcribe', { method: 'POST', body: clip })),
+            await call('/voice/speech', { method: 'POST', body: { text: 'Hello' } }),
+        ]) {
+            expect(response.status).toBe(402);
+            expect(await response.json()).toMatchObject({ code: 'billing_error', billing });
+        }
     });
 });

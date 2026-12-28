@@ -1028,7 +1028,7 @@ function isAllowedAudioMime(type: string): boolean {
 function voiceErrorResponse(c: Context, error: unknown) {
     if (error instanceof VoiceUnavailableError) return c.json({ error: error.message, code: 'voice_unavailable' }, 503);
     if (error instanceof PlatformAuthError) return c.json({ error: error.message, code: 'auth_error' }, 401);
-    if (error instanceof PlatformBillingError) return c.json({ error: error.message, code: 'billing_error' }, 402);
+    if (error instanceof PlatformBillingError) return c.json({ error: error.message, code: 'billing_error', billing: error.details }, 402);
     log.error({ err: error }, 'Voice request failed');
     return c.json({ error: error instanceof Error ? error.message : 'Voice request failed', code: 'voice_error' }, 500);
 }
