@@ -11,6 +11,7 @@
 import { test, expect } from '@playwright/test';
 import { ChatPage } from '../helpers/page-objects';
 import { Selectors } from '../helpers/selectors';
+import { scriptRun } from '../helpers/scripted-run';
 
 test.describe('Run Lifecycle', () => {
     let chatPage: ChatPage;
@@ -240,6 +241,36 @@ test.describe('Run Lifecycle', () => {
             await chatPage.waitForNoActiveTaskInSidebar();
             expect(await chatPage.hasActiveTaskInSidebar()).toBe(false);
         });
+
+        for (const [status, event, data, fields] of [
+            ['Completed', 'run_complete', { response: 'All done.', assistantStepId: 1, stepId: 1, messageId: 'm1' }, {}],
+            ['Stopped', 'run_stopped', undefined, { reason: 'error', error: 'The model is unavailable.' }],
+        ] as const) {
+            test(`a chat whose run ends out of view is marked until it is opened, ${status}`, async ({ page }) => {
+                const publish = await scriptRun(page, 'scripted-run');
+                await page.reload();
+                await chatPage.sendMessage('you good');
+                await chatPage.waitForAssistantResponse();
+                const conversationId = await chatPage.waitForConversationId();
+
+                publish('run_started');
+                await expect(page.locator(Selectors.conversationItemActive)).toHaveAccessibleName(/, Running$/);
+                await chatPage.goHome();
+                publish(event, data, fields);
+                const marked = page.getByRole('button', { name: new RegExp(`^Open conversation: .*, ${status}$`) });
+                await expect(marked.locator('.conversation-status svg')).toBeVisible();
+
+                // Going back opens it as much as choosing it from the list does
+                await expect(async () => {
+                    await page.goBack();
+                    await expect(page).toHaveURL(new RegExp(conversationId), { timeout: 1000 });
+                }).toPass();
+                await expect(marked).toHaveCount(0);
+                await chatPage.goHome();
+                await expect(page.locator(Selectors.conversationItem).first()).toBeVisible();
+                await expect(marked).toHaveCount(0);
+            });
+        }
 
         test('sidebar shows latest reasoning as subtitle during processing', async ({ page }) => {
             await chatPage.sendMessage('analyze my codebase slowly');

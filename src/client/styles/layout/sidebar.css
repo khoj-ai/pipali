@@ -463,25 +463,6 @@
     gap: 2px;
 }
 
-/* Muted, so a status colour stands out from the rows around it */
-.conversation-icon {
-    flex-shrink: 0;
-    color: var(--color-text-muted);
-}
-
-.conversation-icon.running {
-    color: var(--color-info);
-    animation: spin 1s linear infinite;
-}
-
-.conversation-icon.needs-attention {
-    color: var(--color-warning);
-}
-
-.conversation-icon.completed {
-    color: var(--color-success);
-}
-
 .conversation-title {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -535,15 +516,29 @@
     border: none;
 }
 
-/* At least as wide as the actions button, which sits over it */
-.conversation-age {
+/* The chat's status, or else its age. At least as wide as the actions button, which sits over it */
+.conversation-status {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
     flex-shrink: 0;
     min-width: 24px;
-    text-align: right;
     font-size: 11px;
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+.conversation-status:is(.running, .completed) {
+    color: var(--color-info);
+}
+
+.conversation-status:is(.needs-input, .stopped) {
+    color: var(--color-warning);
+}
+
+.conversation-status.running svg {
+    animation: spin 1s linear infinite;
 }
 
 .conversation-menu-container {
@@ -564,8 +559,8 @@
 }
 
 /*
- * Where there is hover, the actions button sits over the age and swaps in while the row
- * is pointed at, focused or has its menu open. Without hover it stays beside the age.
+ * Where there is hover, the actions button sits over the status and swaps in while the row
+ * is pointed at, focused or has its menu open. Without hover it stays beside it.
  */
 @media (hover: hover) {
     .conversation-menu-container {
@@ -583,7 +578,7 @@
         opacity: 1;
     }
 
-    .conversation-item:is(:hover, :focus-within, :has(.conversation-menu)) .conversation-age {
+    .conversation-item:is(:hover, :focus-within, :has(.conversation-menu)) .conversation-status {
         visibility: hidden;
     }
 }

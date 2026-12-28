@@ -178,10 +178,10 @@
     }
 
     /*
-     * Beside the age here rather than over it, so the age holds no room for it. The row
+     * Beside the status here rather than over it, so that holds no room for it. The row
      * has height to spare but its title needs the width.
      */
-    .conversation-age {
+    .conversation-status {
         min-width: 0;
     }
 

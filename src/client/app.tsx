@@ -1307,9 +1307,6 @@ const App = () => {
         if (conversationId) {
             syncConversationState(conversationId, messages);
         }
-        // Clear completed/stopped flags so the task no longer shows on home page
-        clearCompleted(id);
-        clearStopped(id);
         conversationIdRef.current = id;
         setChatConversationId(id);
         if (find) {

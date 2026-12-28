@@ -116,6 +116,10 @@ test.describe('Confirmation Dialogs', () => {
         const toastButtons = confirmationToast.first().locator(Selectors.toastBtn);
         expect(await toastButtons.count()).toBeGreaterThan(0);
 
+        // The chat waiting on that answer is marked in the sidebar too
+        const waiting = page.getByRole('button', { name: /^Open conversation: .*, Needs Input$/ });
+        await expect(waiting.locator('.conversation-status.needs-input svg')).toBeVisible();
+
         // Cleanup: decline so we don't leave a needs_input run around for later tests.
         const noBtn = confirmationToast.first().locator('.toast-actions .toast-btn.danger');
         await expect(noBtn).toBeVisible({ timeout: 15000 });

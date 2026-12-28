@@ -473,19 +473,14 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
             const targetState = state.conversationStates.get(id);
             const targetMessages = targetState?.messages ?? [];
 
-            const newRunStatus: RunStatus = targetState?.isStopped
-                ? 'stopped'
-                : targetState?.isProcessing
-                    ? 'running'
-                    : 'idle';
-
             const inferredRunId = targetState?.isProcessing ? findStreamingRunId(targetMessages) : undefined;
 
             const conversationStates = new Map(state.conversationStates);
             conversationStates.set(id, {
                 isProcessing: targetState?.isProcessing ?? false,
-                isStopped: targetState?.isStopped ?? false,
-                isCompleted: targetState?.isCompleted ?? false,
+                // Opening a conversation is seeing how its last run ended
+                isStopped: false,
+                isCompleted: false,
                 latestReasoning: targetState?.latestReasoning,
                 messages: targetMessages,
             });
@@ -494,7 +489,7 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
                 ...state,
                 conversationId: id,
                 messages: targetMessages,
-                runStatus: newRunStatus,
+                runStatus: targetState?.isProcessing ? 'running' : 'idle',
                 currentRunId: inferredRunId,
                 conversationStates,
             };
