@@ -4,13 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import en from '../../src/client/i18n/locales/en.json';
+import { ConfirmationDialog } from '../../src/client/components/confirmation/ConfirmationDialog';
 import { ConfirmationToast } from '../../src/client/components/confirmation/ConfirmationToast';
 import type { ConfirmationRequest } from '../../src/client/types/confirmation';
-
-// The dialog's platform helpers read `window` as the module loads
-Object.defineProperty(globalThis, 'window', { value: { matchMedia: () => ({ matches: false }) }, configurable: true });
-const { ConfirmationDialog } = await import('../../src/client/components/confirmation/ConfirmationDialog');
-delete (globalThis as Record<string, unknown>).window;
 
 const i18n = i18next.createInstance();
 await i18n.init({ lng: 'en', resources: { en: { translation: en } }, interpolation: { escapeValue: false } });
