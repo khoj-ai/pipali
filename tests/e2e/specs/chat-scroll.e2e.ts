@@ -49,7 +49,7 @@ test.describe('Chat scrolling', () => {
         }
     });
 
-    test('keeps the end of a live run in view', async ({ page }) => {
+    test('keeps the end of a live run in view until the reader scrolls away, and once they return', async ({ page }) => {
         await page.addInitScript(() => localStorage.setItem('thoughts-expand-level', '1'));
         await page.setViewportSize({ width: 900, height: 480 });
         const publish = await scriptRun(page, 'scripted-run');
@@ -77,6 +77,21 @@ test.describe('Chat scrolling', () => {
 
         publish('run_started');
         await takeSteps(10);
+        await expect.poll(endBelowView).toBeLessThanOrEqual(0);
+
+        // Scrolling down at the end is not leaving it
+        await chatPage.mainContent.hover();
+        await page.mouse.wheel(0, 200);
+        await takeSteps(3);
+        await expect.poll(endBelowView).toBeLessThanOrEqual(0);
+
+        await page.mouse.wheel(0, -200);
+        await expect.poll(endBelowView).toBeGreaterThan(100);
+        await takeSteps(3);
+        expect(await endBelowView()).toBeGreaterThan(200);
+        await page.mouse.wheel(0, 5000);
+        await expect.poll(endBelowView).toBeLessThanOrEqual(0);
+        await takeSteps(3);
         await expect.poll(endBelowView).toBeLessThanOrEqual(0);
 
         // A step taller than the view is followed by its end, without going back to its start

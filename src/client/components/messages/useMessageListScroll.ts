@@ -20,6 +20,7 @@ const USER_SCROLL_TOLERANCE = 10;
 const FRESH_LOAD_TIMEOUT_MS = 15000;
 const FRESH_LOAD_STABLE_MS = 1500;
 const TAIL_PADDING = 16;
+const RESUME_DISTANCE = 120;
 
 function clampScrollTop(container: HTMLElement, scrollTop: number): number {
     const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
@@ -228,25 +229,51 @@ export function useMessageListScroll({ messages, conversationId, isProcessing, a
         return () => container.removeEventListener('scroll', handleScroll);
     }, [stopFreshLoadAnchor]);
 
-    // Wheel/touch/key navigation is explicit user intent, so stop auto-scroll.
+    // Wheel/touch/key navigation is explicit user intent, so stop auto-scroll until it
+    // brings the reader back to the end.
     useEffect(() => {
         const container = mainContentRef.current;
         if (!container) return;
+
+        const isWithin = (distance: number) =>
+            container.scrollHeight - container.clientHeight - container.scrollTop <= distance;
+        const resumeAtEnd = () => {
+            if (isWithin(TAIL_PADDING)) isFollowingActiveRunRef.current = true;
+        };
+
+        let lastScrollTop = container.scrollTop;
+        const onScroll = () => {
+            // Output that lands during the scroll down moves the end away, so near it is enough
+            if (container.scrollTop > lastScrollTop && isWithin(RESUME_DISTANCE)) isFollowingActiveRunRef.current = true;
+            lastScrollTop = container.scrollTop;
+        };
+
+        const onWheel = (event: WheelEvent) => {
+            if (event.deltaY === 0) return;
+            cancelManagedScroll();
+            // Already at the end, scrolling down moves nothing and so fires no scroll event
+            if (event.deltaY > 0) resumeAtEnd();
+        };
 
         const onKeyDown = (event: KeyboardEvent) => {
             const target = event.target instanceof HTMLElement ? event.target : null;
             if (target?.closest('input, textarea, [contenteditable="true"]')) return;
             if (['ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp', ' '].includes(event.key)) {
                 cancelManagedScroll();
+                if (['ArrowDown', 'End', 'PageDown', ' '].includes(event.key)) resumeAtEnd();
             }
         };
 
-        container.addEventListener('wheel', cancelManagedScroll, { passive: true });
-        container.addEventListener('touchstart', cancelManagedScroll, { passive: true });
+        container.addEventListener('scroll', onScroll, { passive: true });
+        container.addEventListener('wheel', onWheel, { passive: true });
+        container.addEventListener('touchmove', cancelManagedScroll, { passive: true });
+        container.addEventListener('touchend', resumeAtEnd, { passive: true });
         window.addEventListener('keydown', onKeyDown);
         return () => {
-            container.removeEventListener('wheel', cancelManagedScroll);
-            container.removeEventListener('touchstart', cancelManagedScroll);
+            container.removeEventListener('scroll', onScroll);
+            container.removeEventListener('wheel', onWheel);
+            container.removeEventListener('touchmove', cancelManagedScroll);
+            container.removeEventListener('touchend', resumeAtEnd);
             window.removeEventListener('keydown', onKeyDown);
         };
     }, [cancelManagedScroll]);
