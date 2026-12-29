@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.14.0
+
+### 🎁 New
+- Manage billing in app: buy credits, set spend limits and turn on auto top-up in Settings → Billing. Out of credits mid-task? Top up in the chat and carry on
+- Pipali can email teammates and your other inboxes. Add an address in Settings → Permissions, and its owner approves it first
+
+### 🧪 Improve
+- Cleaner, quieter look with clearer live progress and sidebar status dots
+- Simpler model choices: Auto, Flagship, Balanced or Lite. Your existing chats and routines move to the matching tier, or to Auto if they used a Flagship model
+- Pipali loads browser and other MCP tools only when a chat needs them
+- Dashboard links open with you already signed in
+- Open file links anywhere Pipali can read, like a second drive
+- Reading pages on your own network, like an internal wiki, is faster
+- Pick a neutral voice for Pipali, as well as female or male, in Settings → Permissions
+- Safer tools: MCP tools you switch off can no longer be used, and Pipali no longer opens Windows network share paths
+
+### 🛠️ Fix
+- Voice mode stops listening and shows why when out of credits or signed out
+- Your computer can sleep again once Pipali finishes working
+- MCP tool servers that stop unexpectedly restart on their own
+- Home and new chats open even when hardware acceleration is off
+
 ## 0.13.0
 
 ### 🎁 New
